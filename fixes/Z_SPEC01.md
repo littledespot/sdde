@@ -286,6 +286,30 @@ content alone, so identical text earns identical scores", which a scorer that se
 scorer's context on scores wasn't measured. An accuracy-count class that moves, in the first set scored under
 `8b7e48b1…`, in a case the change under test doesn't target, is the signal to re-score the reference.
 
+**`8bfc3cd3…` follows `fece255e…`** (user, 29 November 2026: "implement the above recommendations", on the recommendation
+to write the story-quoted ruling into the skill and re-score the three runs it named; a scoring-rule change, so not a
+same-evaluator declaration). `fece255e…` is HEAD's file and differs from `8b7e48b1…` only in two section 6 lines
+(reversing those two hunks on HEAD's file gives the file at `c6fd193`, which hashes to `8b7e48b1…`, so the scoring steps
+are byte-identical). SKILL.md §2 states the new ruling; its authority is the Q21 closure (SPEC01 §3) and ADR 0047 Decision
+1, and coverage maps a story quote (`specification_coverage.zig:104-108`). Filing the story-only shape as a minor
+`ambiguity` against `clarity-testability` and `organization` follows the evaluator's 22 and 23 November practice, not an
+earlier user ruling. The ruling had stood only in SPEC01 §3, so the isolated scorer couldn't apply it. **The re-score
+trigger fired:** scored under `fece255e…`, both 22 November hello-world runs whose records call named one claim
+(`09-04-25Z`, `09-06-47Z`) filed two `lost_source_requirement` each, where their `2b3fb8de…` evaluations filed none (89.29%
+and 85.71% became 82.14% each), and the committed-build run `2026-11-28T22-20-38Z` had filed the same two (75.0%,
+`threshold_failed`). Under `8bfc3cd3…` all three score 89.29% and pass, with lost 0 and two story-only `ambiguity` each (the
+evening run also keeps its wording `ambiguity`, the "typing" echo). The evening run's new adjudication,
+`evaluations/adjudications/adjudication-ed604f7e…`, supersedes the one under `8b7e48b1…` (acceptance.md:96-97); the earlier
+directory is kept as evidence. The other eight runs of the evening set filed no `lost_source_requirement`; they were not
+re-scored and keep their `8b7e48b1…` scores. The reference's records are `adjudication-record.8bfc3cd3-unapplied.json`
+(their run directories are gone), beside `adjudication-record.fece255e-unapplied.json`, which keeps the pre-ruling scores as
+the divergence evidence. **Cost, disclosed in the recommendation:** the story-only shape no longer reaches the accuracy
+counts or the SPEC01 §2 rule 6 guard. Its signal is an `ambiguity` defect charged to `clarity-testability` and
+`organization` for a requirement stated only in the story (the `ambiguity` count also holds wording ambiguities), and
+those two scores. No measure reports records-call claims offered against named (`measures.zig` has no such field); the
+deterministic check is R1 of that evening evaluation, a Decision not built. Recommended: record the shape as a rule 6 watch
+item, with its effect size, before a set that includes hello-world.
+
 **Readings made rules, 3 November 2026** (user: "YES"; in SKILL.md §2): a link defect costs
 nothing beyond its content defect; a repeat that gives a requirement's value states it, one that
 gives none is a summary; a weaker restatement in a checkable outcome also costs

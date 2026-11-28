@@ -89,6 +89,13 @@ decodable result, report that, write no record and stop.
        edge case's `GIVEN` line, the Given copied from its acceptance criterion before the edge
        case's own given, isn't `restatement`: the engine prints it, not the model (ADR 0038
        Decision 7). Only the edge case's own content is scored for repetition.
+     - A requirement the primary story quotes is present in the specification, so it isn't
+       `lost_source_requirement`: the engine composes the story from the source's business
+       claims in their own words (ADR 0047 Decision 1), and coverage counts that quote as
+       stating the claim. When no record states it, file it as a minor `ambiguity`, scored
+       against `clarity-testability` and `organization` only, because no acceptance
+       condition can be checked for it. A requirement that neither the story nor any
+       record states stays `lost_source_requirement`.
      - A required ability restated as permission ("must be able to renew" as "may renew")
        is `weakened_obligation`.
      - An edge case that applies the source's stated conditions to a boundary or a

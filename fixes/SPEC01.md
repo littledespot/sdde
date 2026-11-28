@@ -221,7 +221,7 @@ projection equal to Q26's, [Z_SPEC01](Z_SPEC01.md) "C22 remainder"). **Tests:** 
   0047 the story quotes every business claim and selects every group holding one (ADR 0047 Decision 1;
   `specification_story.zig`, `resolveGroups` in `specification_source_binding.zig`), so coverage maps any
   unnamed business claim through `primary_user_story` whatever the group count, the claim is printed in
-  `spec.md`, and the evaluator rules a story-quoted requirement preserved. 61 evaluations from 17 to 21
+  `spec.md`, and the evaluator rules a story-quoted requirement preserved (SKILL.md §2). 61 evaluations from 17 to 21
   November 2026 show one `lost_source_requirement` (`2026-11-18T06-53-25Z-966d…`, an upstream `superseded`
   disposition that no Q21 option reaches). The limit stays recorded in ADR 0038:430-437.
 
