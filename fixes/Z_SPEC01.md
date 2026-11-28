@@ -3695,8 +3695,7 @@ Offline; no model request changes.
 - **Not shown.** No live run was made. The scenario scripts the model, so it does not show how a model extracts, reconciles
   or reviews a real contradiction, or whether the form's reviewer question suits a selection. A preserved-token claim never
   reaches `apply` in the tests (such a conflict is not answered). The development cases raise no clarification, so none of this changes a published
-  specification. The question a conflict's form carries is the reviewer's free-text question, which may ask for text where
-  the form asks for an option key (not measured).
+  specification.
 - **Limits.** An answer applies to a conflict only (every other answer stays protected and unused, so a re-raised need
   still ends `blocked`); a conflict with a token claim, a claim in two conflicts or mixed claim kinds is not answered; a
   user who accepts none of the options can only cancel; and no record cites the response.

@@ -543,7 +543,7 @@ findings. Only complete native collection validation permits authority advanceme
 
 **Shared clarification preparation:** the existing need builders prepare a concise
 question and reason naming the affected structural requirement, established facts
-and current evidence, exact unresolved decision and permitted answer. Reuse the
+and current evidence, exact unresolved decision and what the answer must add or choose. Reuse the
 native question frames, which embed each subject's task from the workflow's packet
 guidance (above), and the existing `question`/`why_required` fields.
 Admitted model explanations remain attributed evidence; diagnostic prose is not
@@ -611,19 +611,19 @@ structural, not deterministic proof of actionability.
 | Information | Existing owner/field |
 | --- | --- |
 | Known facts/preconditions, current evidence and why a choice is required | Review `detail` → `why_required`; generation's existing attributed `question` carries its context; cited excerpts shown once |
-| Exact missing decision and expected answer format | `question`; the workflow supplies the format and leaves the answer blank |
-| Permitted input and lifecycle controls | Native `answer_schema`, existing Allowed answer and editable Answer regions |
+| Exact missing decision, and what the answer must add or choose | `question`; the answer is left blank |
+| How the answer is entered, and lifecycle controls | Native `answer_schema`, existing Allowed answer and editable Answer regions; the question never states how to enter the answer |
 
 Illustrative genuine gap, not a prompt example or hard-coded fixture:
 
 - **Preconditions:** customers may cancel paid bookings; the supplied source gives
   no rule for the payment after cancellation.
 - **Question:** What should happen to the payment when a customer cancels a paid booking?
-- **Expected answer:** one sentence stating the payment outcome and any condition.
+- **What the answer decides:** the payment outcome and any condition.
 - **User answer:** empty until supplied by the user.
 
 If the source already states the payment rule, asking this question fails semantic
-conformance. A byte limit alone is not an expected answer. No additional form field,
+conformance. A byte limit alone does not say what the answer must decide. No additional form field,
 summary call, answer-sharing rule or renderer-owned semantic check is introduced.
 Generation's reason enum remains a reason code; a generic enum description alone
 does not explain its missing decision. Do not parse free text into a second set of
