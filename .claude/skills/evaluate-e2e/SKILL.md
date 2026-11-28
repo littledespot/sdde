@@ -333,7 +333,9 @@ Write these to `evaluations/e2e/<run>/`, next to the numbered copies:
   7. The cost profile.
   8. Changes since the newest earlier `evaluations/e2e/*/evaluation.json` for the
      same case and `skill_sha256`, if there is one: which defects were fixed, persisted
-     or are new, and how the accuracy defect counts and the outcome changed.
+     or are new, and how the accuracy defect counts and the outcome changed. Name the run
+     compared. Evaluations of consecutive runs can overlap, so an earlier run's file
+     may not exist yet; compare with the newest that does.
   9. Limits: what was not checked, and the remaining uncertainty. Report any divergence
      you find between runs of identical text; don't revise a score for it.
 - **`evaluation.json`**, the same content as data, in this shape:
