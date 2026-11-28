@@ -60,7 +60,7 @@
     "authority_gap": "Retain candidate_invalid and the presence or absence of authority_gap. A retained gap keeps its kind and original source evidence; correct only the authorized explanation, question or source selection. Never invent a missing obligation or turn a candidate defect into a user gap.",
     "question": {
       "retained_gap": "Omit a top-level question. A retained authority_gap keeps its question about the missing user choice; do not ask for a review verdict.",
-      "required": "In detail, explain how the missing choice affects required behavior. Ask only for that choice, with an answer format that resolves it, including needed details beyond yes/no. The user answers; do not ask for a review verdict.",
+      "required": "In detail, explain how the missing choice affects required behavior. Ask only for that choice, including needed details beyond yes/no. The user answers; do not ask for a review verdict.",
       "omitted": "Omit question; preserve the finding and meaning."
     }
   },

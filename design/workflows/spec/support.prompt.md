@@ -20,8 +20,8 @@ Classify:
   user decision. Explain in detail; do not ask the user to fix your interpretation.
 - unsupported, ambiguous or conflicting: a necessary user decision is absent or
   unresolved in the original source. A defective candidate is not a source gap.
-  Explain the behavioral impact; question asks only for the missing choice and
-  an answer format that resolves it. Identify incompatible meanings for conflict.
+  Explain the behavioral impact; question asks only for the missing choice.
+  Identify incompatible meanings for conflict.
 Only these three findings have a top-level question. Never request supplied information or
 change a verdict to pass.
 
