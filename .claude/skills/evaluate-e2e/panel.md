@@ -16,10 +16,12 @@ names give away the verdicts. Don't read either before you have scored.
    The script checks the rubric, source and specimen hashes. It writes numbered
    sources and `blind/specimen-NN.numbered.txt`. It prints no label or path, even on
    errors. If it reports a mismatch or an unreadable input, report that and stop.
-2. Score every blind specimen from its content alone, using steps 2–4 of section 2
-   in [SKILL.md](SKILL.md). Score against the case's rubric and the numbered
-   sources; the script has verified both against the panel's hashes. Don't open
-   `key.json` or `panel.json` yet. Record every score before continuing.
+2. Score every blind specimen from its content alone, each in its own `rubric-scorer`
+   run (section 2 of [SKILL.md](SKILL.md)). Give it the case's rubric path, the blind
+   numbered sources and that one specimen; the script has verified the rubric and
+   sources against the panel's hashes. Apply step 3 of section 2 to each result
+   yourself. Don't open `key.json` or `panel.json` yet. Record every score before
+   continuing.
 3. Then read `key.json` and the labels. Report pass/fail agreement for each specimen,
    and the confusion counts. Never revise a score after seeing a label. State every
    disagreement plainly, because each one shows where this evaluation is unreliable.
