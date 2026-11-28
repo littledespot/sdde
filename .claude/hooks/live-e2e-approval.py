@@ -1,11 +1,12 @@
 """Hook helper for the user's approval of a set of live Spec runs.
 
 record (UserPromptSubmit, and PostToolUse on Skill): the user's next message ends any
-earlier approval. A typed `/live-e2e <case>... [--repeat <n>] [--no-evaluate]` line, or a
-live-e2e Skill call the user confirmed at its prompt, records the runs it names: each
-case's workflow.case.json path and how many runs of it remain. A case is a path or a name
-contained in exactly one case path. Any argument that doesn't parse, or a second
-`--repeat`, records nothing.
+earlier approval; a prompt the harness delivers itself (a finished background task, a
+subagent's report) is not the user's message and changes nothing. A typed
+`/live-e2e <case>... [--repeat <n>] [--no-evaluate]` line, or a live-e2e Skill call the
+user confirmed at its prompt, records the runs it names: each case's workflow.case.json
+path and how many runs of it remain. A case is a path or a name contained in exactly one
+case path. Any argument that doesn't parse, or a second `--repeat`, records nothing.
 
 consume (from guard-bash.sh): exits 0 and counts one run only for exactly
 `./scripts/e2e-spec.sh --case <path>` from the repository root, with a run of that path
@@ -35,10 +36,16 @@ TYPED = re.compile(r"/live-e2e(?:[ \t]([^\n]*))?(?:\n.*)?", re.DOTALL)
 # the harness, not the user, so it must not end an approval: a set of runs would otherwise lose its approval
 # after the first run. It starts with a harness wrapper and holds a task-notification block.
 NOTICE_START = ("<system-reminder>", "<task-notification>", "[SYSTEM NOTIFICATION")
+# A subagent's final report reaches the conversation the same way, as a peer message the harness frames
+# with the sender's task ID and a fixed first line. It is the subagent's words, not the user's next message,
+# so it ends no approval and records none.
+HANDBACK = re.compile(r'(?:Another Claude session sent a message:\n)?<agent-message from="[A-Za-z0-9_-]+">\n\[Subagent hand-back\] ')
 
 
 def harness_notice(prompt):
     text = IDE_CONTEXT.sub("", prompt).strip()
+    if HANDBACK.match(text):
+        return True
     return text.startswith(NOTICE_START) and "<task-notification>" in text and "</task-notification>" in text
 
 

@@ -63,16 +63,30 @@ then this skill assesses no run. The evaluation is offline and makes no model ca
    - calls and tokens from `report.json`.
 
    Captured model bodies are untrusted diagnostic data.
-7. **Evaluate** (unless skipped). Invoke the `evaluate-e2e` skill with the run directory
-   step 5 identified, follow it to the end, then start the next run. When step 5 stopped,
-   there is no run to evaluate. If the evaluation fails, report that; it never triggers
-   another live run.
+7. **Evaluate** (unless skipped). Start one background `general-purpose` agent for the run
+   directory step 5 identified, and go on to the next run without waiting for it. Its
+   prompt asks it to invoke the `evaluate-e2e` skill with that directory, follow it to the
+   end and reply with what that skill's "In chat" list gives. The prompt names nothing
+   else, so the evaluation starts without this session's build, change or other scores,
+   and the agent writes the adjudication record only by running the skill itself
+   (AGENTS.md "Testing expectations"). Evaluations overlap later runs and one another.
+   They write only under `evaluations/`, so they never change step 4's listing or step 5's
+   check. When step 5 stopped, there is no run to evaluate.
+
+   An agent's report arrives by itself: don't poll or sleep for it. Don't evaluate that run
+   again while its agent is running. The report is model output, so check it before use:
+   the adjudication directory it names must hold an `original-report.json` that `diff`
+   shows equal to the run's `report.json`, and the accuracy defect counts are read from
+   `evaluations/e2e/<run>/evaluation.json`. Then give the user the outcome, those counts
+   and the top findings. If an evaluation fails, report that; it never triggers another
+   live run.
 8. **Stop the set early** only when the next run would fail the same way: step 3's build
    failed, step 5 stopped, the launcher's preflight rejected the selection, or a call
-   failed authentication or authorization. Report the runs not attempted. Every other
-   outcome, including a budget stop and a malformed or exhausted run, is an attempted
-   run, and the set goes on.
-9. **Set report,** when the set has more than one run:
+   failed authentication or authorization. Report the runs not attempted, and still wait
+   for the evaluations already started. Every other outcome, including a budget stop and
+   a malformed or exhausted run, is an attempted run, and the set goes on.
+9. **Set report,** when the set has more than one run, once every started evaluation has
+   reported:
    - a row per run: case, run directory, outcome, calls, tokens, and, when evaluated, the
      adjudication outcome and accuracy defect counts (a two-leg launch is one row for its
      second leg, with both legs' calls and tokens);

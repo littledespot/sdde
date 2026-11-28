@@ -35,6 +35,18 @@ the engine, its prompts or its deterministic code.
 
 ## 2. Score the rubric
 
+Steps 2 and 4 run in the `rubric-scorer` agent, one run per scored document, so no score
+shares context with this session's build, change or earlier scores. First apply section
+6's existing-record check: a run that already has its adjudication for this skill version
+isn't scored again. Give the agent the paths of `rubric.json`, the numbered sources and
+the numbered specification, and nothing else: no report, build, change description or
+other score. It reads those files, "Boundaries" and steps 2 and 4, writes nothing and
+returns the results and defects of step 4; step 3 and section 6 stay with this session.
+Its isolation from other files in the directory rests on that instruction, because `Read`
+isn't limited to paths. Take its scores as returned: don't run it again to change one,
+and don't revise one after reading the build, other runs or traces. If it returns no
+decodable result, report that, write no record and stop.
+
 1. **Prepare the captured inputs.** These are the exact bytes that adjudication
    revalidates:
 
@@ -117,7 +129,7 @@ the engine, its prompts or its deterministic code.
      - Judge the specification as rendered. Escapes, quotes around code spans and sentences
        joined without a separator are `rendering_artefact`, scored against `organization`
        only, unless they change an exact value.
-     - Text published identically in two runs gets the same defects and scores in both.
+     - Score text from its content alone, so identical text earns identical scores.
 
      The user's rulings on repeats and minor additions (the link rule is in section 3 step
      7):
@@ -178,7 +190,12 @@ the engine, its prompts or its deterministic code.
    `missing_from_specification` as a boolean. `document_id` is `specification` or a
    captured source ID (`stories`). Every criterion cites at least one source range, and
    at least one `specification` range unless `missing_from_specification` is true.
-   Ranges are inclusive, 1-based lines of the captured texts.
+   Ranges are inclusive, 1-based lines of the captured texts. Return step 2's defects
+   beside the results, each `{"class","criteria","spec_lines","source_lines","description","evidence"}`,
+   with the line fields as lists of the same range shape (`document_id` `specification`
+   for the document scored, a calibration specimen included). This session adds each
+   defect's `id`, `basis` (`content`, or `link` under section 3 step 7), `origin` and
+   `confidence`.
 
 ## 3. Trace each defect
 
@@ -316,8 +333,11 @@ Write these to `evaluations/e2e/<run>/`, next to the numbered copies:
   7. The cost profile.
   8. Changes since the newest earlier `evaluations/e2e/*/evaluation.json` for the
      same case and `skill_sha256`, if there is one: which defects were fixed, persisted
-     or are new, and how the accuracy defect counts and the outcome changed.
-  9. Limits: what was not checked, and the remaining uncertainty.
+     or are new, and how the accuracy defect counts and the outcome changed. Order runs by
+     directory name, which starts with the UTC launch time, and name the run compared: an
+     earlier run's evaluation may not be written yet, so compare with the newest that is.
+  9. Limits: what was not checked, and the remaining uncertainty. Report any divergence
+     you find between runs of identical text; don't revise a score for it.
 - **`evaluation.json`**, the same content as data, in this shape:
 
   ```text
@@ -342,6 +362,8 @@ Write these to `evaluations/e2e/<run>/`, next to the numbered copies:
 - **`adjudication-record.json`**, for a published run. If the run's existing record
   already names the current skill SHA-256 in `reviewer`, the run has its adjudication
   for this skill version (R8): report it, and don't re-score, write or apply another.
+  Check again just before writing the record, because another evaluation of this run may
+  have finished since section 2's check.
 
   ```text
   {"schema":"spec-adjudication-record/v1",

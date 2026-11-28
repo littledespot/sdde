@@ -277,6 +277,15 @@ The ruling changes only `organization`, never an accuracy class, so the accuracy
 (SPEC01 §2 rule 6) read the same under both versions and no reference is re-scored; `organization`
 isn't compared across the change. The six evaluations and their applied records stand.
 
+**`8b7e48b1…` follows `2b3fb8de…`** (user, 29 November 2026: "implement the recommendations", on the
+recommendation to declare it the same evaluator, which also gave the divergence reading and the re-score trigger below): the skill's section 2 scoring runs in a fresh-context, Read-only
+`rubric-scorer` agent, one run per scored document, and the session no longer scores. No scoring rule changed, except
+that "Text published identically in two runs gets the same defects and scores in both" became "Score text from its
+content alone, so identical text earns identical scores", which a scorer that sees one document can apply. As with
+`0b552067…` and `1d66d882…`, a divergence is evaluator variance, and no reference is re-scored. The effect of the
+scorer's context on scores wasn't measured. An accuracy-count class that moves, in the first set scored under
+`8b7e48b1…`, in a case the change under test doesn't target, is the signal to re-score the reference.
+
 **Readings made rules, 3 November 2026** (user: "YES"; in SKILL.md §2): a link defect costs
 nothing beyond its content defect; a repeat that gives a requirement's value states it, one that
 gives none is a summary; a weaker restatement in a checkable outcome also costs
