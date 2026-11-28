@@ -333,9 +333,9 @@ Write these to `evaluations/e2e/<run>/`, next to the numbered copies:
   7. The cost profile.
   8. Changes since the newest earlier `evaluations/e2e/*/evaluation.json` for the
      same case and `skill_sha256`, if there is one: which defects were fixed, persisted
-     or are new, and how the accuracy defect counts and the outcome changed. Name the run
-     compared. Evaluations of consecutive runs can overlap, so an earlier run's file
-     may not exist yet; compare with the newest that does.
+     or are new, and how the accuracy defect counts and the outcome changed. Order runs by
+     directory name, which starts with the UTC launch time, and name the run compared: an
+     earlier run's evaluation may not be written yet, so compare with the newest that is.
   9. Limits: what was not checked, and the remaining uncertainty. Report any divergence
      you find between runs of identical text; don't revise a score for it.
 - **`evaluation.json`**, the same content as data, in this shape:
@@ -362,6 +362,8 @@ Write these to `evaluations/e2e/<run>/`, next to the numbered copies:
 - **`adjudication-record.json`**, for a published run. If the run's existing record
   already names the current skill SHA-256 in `reviewer`, the run has its adjudication
   for this skill version (R8): report it, and don't re-score, write or apply another.
+  Check again just before writing the record, because another evaluation of this run may
+  have finished since section 2's check.
 
   ```text
   {"schema":"spec-adjudication-record/v1",

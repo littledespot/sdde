@@ -73,10 +73,13 @@ then this skill assesses no run. The evaluation is offline and makes no model ca
    They write only under `evaluations/`, so they never change step 4's listing or step 5's
    check. When step 5 stopped, there is no run to evaluate.
 
-   An agent's report arrives by itself: don't poll or sleep for it. It is model output, so
-   confirm its adjudication outcome against the adjudication report it names, then give
-   the user that outcome, its accuracy defect counts and its top findings. If an
-   evaluation fails, report that; it never triggers another live run.
+   An agent's report arrives by itself: don't poll or sleep for it. Don't evaluate that run
+   again while its agent is running. The report is model output, so check it before use:
+   the adjudication directory it names must hold an `original-report.json` that `diff`
+   shows equal to the run's `report.json`, and the accuracy defect counts are read from
+   `evaluations/e2e/<run>/evaluation.json`. Then give the user the outcome, those counts
+   and the top findings. If an evaluation fails, report that; it never triggers another
+   live run.
 8. **Stop the set early** only when the next run would fail the same way: step 3's build
    failed, step 5 stopped, the launcher's preflight rejected the selection, or a call
    failed authentication or authorization. Report the runs not attempted, and still wait
