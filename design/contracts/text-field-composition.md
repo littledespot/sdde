@@ -72,6 +72,20 @@ semantic judgments.
 | Extraction and reconciliation business and scope-guard text | Required | Prohibited: preserved-token records carry exact-value identity separately | Passive incidental; source prohibited by their business-text contract |
 | Extraction design, technical, validation, implementation-assumption and open-question text; no-feature-claim reason; reconciled versions of those meanings and conflict summary | Required | Prohibited: preserved-token records carry exact-value identity separately | Passive and source incidental |
 
+**Presence follows the selected schema.** The rule a request shows for a field is built
+from the selected response schema's declaration of its property, not from the field's
+policy. A required property's rule says to write nonblank prose. An optional property's
+rule says "Where you write this field, write nonblank prose…" and never says text is
+owed, so it can't contradict the schema or the packet guidance that let the property be
+omitted (an acceptance criterion's Given, [ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)
+Decision 3). Presence is the declaration of the leaf's own property: an optional or
+nullable container around a required property is not consulted, and an array's items and
+the root are present wherever they are written. A leaf that the schema declares in several
+places is optional only where every place leaves its own property optional. The identity
+label's rule reads the same either way. Whether an optional property is written stays the
+model's judgment under the workflow's guidance; a written value is held to the same
+composition checks as any other text.
+
 Extraction claim text in these rows is the engine's quote of the claim's cited source
 lines, as written, in one literal ([ADR 0036](../decisions/0036-source-quoted-claims.md)); the
 same field policies validate it. The no-feature-claim reason is the only

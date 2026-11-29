@@ -87,7 +87,7 @@ pub fn project(a: std.mem.Allocator, body: []const u8, selected: *const schema.N
     var source: std.ArrayList([]const u8) = .empty;
     for (active) |binding| {
         const path = try fieldPath(scratch, binding.path);
-        try rules.append(scratch, .{ .field = path, .instruction = policy.selectedGuidance(binding.field, binding.insertions).instruction });
+        try rules.append(scratch, .{ .field = path, .instruction = policy.selectedGuidance(binding.field, binding.insertions, binding.presence).instruction });
         if (policy.permits(binding.field, .exact_copy)) allowed.insert(.exact_copy);
         inline for (std.meta.tags(policy.Insertion)) |kind| if (binding.insertions.contains(kind)) {
             allowed.insert(kind);
@@ -198,7 +198,7 @@ test "selected field rules remove only native-declared unusable catalogues and o
     const rules = observed.object.get("field_rules").?.array.items;
     try std.testing.expectEqual(@as(usize, 1), rules.len);
     try std.testing.expectEqualStrings("amount", rules[0].object.get("field").?.string);
-    try std.testing.expectEqualStrings(policy.selectedGuidance(.spec_goal, .initEmpty()).instruction, rules[0].object.get("instruction").?.string);
+    try std.testing.expectEqualStrings(policy.selectedGuidance(.spec_goal, .initEmpty(), .required).instruction, rules[0].object.get("instruction").?.string);
     try std.testing.expect(!observed.object.get("insertion_fields").?.object.contains("exact_copy"));
     const permitted = [_]fields.Binding{.{ .field = .business_rule, .path = &.{.{ .property = "amount" }} }};
     const admitted = (try strict.parse(a, try project(a, body, &selected, &permitted, &omissions), .{ .maximum_depth = schema.max_json_depth }, false, null)).value;

@@ -251,11 +251,12 @@ projection equal to Q26's, [Z_SPEC01](Z_SPEC01.md) "C22 remainder"). **Tests:** 
 **Kept 22 November 2026** (user: "keep Q26, benefit not demonstrated"; record: [Z_SPEC01](Z_SPEC01.md) Q26).
 Open parts only:
 
-- **Retained repeats:** whether the field rule's "Write nonblank prose" (`text_field_policy.zig:110`), read beside the
+- **Retained repeats:** whether the field rule's "Write nonblank prose" (`text_field_policy.zig` `selectedGuidance`,
+  before the 30 November 2026 change below), read beside the
   criterion's `given` entry, causes the Givens that repeat their When or fill a placeholder is unsettled (evaluator:
   `prompt_conflict`, `likely`, with `model_noncompliance` the other reading; 3 target events in 24 criteria in the first
-  set, below the evidence floor). The rule is unchanged: it states the form of a Given that is written, and its
-  per-field policy (`ac_given`, `edge_given`) is already keyed apart. A prompt or contract change is decided on both
+  set, below the evidence floor). The per-field policy (`ac_given`, `edge_given`) is already keyed apart. A prompt or
+  contract change is decided on both
   development cases with repeated runs (AGENTS.md). A second set on the same request bytes
   (22 November 2026, build source `7880686f…`, 3 runs per case, all six published and passed, 98.81% for each case)
   shows both sides: hello-world run 1 filled all 3 Givens with "No starting situation is stated in the sources."
@@ -270,6 +271,33 @@ Open parts only:
   [Z_SPEC01](Z_SPEC01.md) "Two sets on the batch of 22 November 2026"): 2 Givens repeating their When and no
   placeholder in 48 criteria (hello-world omitted every Given, 18 of 18; loan-renewal kept one on 30 of 30). Across the
   five sets, 7 events (6 Givens repeating their When, 1 placeholder Given) in 120 criteria: still below the floor.
+  A sixth set (29 November 2026, build source `47a3d4e2…`, 3 runs per case, all nine published and passed): hello-world
+  run 1 filled all 3 Givens with the placeholder (minor `placeholder`, the same `prompt_conflict` reading) and runs 2
+  and 3 omitted every Given.
+  **Built 30 November 2026** (user: "implement above suggestion"; contract:
+  [text-field-composition.md](../design/contracts/text-field-composition.md) "Presence follows the selected schema"): the
+  rule is built from the selected schema's declaration of the property, so the criterion's `given`, which the scenarios
+  schema leaves optional, reads "Where you write this field, write nonblank prose…", and every required field's rule is
+  byte-identical (`evaluations/request-projection/field-presence-before` against `-after`: 199 of 1853 request files
+  differ, every difference the `scenarios[].given` rule; no records request and no edge case's `given`).
+  **Set run** (`2026-11-29T22-54-00Z` to `23-02-42Z`, build source `d243758f…` for all nine launches, 3 per case; the
+  conflict case is two legs): 8 published and passed, hello-world 96.43%, 92.86%, 96.43%, loan-renewal 92.86%, 96.43%,
+  92.86%, conflict 100% and 96.88%; the third conflict launch ended `workflow_invalid` at `repair-source` after 8 calls
+  (`InvalidRequiredAuthority`, a source review that returned `inconclusive` for a false conflict group) and made no
+  second leg. It stopped before any scenarios request, and only scenarios requests differ from the earlier build.
+  **Placeholder Given:** 0 of 9 hello-world criteria (3 of 9 in the sixth set). **Generic Givens:** hello-world run 4
+  omitted every Given and runs 1 and 7 gave all 3 criteria one ("…installed and available to be started", "…available
+  to be started"; 6 of 9, 3 of 9 in the third set, 0 of 9 in the sixth); the call-9 request is byte-identical across the
+  three runs, so they are one request's draws. Loan-renewal and conflict: a Given on 25 of 25 criteria, 7 with a due-date
+  precondition ("existing due date", "current due date is known") on the extension and refusal requirements (my reading
+  of the published specifications, not adjudicated); the evaluators filed 9 content-basis `unsupported_addition`
+  in the 8 published runs (6 hello-world, 3 loan) and reported different filings for the same or near-identical Given
+  between loan-renewal runs 2, 5 and 8 and between conflict runs 6 and 9. **Guards:** no
+  lost source requirement, no weakened obligation filed (one borderline "can renew" in run 2 AC-001's Then, not filed),
+  no Given the source states dropped. Benefit not demonstrated: the placeholder did not recur in 3 runs where the sixth
+  set had it once (below the evidence floor), hello-world wrote more generic Givens than the sixth set from one
+  byte-identical request, which drew 3, 0 and 3 Givens, and loan-renewal is unchanged, as expected because the rule never
+  addressed generic preconditions. Keep or revert is the user's call.
 - **Edge case live:** no run has written an edge case, so the edge case's `GIVEN` line for a Given-less criterion is
   unexercised live (Q14's edge-case bullet); the scripted scenario drives it offline.
 - **Links prompt:** `links.prompt.md:2` says "its given and when cover that situation", and a criterion may have no Given.

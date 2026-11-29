@@ -98,20 +98,34 @@ pub fn guidance(field: Field) Guidance {
     else
         "Write nonblank prose for this field's declared meaning or behavior. Type required exact values verbatim in that prose. Any display reference must be permitted by the selected response schema.", .exact_copy = .prohibited, .passive = policy.passive, .source = policy.source };
 }
+/// Whether the selected response schema requires a field's property. An optional
+/// property may be omitted, so its rule describes only the text that is written and
+/// never says text is owed. The selected schema owns presence; a field's policy never does.
+pub const Presence = enum { required, optional };
+const prose_lead = " nonblank prose for this field's declared meaning or behavior";
+const plain_tail = " as plain text. Type required exact values verbatim in that prose.";
+const supplemented_tail = ". Type required exact values verbatim in that prose. Only supplied display references may supplement it.";
+fn proseRule(presence: Presence, comptime tail: []const u8) []const u8 {
+    return switch (presence) {
+        .required => "Write" ++ prose_lead ++ tail,
+        .optional => "Where you write this field, write" ++ prose_lead ++ tail,
+    };
+}
 /// Presentation may offer only alternatives in the exact selected wire leaf.
 /// Native admission and exact-copy coverage continue to use get(), unchanged.
-pub fn selectedGuidance(field: Field, offered: Insertions) Guidance {
+/// An identity label's rule reads the same whatever its presence.
+pub fn selectedGuidance(field: Field, offered: Insertions, presence: Presence) Guidance {
     const policy = get(field);
     var result = guidance(field);
     if (!offered.contains(.passive)) result.passive = .prohibited;
     if (!offered.contains(.source)) result.source = .prohibited;
     const insertions_available = result.passive != .prohibited or result.source != .prohibited;
     result.instruction = if (!insertions_available)
-        (if (policy.prose == .optional) "Write the identity label as plain text." else "Write nonblank prose for this field's declared meaning or behavior as plain text. Type required exact values verbatim in that prose.")
+        (if (policy.prose == .optional) "Write the identity label as plain text." else proseRule(presence, plain_tail))
     else if (policy.prose == .optional)
         "Supply the identity label using only display references listed for this field or plain text. An identity label alone does not express required behavior."
     else
-        "Write nonblank prose for this field's declared meaning or behavior. Type required exact values verbatim in that prose. Only supplied display references may supplement it.";
+        proseRule(presence, supplemented_tail);
     return result;
 }
 pub fn permits(field: Field, kind: Insertion) bool {
@@ -142,6 +156,30 @@ test "the reference-only correction names an exact source value only where recog
     // Rejected: fields that admit a bare value as prose are never told it can't be the whole text.
     for ([_]Field{ .spec_goal, .extraction_design, .reconciliation_business }) |field| {
         try std.testing.expect(std.mem.indexOf(u8, referenceOnlyExplanation(field), exact) == null);
+    }
+}
+
+test "an optional field's rule states the form of text that is written, and every other rule is unchanged" {
+    const required_plain = "Write nonblank prose for this field's declared meaning or behavior as plain text. Type required exact values verbatim in that prose.";
+    const optional_plain = "Where you write this field, write nonblank prose for this field's declared meaning or behavior as plain text. Type required exact values verbatim in that prose.";
+    const required_supplemented = "Write nonblank prose for this field's declared meaning or behavior. Type required exact values verbatim in that prose. Only supplied display references may supplement it.";
+    const optional_supplemented = "Where you write this field, write nonblank prose for this field's declared meaning or behavior. Type required exact values verbatim in that prose. Only supplied display references may supplement it.";
+    // Accepted: a required property keeps the rule it always had, with and without an offered reference.
+    try std.testing.expectEqualStrings(required_plain, selectedGuidance(.ac_when, .initEmpty(), .required).instruction);
+    try std.testing.expectEqualStrings(required_supplemented, selectedGuidance(.ac_when, .initOne(.passive), .required).instruction);
+    // Accepted: an optional property states the same form conditionally, for any field with required prose.
+    for ([_]Field{ .ac_given, .business_rule, .clarification_question }) |field| {
+        try std.testing.expectEqualStrings(optional_plain, selectedGuidance(field, .initEmpty(), .optional).instruction);
+        try std.testing.expectEqualStrings(optional_supplemented, selectedGuidance(field, .initOne(.passive), .optional).instruction);
+    }
+    // Every field with required prose has a distinct optional rule; the identity label ignores presence.
+    for (std.meta.tags(Field)) |field| {
+        if (get(field).prose == .optional) {
+            try std.testing.expectEqualStrings(selectedGuidance(field, .initEmpty(), .required).instruction, selectedGuidance(field, .initEmpty(), .optional).instruction);
+            try std.testing.expectEqualStrings(selectedGuidance(field, .initOne(.passive), .required).instruction, selectedGuidance(field, .initOne(.passive), .optional).instruction);
+        } else {
+            try std.testing.expect(!std.mem.eql(u8, selectedGuidance(field, .initEmpty(), .required).instruction, selectedGuidance(field, .initEmpty(), .optional).instruction));
+        }
     }
 }
 

@@ -66,6 +66,22 @@ test "native model declarations distinguish shared text types and narrowed repla
         const active = try fields.activeBindings(a, selected.selected().root(), bound);
         try std.testing.expect(active.len != 0);
         try std.testing.expect(fields.validSchema(selected.selected().root(), bound));
+        // Both variants name their text `given`: the criterion's is optional and the edge case's
+        // own is required, so presence follows each property's declaration and never the name.
+        var criterion_given: usize = 0;
+        var edge_given: usize = 0;
+        for (active) |binding| switch (binding.field) {
+            .ac_given => {
+                criterion_given += 1;
+                try std.testing.expectEqual(policy.Presence.optional, binding.presence);
+            },
+            .edge_given => {
+                edge_given += 1;
+                try std.testing.expectEqual(policy.Presence.required, binding.presence);
+            },
+            else => {},
+        };
+        if (std.mem.eql(u8, name, "records")) try std.testing.expect(criterion_given == 1 and edge_given == 1);
     }
     const replacement = @import("domain/specification_candidate.zig").Replacement;
     const narrowed = try codec.selectedFieldBindings(replacement, a, .value, .{ .inherited = .spec_goal });
@@ -99,8 +115,69 @@ test "a scenarios answer binds each of its three parts to the acceptance criteri
     const resource = try compile(a, try std.Io.Dir.cwd().readFileAlloc(std.testing.io, "design/workflows/spec/generation.schema.json", a, .unlimited));
     const selected = try schema.restrictFieldPolicies(a, resource.select(request.definition.id()).?, &.{}, &.{}, bound);
     defer selected.release();
-    try std.testing.expectEqual(bound.len, (try fields.activeBindings(a, selected.selected().root(), bound)).len);
+    const active = try fields.activeBindings(a, selected.selected().root(), bound);
+    try std.testing.expectEqual(bound.len, active.len);
     try std.testing.expect(fields.validSchema(selected.selected().root(), bound));
+    // The schema leaves `given` optional and requires `when` and `then`, so the request's rules
+    // owe text only for the two it requires.
+    const presentation = @import("domain/model_field_presentation.zig");
+    const rules = (try @import("domain/strict_json.zig").parse(a, try presentation.project(a, "{}", selected.selected().root(), bound, &.{}), .{ .maximum_depth = schema.max_json_depth }, false, null)).value.object.get("field_rules").?.array.items;
+    try std.testing.expectEqual(@as(usize, 3), rules.len);
+    for (active) |binding| {
+        const name = binding.path[binding.path.len - 1].property;
+        const optional = std.mem.eql(u8, name, "given");
+        try std.testing.expectEqual(if (optional) policy.Presence.optional else policy.Presence.required, binding.presence);
+        for (rules) |rule| {
+            const field = rule.object.get("field").?.string;
+            if (!std.mem.endsWith(u8, field, name)) continue;
+            try std.testing.expectEqualStrings(policy.selectedGuidance(binding.field, binding.insertions, binding.presence).instruction, rule.object.get("instruction").?.string);
+            try std.testing.expectEqual(optional, std.mem.startsWith(u8, rule.object.get("instruction").?.string, "Where you write this field, "));
+        }
+    }
+}
+
+test "a field is optional only where its own property is, whatever its name or what encloses it" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // `note` is an optional property of another name and field; `detail` is a required property
+    // of the items of an optional array, so text is owed wherever an item is written.
+    const raw = try compile(a,
+        \\{"type":"object","properties":{"question":{"type":"string","minLength":1,"maxLength":128},"note":{"type":"string","minLength":1,"maxLength":128},"details":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","properties":{"detail":{"type":"string","minLength":1,"maxLength":128}},"required":["detail"],"additionalProperties":false}}},"required":["question"],"additionalProperties":false}
+    );
+    const bound: []const fields.Binding = &.{
+        .{ .field = .clarification_question, .path = &.{.{ .property = "question" }} },
+        .{ .field = .business_rule, .path = &.{.{ .property = "note" }} },
+        .{ .field = .assumption, .path = &.{ .{ .property = "details" }, .items, .{ .property = "detail" } } },
+    };
+    const active = try fields.activeBindings(a, raw.root(), bound);
+    try std.testing.expectEqual(@as(usize, 3), active.len);
+    for (active) |binding| {
+        const expected: policy.Presence = if (binding.field == .business_rule) .optional else .required;
+        try std.testing.expectEqual(expected, binding.presence);
+    }
+}
+
+test "a leaf the selected schema declares in several places is optional only where every place leaves it optional" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const text: schema.Node = .{ .string = .{ .minimum = 1, .maximum = 128 } };
+    const owed: schema.Node = .{ .object = &.{.{ .name = "note", .required = true, .schema = &text }} };
+    const omittable: schema.Node = .{ .object = &.{.{ .name = "note", .required = false, .schema = &text }} };
+    const bound: []const fields.Binding = &.{.{ .field = .business_rule, .path = &.{.{ .property = "note" }} }};
+    // Accepted: one place that requires the leaf keeps the rule that owes text, whichever is walked first.
+    for ([_][2]*const schema.Node{ .{ &owed, &omittable }, .{ &omittable, &owed } }) |order| {
+        const root: schema.Node = .{ .one_of = &order };
+        const active = try fields.activeBindings(a, &root, bound);
+        try std.testing.expectEqual(@as(usize, 1), active.len);
+        try std.testing.expectEqual(policy.Presence.required, active[0].presence);
+    }
+    // Rejected: a leaf every place leaves optional never owes text.
+    const root: schema.Node = .{ .one_of = &.{ &omittable, &omittable } };
+    const active = try fields.activeBindings(a, &root, bound);
+    try std.testing.expectEqual(@as(usize, 1), active.len);
+    try std.testing.expectEqual(policy.Presence.optional, active[0].presence);
 }
 
 test "descriptive insertions reject identically in native composition and stored readback" {
@@ -164,7 +241,8 @@ test "selected field presentation intersects policy with raw prose and excluded 
     inline for (.{ "exact_catalogue", "passive_catalogue", "source_catalogue" }) |name| try std.testing.expect(!question_body.contains(name));
     try std.testing.expect(!question_body.get("insertion_fields").?.object.contains("exact_copy"));
     inline for (.{ "passive", "source" }) |kind| try std.testing.expectEqual(@as(usize, 0), question_body.get("insertion_fields").?.object.get(kind).?.array.items.len);
-    try std.testing.expectEqualStrings(policy.selectedGuidance(.clarification_question, .initEmpty()).instruction, question_body.get("field_rules").?.array.items[0].object.get("instruction").?.string);
+    try std.testing.expectEqual(policy.Presence.required, active_question[0].presence);
+    try std.testing.expectEqualStrings(policy.selectedGuidance(.clarification_question, .initEmpty(), .required).instruction, question_body.get("field_rules").?.array.items[0].object.get("instruction").?.string);
     try std.testing.expectEqualStrings("Keep original source evidence.", question_body.get("evidence").?.string);
 
     const canonical = try compile(a, all_insertions);
@@ -184,7 +262,8 @@ test "selected field presentation intersects policy with raw prose and excluded 
         try std.testing.expect(!projected.contains("source_catalogue"));
         try std.testing.expect(!projected.get("insertion_fields").?.object.contains("exact_copy"));
         const instruction = projected.get("field_rules").?.array.items[0].object.get("instruction").?.string;
-        try std.testing.expectEqualStrings(policy.selectedGuidance(.functional_requirement, active[0].insertions).instruction, instruction);
+        try std.testing.expectEqual(policy.Presence.required, active[0].presence);
+        try std.testing.expectEqualStrings(policy.selectedGuidance(.functional_requirement, active[0].insertions, .required).instruction, instruction);
     }
     const identity = try schema.restrictFieldPolicies(a, canonical, &.{ .{ .kind = "passive" }, .{ .kind = "source" } }, &.{}, &.{.{ .field = .entity_name, .path = &.{.{ .property = "value" }} }});
     defer identity.release();
@@ -192,8 +271,8 @@ test "selected field presentation intersects policy with raw prose and excluded 
     try std.testing.expectEqual(@as(usize, 0), active_identity[0].insertions.count());
     try std.testing.expect(fields.inspectSchema(identity.selected().root(), &.{.{ .field = .entity_name, .path = &.{.{ .property = "value" }} }}, &.{}).requires_exact_scope);
     // An identity label whose selection offers no display reference is guided differently from one that offers a reference.
-    try std.testing.expect(!std.mem.eql(u8, policy.selectedGuidance(.entity_name, active_identity[0].insertions).instruction, policy.selectedGuidance(.entity_name, .initOne(.passive)).instruction));
+    try std.testing.expect(!std.mem.eql(u8, policy.selectedGuidance(.entity_name, active_identity[0].insertions, .required).instruction, policy.selectedGuidance(.entity_name, .initOne(.passive), .required).instruction));
     // Guidance emitted before schema selection cannot promise an insertion
     // that a later native exclusion removes: it is not the guidance of a selection that offers one.
-    try std.testing.expect(!std.mem.eql(u8, policy.guidance(.functional_requirement).instruction, policy.selectedGuidance(.functional_requirement, .initOne(.passive)).instruction));
+    try std.testing.expect(!std.mem.eql(u8, policy.guidance(.functional_requirement).instruction, policy.selectedGuidance(.functional_requirement, .initOne(.passive), .required).instruction));
 }
