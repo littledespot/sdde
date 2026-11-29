@@ -4,8 +4,8 @@ The Plan workflow's intent, a feasibility assessment of building it on the curre
 decisions it needs and the phases that would deliver it ([convention](README.md)).
 [ADR 0034](../design/decisions/0034-spec-quality-gate.md) "What waits" governs when Plan work
 starts; [SPEC01](SPEC01.md) §1 records the gate's status. This record is research: it amends no
-contract, and no **Recommended** item below is a decision, except PD3 and PD5, which the user
-decided on 29 November 2026 (PD3 and PD5 below). Neither amends a contract until the Plan ADR
+contract, and no **Recommended** item below is a decision, except PD3, PD4 and PD5, which the
+user decided on 29 November 2026 (each below). None amends a contract until the Plan ADR
 (§9 Phase 0) records it.
 
 ## 1. Intent
@@ -56,7 +56,7 @@ authority (intent.md:3-9).
     (design.md:409-411). The exception is `AuthenticateActorAction`, which §18.1 names
     (18-plan.md:67): it is built for Spec clarifications (13-05:418-427), and its Plan uses,
     the edit lease (18-plan.md:63) and the review binding (13-05:558-566), are proposed.
-- **The design has open conflicts (§5).** Eight decisions block design. They include whether
+- **The design has open conflicts (§5).** Six decisions still block design. They include whether
   plan output gets a model review, how approval happens, whether Plan runs commands and which
   existing files the model sees.
 - **Much of the plan could be computed (§6, recommended).** Repository facts, IDs, paths, the
@@ -95,7 +95,6 @@ authority (intent.md:3-9).
 | Workspace filesystem policy | Resolved at startup | `runInProjectWithRegistry` in `src/composition/root.zig`; `src/adapters/filesystem/workspace_path_policy.zig:1` |
 | Principle capture | Generic, persisted, read by the Spec records request only (Z_SPEC01 Q17); bounded by engine constants | `spec.workflow.yaml` step `principles`; 09-configuration.md:336; 13-01:430-432 |
 | `spec.md` codec | Renders and parses; used only in Spec publication, on a document projected from run values (PD4) | `src/domain/specification_markdown.zig:14`, `:101`; `validate_specification_rendering.zig:13-20`; `project_specification_document.zig:9` |
-| Stored Spec state readback | Validates from the state file, the installed definitions and the Unicode normalizer, with no model request; keeps the reference directory | `specification_state.zig:45-72`, `:74-79`; `src/domain/workflow_registry.zig:28-32`; `src/domain/reference_snapshot.zig:10`; 24-workflow-state.md:68-71 |
 | Input stage | Thirteen typed steps; ten read no reference argument | `src/actions/specify/prepare_inputs.zig:154-157`; the three reference steps, `:172-184` |
 | Output writer | Generic `publish-workflow-output`: the whole set is validated first, its read preconditions are rechecked before each replacement, and completion state is written last | `src/domain/workflow_output.zig:11-23`, `:40-59`; `src/adapters/filesystem/workflow_output.zig:40-83`; 25-publication.md:28-31, :43 |
 | Bounded no-follow directory scan | Root-generic; two users; prunes nothing before descent | `src/adapters/filesystem/directory_inventory.zig:8-35`; users `src/adapters/filesystem/principle_source.zig:7`, `src/adapters/filesystem/reference_corpus_source.zig:42` |
@@ -113,16 +112,16 @@ Each item has no code; the owner column names where its contract is.
 | File kinds, path-intent options, name transforms, candidates, file grants | §10.3, §11; 13-05:548-551, 13-06:28-35 | Not in the policies (§3), and §10's richer fields aren't accepted YAML (10-toolchain-presets.md:13-17); PD7 |
 | Command registry | §10.4; 13-01:464-492 | 14 capabilities, none for processes (`workflow_capability.zig:6-21`); running a command is Implement's (13-07:67); PD14 |
 | Plan's required-decision seeds | §18.1 (18-plan.md:30-31, :40-43) | Only Spec's projections produce seeds (§3), and principle prose is never compiled into a validator (09-configuration.md:339-340); PD12 |
-| Reading the published `spec.md` in a later invocation and comparing it with stored state | §18.1, §23.1; 13-05:510-513 | The codec exists (§3), but no later invocation reads `spec.md`, and a Spec rerun overwrites it unread (`src/adapters/filesystem/workflow_output.zig:93`, `:110`; 23-rendering.md:239-240) |
+| Reading the published `spec.md` in a later invocation and comparing it with stored state | §18.1, §23.1; 13-05:510-513 | The codec exists (§3), but no later invocation reads `spec.md`, and a Spec rerun overwrites it unread (`src/adapters/filesystem/workflow_output.zig:93`, `:110`; 23-rendering.md:239-240), so no edit reaches authority. Under PD4 Plan parses it and compares nothing with stored state |
 | Authentication of Plan's actors | ADR 0025 Decision 4; 18-plan.md:63; 13-05:558-566 | The chain and registry exist for Spec answers (§3); ADR 0025 leaves Plan- and Tasks-stage clarifications to be decided when those workflows are built (0025:341-342), and the edit lease and review binding are proposed; PD3 |
 | Review, approval and review-decision records | §14.5, §24.5; 13-05:558-566 | No approval type or state |
 | Multi-stage workflow state | §24.1; 13-02:140-151 | One `workflow.json` typed as Spec state, stages `specified` and `spec_clarification_pending` only (`src/domain/specification_state.zig:8`, `:54`) |
-| Plan entry gate | §14.2, §18.1 | `checkClarifications` checks open `S` only and serves Spec (`specification_state.zig:117-124`). The gate also recaptures the reference and routes a change back to Specify (18-plan.md:261-263, :268; 24-workflow-state.md:152) |
+| Plan entry gate | §14.2, §18.1 | `checkClarifications` checks open `S` only and serves Spec (`specification_state.zig:117-124`). Under PD4 Plan's gate reads `spec.md` and the forms instead, and drops §18.1's reference recapture and its route back to Specify (18-plan.md:261-263, :268; 24-workflow-state.md:152) |
 | Plan artifacts and their renderers | §18.5, §23 | Publication targets are Spec's five (`src/domain/workflow_output.zig:6`; `src/domain/workflow_artifact_registry.zig`) |
 | Research evidence and dependency registries | §18.2 (18-plan.md:151-160); dependencies, 12-model-boundary.md:192-196 | No configuration member (09-configuration.md:56-61) |
 | AST parsing and import resolution | §10.5; 18-plan.md:90 | Parser and tree-sitter libraries are a deferred choice (design.md:1183), and a production dependency needs an accepted ADR (AGENTS.md "Zig implementation expectations"); PD7 |
 | Plan workflow definition, prompts, schemas and contexts | ADR 0003; ADR 0034 "What waits" | `design/workflows/` holds Spec's only, and none is written before the gate (0034:23) |
-| Plan invocation contract | §18.1 (18-plan.md:8-11); ADR 0010 | §18.1 names only the feature directory. The registered contracts take a feature and a reference (`specify-invocation`, `src/application/specify_invocation_runner.zig:47-53`; `parse-specify-invocation`, `src/actions/specify/parse_specify_invocation.zig:7`; `src/composition/native_workflow_operations.zig:67-68`) or nothing (`core.empty-invocation`, `src/composition/core_workflow_operations.zig:5`). The stored snapshot keeps the reference directory (§3), where a feature-only contract can read it |
+| Plan invocation contract | §18.1 (18-plan.md:8-11); ADR 0010 | §18.1 names only the feature directory. The registered contracts take a feature and a reference (`specify-invocation`, `src/application/specify_invocation_runner.zig:47-53`; `parse-specify-invocation`, `src/actions/specify/parse_specify_invocation.zig:7`; `src/composition/native_workflow_operations.zig:67-68`) or nothing (`core.empty-invocation`, `src/composition/core_workflow_operations.zig:5`). Under PD4 Plan reads no reference, so a feature-only contract needs nothing more |
 
 **Shared code closed to Spec today.** A second workflow extends these, so each is a shared-code
 change, not a Plan-local one:
@@ -190,54 +189,75 @@ change, not a Plan-local one:
     first slice then needs no review records, review units or review authentication. Moves plan
     review and the Tasks gate from Increment 3 to Increment 4 (design.md:744, :746-751), and
     amends 18-plan.md:351-363.
-- **PD4. Edited `spec.md`.**
-  - §18.1 reads an edit back as authority (18-plan.md:52-79; 24-workflow-state.md:153).
-  - A Spec rerun overwrites it (§4), so no edit becomes authority anywhere yet, although
-    invariant 16 makes `spec.md` the one editable stage artifact (design.md:158).
-  - `spec.md` also prints engine-derived lines, a record's source and related-statement lines,
-    which readback compares with what the projection derives (23-rendering.md:152-165).
-    **Recommended** when the edit path is built: an edit to such a line is regenerated, never a
-    block. SPEC01's Q13 held that as D13.7; the item closed on 22 November 2026 and its record
-    is in git history, so it is not cited here as a decision.
-  - §18.1 also requires `reference-context.md` (18-plan.md:22), a generated view that renders
-    from stored state alone (`src/actions/reference/render_reference_context.zig:5`). A modified
-    generated view is `GENERATED_VIEW_MODIFIED` and is never imported (23-rendering.md:203-212),
-    and a run replaces only its own workflow's outputs (23-rendering.md:313-314), so Plan can't
-    regenerate it.
-  - **Recommended for a first slice:** Plan accepts only an unedited `spec.md`, the "equal
-    content" branch (18-plan.md:56-57), and blocks on any edit.
-    - The check is byte equality between `spec.md` and a fresh render of the validated stored
-      specification through the existing codec (`specification_markdown.zig:14`); it needs no
-      parse and is stricter than parsing and comparing. `reference-context.md` takes the same
-      check.
-    - A renderer change between the two runs also reads as an edit and blocks until Spec reruns
-      (PD13's renderer version).
-    - The reread before publication (18-plan.md:332-336) is the output writer's read
-      precondition on the bytes the gate captured (§3), not a second parse.
-    - Any Spec stage but `specified` blocks, which covers ADR 0041's `spec_incomplete` if it is
-      built (ADR 0041:104, :244).
-
-    That defers the edit path, its change sets and its authentication. The trade-off: a user
-    who edits `spec.md`, as invariant 16 invites, is stopped at Plan, and the only way past is
-    a Spec rerun, which overwrites the edit (23-rendering.md:239-240). Amends 18-plan.md:21,
-    :52-79 and :332-333, 23-rendering.md:104-105, 24-workflow-state.md:125 and
-    14-orchestration.md:122; replaces the typed comparison §13 proposes (13-05:510-513); and
-    defers invariant 16's edits and criterion 20's round trip (design.md:977-980).
-  - **What the render needs.** No code renders `spec.md` from stored state: the document is
-    projected from run values (`project_specification_document.zig:9`;
-    `specification_projection.zig:222`). The stored snapshot keeps the same inputs, reference
-    records and passive records (`reference_snapshot.zig:8-20`; `reference_support.zig:47-49`),
-    but not the token grammar that the projection's passive registry carries
-    (`src/domain/passive_literals.zig:22-23`), and the projection reads the grammar's fields
-    (`src/domain/typed_text.zig:135-136`). The stored-state projection is new code at that
-    owner, with its tests.
-  - **Where the grammar comes from (likely; not built).** Plan's run recaptures the reference and
-    recompiles the naming policy (§8), so the steps Spec runs for them, `compile-naming-policy`
-    and `prepare-reference-tokens` (`spec.workflow.yaml:58-67`), give a registry whose records
-    and occurrences the gate checks against the snapshot's. The projection then takes that
-    registry, and no grammar is persisted. Phase 1's proof, that the render reproduces every
-    scripted publication's bytes, shows whether the projection needs anything else from the
-    run.
+- **PD4. What Plan reads.**
+  - §18.1 compares a parsed `spec.md` with the stored specification and reads a difference back
+    as an authenticated edit (18-plan.md:52-79; 24-workflow-state.md:153), and requires
+    `reference-context.md` and its snapshot binding (18-plan.md:22).
+  - A Spec rerun overwrites `spec.md` unread (§4), although invariant 16 makes it the one
+    editable stage artifact (design.md:158). `reference-context.md` and `workflow.json` are
+    renders and encodings of the run's in-memory state, not of `spec.md`
+    (`prepare_specification_output.zig:24-36`), so an edit leaves both describing the old
+    specification, and a run replaces only its own outputs (23-rendering.md:313-314).
+  - **Decided 29 November 2026** (user: "the user must be able to edit the spec.md! plan should
+    not be using the reference-context.md"; "plan workflow should make use of the spec.md, not
+    the reference-context.md, or workflow.json"; "plan should reference spec.md, spec
+    clarfication md files, principles, toolchaim.yaml and source code"):
+    - the user must be able to edit `spec.md`, and the `spec.md` on disk is the specification
+      Plan plans from (invariant 16; criterion 20, design.md:976-980);
+    - Plan's inputs are `spec.md`, the Spec clarification forms (`clarify/SNN.md`), the
+      principles (`principles/*.md`), `principles/toolchain.yaml` and the project's source
+      code. It reads neither `reference-context.md`, Spec's `workflow.json`,
+      `clarifications.json` nor the reference files. The project configuration
+      (`.sddtoolkit.json`) still sets paths, model routes and the budget, as for every
+      workflow.
+  - **What follows (recommended):**
+    - **Parse, no comparison.** Plan parses `spec.md` with the existing codec
+      (`specification_markdown.zig:101`) and validates it. Every published `spec.md` already
+      parses and round-trips, since publication checks it
+      (`validate_specification_rendering.zig:13-20`). A file that doesn't parse ends the run
+      `blocked` with the codec's typed reason. No change set, edit lease or acknowledgement
+      exists: the invoking account that runs Plan is its actor, as ADR 0025 Decision 1 makes it
+      for answers.
+    - **Records without an ID block.** The codec reads a record without an ID
+      (`src/specification_contract_test.zig:380-383`), but the ID ledger is in `workflow.json`,
+      so Plan can't allocate the next ID without reusing a deleted one (23-rendering.md:145-147).
+      The run ends `blocked`, naming the record; the user gives it an ID.
+    - **Engine-derived lines are display.** A record's source, related-statement and scenario
+      lines (23-rendering.md:152-185) are read and kept with the record, never checked against
+      a source, because Plan reads no trace.
+    - **Spec completion, from `spec.md`.** A completed `spec.md` is published only with no open
+      `S` record (`specification_state.zig:117-124`). The incomplete one has its own renderer
+      (`src/domain/incomplete_specification_markdown.zig`), states its status and assigns no
+      final requirement IDs (ADR 0017:31-35), and the codec rejects a status line under the
+      title (`src/specification_contract_test.zig:400-404`), so it likely fails the parse;
+      Phase 1's proof shows it.
+    - **Clarification forms, read as text.** Plan reads each `clarify/SNN.md` and blocks on one
+      whose requested status is `open`, a deferral included. A closed or cancelled form passes,
+      and a closed form's question and answer go to Plan's model requests as context beside
+      `spec.md`. A form's engine-owned regions are validated only by re-rendering them from the
+      register's record (`src/domain/clarification_form.zig:68-69`, `:80-81`), which Plan
+      doesn't read, so a form is user-facing text to Plan, as `spec.md` is. An accepted form
+      keeps `engineStatus: open` with `requestedStatus: closed`, because a closed form is never
+      rewritten (23-rendering.md:231); the requested status is the one Plan reads.
+    - **No reference.** Plan neither recaptures the reference nor compares it with a snapshot;
+      a reference change reaches Plan only through a Spec rerun, which rewrites `spec.md`.
+    - **Staleness.** Plan's state keeps the parsed specification it planned from (PD6), and a
+      later `spec.md` that parses to a different value makes the plan stale (18-plan.md:49-50).
+    - **Principles, toolchain and source.** PD8 sets what of the principles each request
+      carries, PD7 what `toolchain.yaml` selects, and PD15 what of the source code reaches the
+      model: discovery reads the project's source and test roots, and PD15 recommends their
+      typed file registry and manifest facts, with no file body.
+  - **Trade-offs.** A record's source trace exists only for Spec's generated version: an edited
+    or added record reaches Plan with none (23-rendering.md:194-198 set aside for Plan). A Spec
+    rerun still overwrites an edit (23-rendering.md:239-240); the user re-applies it before
+    Plan, and Spec is unchanged. A form's answer edited after Spec accepted it reaches Plan's
+    model beside a `spec.md` that says otherwise; `spec.md` is the authority. `PNN` forms
+    (after the slice, PD5) are records in the shared register, so they reopen whether Plan
+    reads `clarifications.json`.
+  - Amends 18-plan.md:15-18, :22, :23, :28, :52-79, :261-263 and :268, 23-rendering.md:194-198
+    for Plan, 24-workflow-state.md:126 and :153, and 13-05:510-513. The reparse at the plan
+    boundary (23-rendering.md:104-105; 24-workflow-state.md:125; 14-orchestration.md:122)
+    stands.
 - **PD5. `PNN` forms in the first slice, and what a pause persists.**
   - §18.4 publishes a successor input state and ID ledger (18-plan.md:252-257) and enters
     `plan_clarification_pending` (24-workflow-state.md:89-91; 12-model-boundary.md:540-542).
@@ -266,9 +286,10 @@ change, not a Plan-local one:
     `PNN`, a unit's own need or a seeded slot with no admissible value, ends the run `blocked`
     with its typed reason, and nothing is written. The run report names each gap's unit, slot
     and question, a new report field, and the CLI prints them as it prints rejected forms
-    (`src/main.zig:42-49`). The user resolves the gap upstream, through a reference change and a
-    Spec rerun, which is the only safe path the slice's forms would have left. The trade-off: the
-    question survives only in the run's output and log, with no form or audit record. Amends
+    (`src/main.zig:42-49`). The user resolves the gap in Plan's inputs: an edit to `spec.md`
+    (PD4), the principles or `toolchain.yaml`, or a reference change and a Spec rerun. The
+    trade-off: the question survives only in the run's output and log, with no form or audit
+    record. Amends
     §18.4 (18-plan.md:252-257, :269-270), 24-workflow-state.md:89-91 and
     12-model-boundary.md:540-542 for the slice.
     - The slice then needs no stage-scoped progress (§4), no PD3 extension and no pause state.
@@ -305,16 +326,17 @@ change, not a Plan-local one:
     it.
   - **Recommended:** one Plan state document beside Spec's, with its own version, written last.
     - It holds what later gates and later plan revisions read: the specification it planned
-      from, the captured principle registry (24-workflow-state.md:155; Spec's state holds its
-      own, `specification_state.zig:21-23`), the gate-sensitive fact values, the file registry
+      from, as parsed from `spec.md` (PD4), the captured principle registry
+      (24-workflow-state.md:155; Spec's state holds its own, `specification_state.zig:21-23`),
+      the gate-sensitive fact values, the file registry
       with its ordinals and retired IDs, the file grants, the plan records, the artifact
       decisions, its workflow ID (ADR 0003:105-106) and the plan ID ledger, so no retired ID is
       reused (18-plan.md:113-114, :238-244), as Spec persists its ledger
       (`specification_state.zig:18`).
     - Path candidates and review units are rebuilt each run.
-    - Spec's state and parser stay unchanged, and a Spec rerun makes a plan stale by direct
-      comparison, with no write to Plan's state. A revision number alone can't, because a
-      recreated Spec state restarts at 1 (`specification_state.zig:110`).
+    - Spec's state and parser stay unchanged, and Plan never reads Spec's state (PD4). An edit
+      or a Spec rerun that changes `spec.md`'s parsed value makes a plan stale by direct
+      comparison with the stored copy, with no write to Plan's state.
     - The cost: the stale plan views stay on disk, unmarked, until Plan reruns, because a run
       replaces only its own workflow's outputs (23-rendering.md:313-314).
 
@@ -417,7 +439,8 @@ change, not a Plan-local one:
     lease and the actor-evidence registry (§3; SPEC01 §5 E7). ADR 0025 scopes it to Specify and
     leaves Plan- and Tasks-stage clarifications to be decided when those workflows are built
     (0025:341-342); its approval doesn't choose the provider for plan or task review approvals
-    (0025:6-7). Nothing says how the `specification_edit` lease is issued.
+    (0025:6-7). Under PD4 Plan reads `spec.md` as it stands, with no `specification_edit`
+    lease.
   - With PD2 and PD4, only `PNN` answers would remain in the first slice, and PD5 leaves them out.
   - **The shared registry decides which run accepts** (code read 29 November 2026; not run, as no
     `P` form exists):
@@ -464,13 +487,12 @@ change, not a Plan-local one:
     request count stays well under that bound, so it is settled with PD18's split. The
     measured sets report the tokens, and a narrower per-step binding is decided only on a
     measured set. Amends the "selection" wording of 18-plan.md:128-129 and :152.
-  - **Open since Spec began carrying principles (Z_SPEC01 Q17):** is a specification generated
-    under an older principle registry stale at Plan's gate? Spec's records request reads the
-    principles, and Spec state stores the registry it captured
-    (`specification_state.zig:21-23`). The design says a changed registry invalidates plan and
-    task approvals and doesn't regenerate unchanged business content (09-configuration.md:366-368;
-    24-workflow-state.md:155). **Recommended:** not stale. Plan recaptures the registry and
-    judges current policy itself (18-plan.md:32-35).
+  - **Staleness, settled by PD4:** a specification generated under an older principle registry
+    is not stale at Plan's gate. Spec state stores the registry it captured
+    (`specification_state.zig:21-23`), but Plan reads no Spec state. Plan recaptures the
+    registry and judges current policy itself (18-plan.md:32-35), which fits the design's rule
+    that a changed registry doesn't regenerate unchanged business content
+    (09-configuration.md:366-368; 24-workflow-state.md:155).
 - **PD9. External evidence and dependencies.**
   - Missing research evidence blocks the stage (18-plan.md:156-157), but the same gap routes
     to `PNN` by the shared reconciliation (:184-191).
@@ -537,20 +559,23 @@ change, not a Plan-local one:
   - Upstream rework is settled, decided 15 November 2026: a gap an earlier stage owns takes
     §24.5's rework route and never becomes a form (Z_SPEC01 "Upstream rework";
     `required_authority.zig:410-413`; `required_authority_clarifications.zig:16`), so a
-    Spec-owned gap that Plan detects ends the Plan run for Spec rework.
+    Spec-owned gap that Plan detects ends the Plan run for Spec rework, which the user does by
+    editing `spec.md` (PD4) or rerunning Spec.
   - Plan's repair owner enums are deferred to the gate (ADR 0033:216-219).
   - The renderer version isn't built: Spec state and views record none, and §23.1's version
     rules remain the target (23-rendering.md:47-51, :99-101). Renderer changes so far needed
     none, because "No renderer revision exists to change … a rerun regenerates the views"
     (23-rendering.md:87-89), which stops holding once a plan published for review depends on
-    `spec.md`'s bytes.
+    `spec.md`'s parse.
   - **Recommended:** the renderer version is built with approval (PD2), as a new Plan state
-    version; until then PD4's byte check blocks on any renderer change.
+    version; until then a `spec.md` the build's codec can't parse ends the Plan run `blocked`
+    (PD4).
 - **PD16. Artifact applicability.**
   - The model proposes applicability and a semantic review may challenge it
     (18-plan.md:285-289).
-  - `data-model.md`: the specification already lists its entities (ADR 0038 Decision 6), and
-    readback validates their membership (`specification_state.zig:89-93`).
+  - `data-model.md`: the specification already lists its entities (ADR 0038 Decision 6), in
+    `spec.md`'s entity section, which the codec parses (`entity_section`,
+    `src/domain/specification.zig:318`).
     **Recommended:** required exactly when the specification has an entity, which the engine
     computes; the model writes the content. The artifact set then can't vary between runs on
     one specification. The trade-off: a feature whose state isn't a business entity gets
@@ -644,8 +669,8 @@ What each engine-track item means for Plan; its status is its owner's.
   are not. Its chain is what PD3 extends to every stage's forms before any `PNN` form ships,
   which the first slice doesn't do (PD5). Stage 6b's use of a non-conflict answer is what `PNN`
   answers would need as well.
-- **E0 (ADR 0041; SPEC01 §5 E0).** If it is built, `spec_incomplete` blocks Plan at its gate
-  (PD4).
+- **E0 (ADR 0041; SPEC01 §5 E0).** If it is built, a failed or blocked Spec run publishes an
+  incomplete `spec.md`, which Plan's parse refuses as it refuses a paused run's (PD4).
 - **C23 (SPEC01 §10.3).** §9 places it in Phase 6, with Plan's first text field (§4).
 - **C42 and C41 (SPEC01 §10.6).** Under §9 Plan's scripted scenarios run through
   `root.Runtime`, its development-case offline runs go through the harness's `invoke.run` as
@@ -698,11 +723,9 @@ What each engine-track item means for Plan; its status is its owner's.
     anticipate a story (AGENTS.md:349-350): `package.json` with TypeScript and Vitest dev
     dependencies and `build` and `test` scripts, `tsconfig.json`, an empty `src/`, and the
     registered policies for that stack (PD7). Plan then has real facts to select or misstate.
-  - Spec must see the same toolchain as Plan. Spec's token grammar reads the compiled naming
-    policy (`src/actions/reference/prepare_reference_tokens.zig:49`, `:83-84`), readback
-    recomputes token classification (24-workflow-state.md:61-64), and Plan recaptures the
-    reference and routes a change back to Specify (18-plan.md:261-263, :268). So the project and
-    policies go into each development case for both workflows. For Spec that is an input
+  - Both workflows read the case's one `principles/toolchain.yaml`, and Spec's token grammar
+    reads the compiled naming policy (`src/actions/reference/prepare_reference_tokens.zig:49`,
+    `:83-84`), so selecting the policies changes Spec's input too. For Spec that is an input
     change: it shares a build if the Spec guard (§9) shows its requests unchanged, and is kept
     or reverted like any other if not (SPEC01 §2). Likely unchanged, though not checked:
     neither reference names a file, a tool or an extension (`stories.md` in each case), so new
@@ -716,7 +739,8 @@ What each engine-track item means for Plan; its status is its owner's.
     published output, so nothing scripted substitutes (AGENTS.md:354-355). The alternative,
     running Spec inside each Plan case, adds Spec's variance and cost to every Plan measurement.
   - Retention is manual: no harness code prunes `zig-out/e2e-spec/` (no retention limit under
-    `test/harness`), and the 22 November runs SPEC01 §1 lists as retained are gone. So the Plan
+    `test/harness`), so runs leave it only when removed outside the harness, as the
+    22 November runs were (SPEC01 §1). So the Plan
     case copies its input when it launches, and its report records the input run's ID, source
     hash and adjudication, which then outlive the run directory.
   - That is pre-seeded feature output, which the Spec case contract rejects
@@ -730,11 +754,9 @@ What each engine-track item means for Plan; its status is its owner's.
     `<paths.workflows>/features/<featureId>/state/` (`workflow_artifact_registry.zig:53-54`, `:60`),
     so the copy takes both roots, and the Spec run's logs and its actor-evidence registry
     (`workflow_artifact_registry.zig:57`) with them, as a real project holds them (§4).
-  - The Plan case also installs the Spec definition that published the run: reading stored
-    Spec state resolves its extraction contract by workflow ID and rejects a missing or changed
-    one (`specification_state.zig:74-79`; 24-workflow-state.md:28-31). Readback also rejects a
-    state whose stored claim text predates the build's quote rules (Z_SPEC01 "Refactors that
-    leave request bytes unchanged", B7), which is why the input run is of the same build.
+  - Of the copy, Plan reads `spec.md` and the clarification forms only (PD4), so the case
+    needs no Spec definition installed. The input run is of the same build so its `spec.md`
+    parses under the build's codec (PD13's renderer version).
   - **Recommended bar:** Plan's rubrics carry R8's, an 80% aggregate and 3/4 on each critical
     criterion (acceptance.md:9-13), with the adjudication classes below as the critical
     criteria. The bar is the user's to approve, as R8's was, and a rubric without a threshold
@@ -785,37 +807,40 @@ which PD2 moves to Increment 4.
 
 **Phase 0. Decisions and design.** No code.
 
-- The user settles the blocking decisions still open: PD1, PD2, PD4, PD6, PD7, PD14 and PD15.
-  PD5 is decided (no `PNN` forms in the first slice). The others are settled as the design
-  reaches them: PD9, PD11 to PD13, PD16, PD18 and PD8's staleness question with Phases 1 to 5;
-  the rest of PD8 with Phase 6; PD17 with Phase 8; PD10 with approval. PD3 is decided and
-  built with the first `PNN` form.
+- The user settles the blocking decisions still open: PD1, PD2, PD6, PD7, PD14 and PD15.
+  PD4 is decided (Plan's inputs and what it never reads) and so is PD5 (no `PNN` forms in
+  the first slice). The others are settled as the design reaches them: PD9, PD11 to PD13, PD16
+  and PD18 with Phases 1 to 5; the rest of PD8 with Phase 6; PD17 with Phase 8; PD10 with
+  approval. PD3 is decided and built with the first `PNN` form.
 - One ADR records them with the clauses each amends. The design rewrites Plan's §13 entries
   (design.md:409-411) and writes a Plan feature contract, as F0100 is Spec's.
 - **Proof:** none of its own. Each clause is proven by the phase that builds it.
 
-**Phase 1. Plan entry.** Needs PD4, PD11, PD13 and PD8's staleness answer.
+**Phase 1. Plan entry.** Needs PD4, PD11 and PD13.
 
 - **Delivers:**
-  - a feature-only invocation contract and an inputs stage action, which reuses the ten
-    `prepare-inputs` steps that read no reference argument (§3) and takes the reference
-    directory from the stored snapshot;
-  - the gate: Spec state `specified`, no open `S`, the recaptured reference equal to the
-    snapshot's sources, and `spec.md` and `reference-context.md` byte-equal to a render from
-    stored state, which needs the stored-state projection and the run's token registry (PD4);
+  - a feature-only invocation contract and an inputs stage action, which reuses the feature
+    and path steps of `prepare-inputs` (`prepare_inputs.zig:98-102`, `:110`) and reads
+    `spec.md` and the `clarify/SNN.md` forms;
+  - the gate (PD4): `spec.md` parsed by the codec and validated, every record with an ID, and
+    no form whose requested status is `open`. It reads neither `reference-context.md`,
+    `workflow.json`, `clarifications.json` nor the reference;
   - a Plan policy profile and a definition shortcode of its own, since installed definitions
-    can't share one (`src/domain/workflow_registry.zig:108`). Toolchain capture, reference
-    evidence, naming-policy compilation, token preparation and principle capture reuse the
-    registered operations.
+    can't share one (`src/domain/workflow_registry.zig:108`). Toolchain capture and principle
+    capture reuse the registered operations.
 - **Proof,** on a feature directory that the offline Spec run published:
-  - accepted: the unedited directory passes with no provider request and no artifact, form or
-    state written, and the feature log activates beside the Spec run's logs (§4);
-  - rejected, each with its typed reason and no artifact, form or state written: one changed
-    byte in `spec.md`; a changed `reference-context.md`; an open `S`; a pending Spec state; no
-    state; a missing or changed Spec definition; a changed reference file; a rejected form of
-    any stage, which the reused form check refuses (`prepare_inputs.zig:211-291`);
-  - for every publication in the scripted Spec matrix, the render from stored state equals the
-    published bytes;
+  - accepted, each with no provider request and no artifact, form or state written, and the
+    feature log activating beside the Spec run's logs (§4): the unedited directory; an edited
+    `spec.md` that parses (a changed record, a removed record, an added record with a new ID);
+    a closed or cancelled form; the same directory with `reference-context.md`,
+    `workflow.json` or `clarifications.json` changed or removed, or the reference files
+    changed;
+  - rejected, each with its typed reason and no artifact, form or state written: a `spec.md`
+    that doesn't parse, such as a broken Given/When/Then or a protected heading changed; the
+    incomplete `spec.md` of a paused Spec run; a duplicate or malformed ID; a record with no
+    ID, naming it; no `spec.md`; a form whose requested status is `open` or a deferral;
+  - for every publication in the scripted Spec matrix, `spec.md` parses and re-renders to the
+    same bytes;
   - the Spec guard.
 
 **Phase 2. Policy descriptors.** Needs PD7 and PD14.
@@ -865,22 +890,26 @@ Phase 3.
 
 - **Delivers:** the Plan state document and its parser; publication targets for the four views
   and the state, which is written last; read preconditions on the bytes the gate captured;
-  staleness by direct comparison with Spec's state.
+  staleness by comparing `spec.md`'s parse with the copy Plan's state keeps (PD4, PD6).
 - **Proof:**
   - the state contract's accepted, rejected, unknown-field and version-mismatch fixtures;
   - a write that fails at each position records no completion, and `spec.md` changed after the
     gate rejects the publication with nothing written;
   - a fixture definition runs the gate, discovery, a typed plan, validation, rendering and
     publication, ends `ok` at `plan_review_pending`, and a rerun replaces every view;
-  - a Spec rerun on that feature directory publishes beside Plan's logs and state, and the
-    stored plan then reads as stale;
+  - a Spec rerun on that feature directory publishes beside Plan's logs and state; an edit to
+    `spec.md` that changes its parse makes the stored plan read as stale, and one that changes
+    no parsed value doesn't;
   - the Spec guard.
 
 **Phase 6. Model units.** Needs PD1, PD8 and PD18, and Phase 5. Builds SPEC01 C23.
 
 - **Delivers:** `plan.workflow.yaml` with its prompts, schemas, contexts and packet guidance;
-  one `request-model` step per unit; admission through the integer-choice and `exact_members`
-  restrictions; proposals materialized into plan records; Plan's repair owners and variants.
+  one `request-model` step per unit, each carrying Plan's inputs as PD4 sets them (the parsed
+  specification records, the closed forms' questions and answers, the principles under PD8 and
+  the facts and file registry under PD15); admission through the integer-choice and
+  `exact_members` restrictions; proposals materialized into plan records; Plan's repair owners
+  and variants.
 - **Order,** each unit landable alone: approach, research and principle consideration (Plan's
   first text fields, so C23's per-owner field enum lands here); touched files and new-file
   intents; coverage and quickstart; the data model.
@@ -902,7 +931,8 @@ Phase 3.
 - **Proof:**
   - a unit that returns a need ends the run `blocked`, the report and the CLI output name the
     gap, and no form, registry, plan view or state is written;
-  - after a scripted authority change fills the slot, the rerun publishes;
+  - after a scripted authority change fills the slot, such as a `spec.md` edit, the rerun
+    publishes;
   - a need with no registered slot blocks administratively, and a Spec-owned gap ends the run
     for Spec rework with no form (PD13), each with its own typed reason.
 
@@ -938,7 +968,6 @@ each decision names what it amends.
 
 | Left out | Decision |
 | --- | --- |
-| Edited `spec.md` as authority, its change sets and leases | PD4 |
 | `PNN` forms, their pause, progress scoped by stage, and the acceptance and use of `P` answers | PD5, PD3 |
 | Persisted path-candidate and review-unit registries, and the input and output state split | PD6 |
 | Approval, rejection, review units, their authentication and the blocking Tasks gate, until Tasks | PD2, PD10 |
