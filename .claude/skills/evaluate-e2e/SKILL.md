@@ -251,9 +251,11 @@ decodable result, report that, write no record and stop.
    | `harmful` | A new defect appears, or content the old value had is lost, whether or not the target was fixed |
    | `no_progress` | The repair returned the old value, or its result recurs (`RepairNoProgress`, recurring) |
 7. **Check every record's links.**
-   - **Where the links are:** the run's `reference-context.md`. Its "Generated Requirement
-     Sources" section lists each record's claims and citations, for every family, and its
-     "Source Citations" section quotes the cited lines.
+   - **Where the links are:** the `Source:` line `spec.md` renders under each acceptance
+     criterion, functional requirement and entity record (the source-line rule in
+     [23-rendering.md](../../../design/contracts/23-rendering.md) §23). Read the cited
+     lines from the retained run's project reference files. Records of the other families
+     publish no link, so they are not link-measured.
    - **Label each record exactly once.** Judge whether the cited lines state what the record
      says:
 
@@ -270,7 +272,9 @@ decodable result, report that, write no record and stop.
      defect `"basis":"content"`, so a comparison can count content defects alone. A link
      defect costs no points beyond the content defect it accompanies.
    - **The measure:** false links (`partial` plus `unsupported`) per record family, over
-     the records of that family.
+     the records of that family, reported only for the families that publish a link. It
+     is not like-for-like with a measure taken over every record family; compare it only
+     with one measured over the same families.
 
 ## 4. Recommend changes that generalize
 
@@ -345,13 +349,13 @@ Write these to `evaluations/e2e/<run>/`, next to the numbered copies:
 - **`evaluation.json`**, the same content as data, in this shape:
 
   ```text
-  {"schema":"e2e-assistant-evaluation/v4","advisory":true,"skill_sha256","run","report_schema","case_id",
+  {"schema":"e2e-assistant-evaluation/v5","advisory":true,"skill_sha256","run","report_schema","case_id",
    "build":{"revision","modified","source_sha256"},"rubric":{"id","revision"},"results":[rubric-judgment/v2 results],
    "aggregate_percent","threshold_met","critical_failures":[],
    "defects":[{"id","class","basis","criteria","spec_lines","source_lines","description","evidence",
      "origin":{"class","call","step","repository_path","lines"},"confidence"}],
    "repairs":[{"origin":{"request","attempt"},"operation","target","grade","evidence"}],
-   "links":[{"record","claim_ids":[],"label","evidence"}],
+   "links":[{"record","source_lines":[],"label","evidence"}],
    "recommendations":[{"id","defects","failure_class","owning_path","change","expected_effect","risk","verification"}],
    "measures":"measures.json"}
   ```

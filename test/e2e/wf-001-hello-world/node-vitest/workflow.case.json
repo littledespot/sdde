@@ -1,5 +1,5 @@
 {
-  "schema": "spec-e2e-case/v5",
+  "schema": "spec-e2e-case/v6",
   "id": "wf-001-hello-world-node-vitest-spec",
   "workflow_id": "spec-generation",
   "expected_outcome": "publication",
@@ -159,10 +159,7 @@
   ],
   "expected_artifacts": [
     "specification",
-    "reference_context",
-    "clarification_state",
-    "workflow_state",
-    "actor_evidence"
+    "clarification_state"
   ],
   "evaluation_case": "test/e2e/wf-001-hello-world/node-vitest/spec.case.json"
 }

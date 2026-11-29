@@ -49,7 +49,7 @@ pub fn build(allocator: std.mem.Allocator, inputs: r.evidence.Inputs, ledger: r.
             if (!tokens.equalFact(candidate.fact, .{ .extractor_id = token.value.candidate_id.extractor_id, .scope = scope, .citation = checked.entries[0] }) or
                 !std.mem.eql(u8, token.value.raw_value.bytes, candidate.fact.citation.verbatim.?)) return error.InvalidReferenceReconciliation;
         }
-        entry.* = .{ .claim = claim, .source_id = unit.source.id, .block_id = unit.chunk.block_id, .citations = citations };
+        entry.* = .{ .claim = claim, .source_id = unit.source.id, .source_path = unit.source.path.bytes, .block_id = unit.chunk.block_id, .citations = citations };
     }
     return .{ .state_id = ledger.state_id, .entries = items, .extraction = ledger.chunks };
 }

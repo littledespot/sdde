@@ -123,8 +123,8 @@ Required cases include:
     readiness source-purpose evidence with explicit nonempty original source IDs
     and empty canonical provenance across zero/one/multiple eligible catalogues.
     Reject empty/duplicate/foreign/stale sources and forged canonical claims or
-    citations; stored roundtrip retains the same model-assisted authority without
-    creating a candidate or authored association. Preserve all candidate-bound
+    citations; accepted evidence creates no candidate or authored association.
+    Preserve all candidate-bound
     missing-provenance and exact reference/preservation evidence controls.
 - task unknown dependency, cycle, phase violation, read/write conflict, and exclusive command;
 - patch scope, patch failure, unexpected file changes, and evidence predicates;
@@ -187,10 +187,6 @@ Required cases include:
   - Require exact three-variant lock-terminal evidence and release ordering.
   - Prove process-death release and nonrebindable lease IDs.
   - Reject PID/time/heartbeat-only liveness.
-- **Changed-reference specification authority:** prove that the successor snapshot, reference
-  view, descendant/runtime/evidence invalidation, cleared downstream pointers
-  and reference-dominant bootstrap mutation form one complete validated output
-  set under §25.
 - **Prior-run logging** ([ADR 0026](../decisions/0026-header-identity-log-retention.md)):
   - Crash finalization, then retention, run after the current activation's recovery
     and rotation and before `run.started`; the current run is never finalized or pruned.
@@ -411,7 +407,7 @@ Tests verify schema validity, detection ambiguity, roots, extensions, naming, pl
 
 ### 28.6 Renderer and artifact tests
 
-- golden `spec.md`, `reference-context.md`, plan artifacts, and `tasks.md`;
+- golden `spec.md`, plan artifacts, and `tasks.md`;
 - Markdown escaping and code-fence safety;
 - exact token/copy preservation;
 - fixed heading order;
@@ -422,8 +418,8 @@ Tests verify schema validity, detection ambiguity, roots, extensions, naming, pl
   duplicate, additional, and reordered criterion fields;
 - correct engine-derived checklist/progress state;
 - no `tasks.md` during plan;
-- editable `spec.md` parse/render round trip and provenance rejoin/invalidation after edits;
-- exact generated-view equality, tamper detection, and regeneration without importing edits;
+- editable `spec.md` parse/render round trip;
+- exact plan/task view equality, tamper detection, and regeneration without importing edits;
 - open clarification views permit only the two registered regions;
 - closed views permit no edits;
 - plan/task views reject every direct edit;
@@ -567,9 +563,9 @@ that inject a correct diagnosis do not establish complete recovery.
 | Genuine source contradiction | Exact current subject/claim/source association and explicit incompatible meanings admit a concrete choice; do not treat every conflict as repairable |
 | Supported versus missing requirement | Both source review and generation needs; complete source requires no restatement, genuine missing choice yields preconditions and a question stating what the answer must decide, with a blank answer region |
 | Inconclusive or malformed need | Existing bounded correction only where authorized; exhaustion or no safe correction fails with no new spec/forms, including when other valid questions exist |
-| Optional applicability | No-conflict preserved source → unjustified negative → question correction → pause, recorded as a semantic limitation; separately cover evidence-backed non-applicability, actual entities, a concrete data decision and inconclusive review in unrelated domains. Successful support reaches AC/FR and validated readback; policy conflicts retain business intent and Plan ownership. |
+| Optional applicability | No-conflict preserved source → unjustified negative → question correction → pause, recorded as a semantic limitation; separately cover evidence-backed non-applicability, actual entities, a concrete data decision and inconclusive review in unrelated domains. Successful support reaches AC/FR in the validated `spec.md`; policy conflicts retain business intent and Plan ownership. |
 | Source finding variants | Full initial-response correction versus selected native repair; changing error locations, dropped/changed siblings, no semantic reassessment through JSON correction, exact independent allowances and actual tokens |
-| Freshness and publication | Source/policy/answer changes rebuild affected evidence; pending readback does not trust question prose; protected forms survive; logs/report distinguish error, incomplete publication and completed scoring |
+| Freshness and publication | Source/policy/answer changes rebuild affected evidence; a paused rerun does not trust question prose; protected forms survive; logs/report distinguish error, incomplete publication and completed scoring |
 
 Include unrelated business domains and cases with no surviving positive business
 claim. Assert the actual runner branch and zero publication calls on rejection,
@@ -586,13 +582,13 @@ claim universal semantic correctness or successful E2E from fake-provider tests.
 ### Bound preservation lifecycle verification
 
 Offline tests supply semantic labels to prove §22.1's pre-generation assignment, admission, native
-attribution, correction, exact repair scope, origin retention, currentness and
-readback mechanics. Cover inherited absence, joint evidence, empty collections,
+attribution, correction, exact repair scope, origin retention and currentness
+mechanics. Cover inherited absence, joint evidence, empty collections,
 role defects without repair permission, distinct occurrences and stale facts.
 Require `missing_obligation` only for source candidate omissions; reject missing,
 blank, foreign, changed and stale obligation bindings at their owning boundaries.
 Cover initial collection, protocol correction, selected detail correction,
-insertion, repair authorization and persisted readback. Native projection must
+insertion and repair authorization. Native projection must
 carry the source review's exact statement independently of its defect explanation.
 Live calibration measures both the existing source review's obligation fidelity
 and the following comparison's attribution, uncertainty and evidence adequacy.

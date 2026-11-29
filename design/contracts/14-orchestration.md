@@ -118,7 +118,7 @@ For the selected initial SDD workflow's predecessor gate it:
 4. invokes the registered predecessor validators;
 5. invokes `CompareSpecificationIRAction` wherever the stage or fresh-invocation validation matrix requires the current normalized spec to equal the exact specification stored in `PlanState` (and records typed changed-record evidence when it does not);
 6. loads/validates the current clarification registry and invokes `ValidateClarificationStageGateAction` for the requested stage;
-7. invokes `ValidateWorkflowMetadataAction` for each metadata invariant, such as whether a reference view is expected;
+7. invokes `ValidateWorkflowMetadataAction` for each metadata invariant;
 8. invokes `AuthorityReconciliationOrchestrator` over the complete requested-stage gate projection and continues only from `all_resolved`;
 9. returns the typed predecessor context or stops.
 
@@ -231,8 +231,8 @@ In non-interactive use, approval must arrive through an explicit API/CLI approva
   open answer region; a deferral takes no authentication and records nothing.
 - Old submissions become stale.
 - Resolved/cancelled forms expose no submittable region.
-- A valid cancel ends the run `cancelled` and publishes the clarification state and its actor evidence
-  only; an unresolved need ends `needs_user`.
+- A valid cancel ends the run `cancelled` and publishes the clarification forms and the
+  clarification state only; an unresolved need ends `needs_user`.
 
 The orchestrator branches only on typed child results; §23.2 owns write-time
 protection and §25 owns publication failure.

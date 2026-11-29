@@ -10,7 +10,7 @@ pointers at the end.
 
 ## Clarification lifecycle
 
-Capturing and validating the clarification inputs are steps 10 to 13 of `prepare-inputs`
+Capturing and validating the clarification inputs are steps 8 to 11 of `prepare-inputs`
 ([13.2](13-02-invocation-stage-gates.md#prepareinputsaction-prepare-inputs)).
 
 ## `BuildSpecificationClarificationNeedAction` (`build-specification-clarification-need`)
@@ -106,9 +106,9 @@ Capturing and validating the clarification inputs are steps 10 to 13 of `prepare
 ## `InitializeSpecificationGenerationAction` (`initialize-specification-generation`)
 
 - **Owner:** [`src/actions/specification/initialize_specification_generation.zig`](../../../src/actions/specification/initialize_specification_generation.zig)
-- **Reads:** `relative_feature_directory`, `prior_specification_state`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals` (optional: `specification_support_review`, `required_authority_inputs`, `required_authority_ledger`, `required_authority_observations`, `required_authority_result`, `required_authority_gate`) · **Writes:** `specification_generation_session` · **Side effect:** `none`
-- **Does:** Start the generation session from the reconciled references and carry the prior ID
-  ledger.
+- **Reads:** `relative_feature_directory`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals` (optional: `specification_support_review`, `required_authority_inputs`, `required_authority_ledger`, `required_authority_observations`, `required_authority_result`, `required_authority_gate`) · **Writes:** `specification_generation_session` · **Side effect:** `none`
+- **Does:** Start the generation session from the reconciled references, with a fresh ID ledger
+  that allocates every record kind from one.
 - **Rejects:** `blocked` with a typed rejection: `empty_catalogue` when no group is eligible,
   `no_record_authoring_groups` when no eligible group can author a record, then
   `no_title_heading` or `conflicting_title_headings` when the sources yield no single
@@ -242,9 +242,9 @@ Capturing and validating the clarification inputs are steps 10 to 13 of `prepare
 ## `AssembleSpecificationContentAction` (`assemble-specification-content`)
 
 - **Owner:** [`src/actions/specification/assemble_specification_content.zig`](../../../src/actions/specification/assemble_specification_content.zig)
-- **Reads:** `specification_generation_session`, `scenario_link_progress`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals` · **Writes:** `identified_specification_content`, `specification_id_ledger` · **Side effect:** `none`
+- **Reads:** `specification_generation_session`, `scenario_link_progress`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals` · **Writes:** `identified_specification_content` · **Side effect:** `none`
 - **Does:** Assemble the admitted units and their edge-case links into identified content,
-  allocating record IDs from the prior ledger.
+  allocating record IDs from 1 for each family, since a run reads no earlier run's IDs.
 - **Rejects:** `specification_session.Error`.
 
 ## `ValidateSpecificationCoverageAction` (`validate-specification-coverage`)
@@ -341,28 +341,28 @@ variants of the generic repair operations, specified once in
 ## `BuildSpecificationStateAction` (`build-specification-state`)
 
 - **Owner:** [`src/actions/specification/build_specification_state.zig`](../../../src/actions/specification/build_specification_state.zig)
-- **Reads:** `prior_specification_state`, `reference_snapshot`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals`, `specification_generation_session`, `identified_specification_content`, `specification_id_ledger`, `specification_coverage`, `principle_registry`, `refreshed_clarification_state`, `validated_specification_rendering` · **Writes:** `specification_publication_state` · **Side effect:** `none`
-- **Does:** Build and validate the next `specification-state` revision once the rendering has
-  validated (the `validated_specification_rendering` key orders this step after that validation, and
-  carries no value), after checking resolved clarifications, the same reference state, and
-  recomputed coverage equal to the accounted coverage.
+- **Reads:** `reference_snapshot`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals`, `specification_generation_session`, `identified_specification_content`, `specification_coverage`, `refreshed_clarification_state`, `validated_specification_rendering` · **Writes:** `specification_publication_state` · **Side effect:** `none`
+- **Does:** Build and validate the run's publication candidate, which it never persists or reads back,
+  once the rendering has validated (the `validated_specification_rendering` key orders this step after
+  that validation, and carries no value), after checking resolved clarifications, the same reference
+  state, and recomputed coverage equal to the accounted coverage.
 - **Rejects:** `InvalidSpecificationState`.
 
 ## `PrepareSpecificationOutputAction` (`prepare-specification-output`)
 
 - **Owner:** [`src/actions/specification/prepare_specification_output.zig`](../../../src/actions/specification/prepare_specification_output.zig)
-- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `raw_clarification_inputs`, `clarification_inputs`, `raw_actor_evidence`, `actor_evidence_registry`, `refreshed_clarification_state`, `clarification_views`, `prior_specification_state`, `specification_publication_state`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals`, `rendered_specification`, `validated_specification_rendering`, `rendered_reference_context` · **Writes:** `prepared_workflow_output` · **Side effect:** `none`
-- **Does:** Revalidate the state, clarifications and revision, require `spec.md` and
-  `reference-context.md` to re-render byte-identically, and assemble them with the clarification
-  files, the actor-evidence registry that the responses join and the workflow state as one output
-  set.
+- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `raw_clarification_inputs`, `clarification_inputs`, `refreshed_clarification_state`, `clarification_views`, `specification_publication_state`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals`, `rendered_specification`, `validated_specification_rendering` · **Writes:** `prepared_workflow_output` · **Side effect:** `none`
+- **Does:** Revalidate the publication candidate and the clarification state, require `spec.md` to
+  re-render byte-identically from the candidate, and assemble it with the clarification forms and the
+  clarification state as one output set.
 - **Rejects:** `InvalidWorkflowOutput`.
 
 ## `BuildIncompleteSpecificationAction` (`build-incomplete-specification`)
 
 - **Owner:** [`src/actions/specification/build_incomplete_specification.zig`](../../../src/actions/specification/build_incomplete_specification.zig)
-- **Reads:** `prior_specification_state`, `reference_snapshot`, `refreshed_clarification_state` · **Writes:** `incomplete_specification_state` · **Side effect:** `none`
-- **Does:** Build the incomplete-specification state for a run that waits on user answers.
+- **Reads:** `reference_snapshot`, `refreshed_clarification_state` · **Writes:** `incomplete_specification_state` · **Side effect:** `none`
+- **Does:** Build the incomplete specification's content for a run that waits on user answers:
+  the current reference evidence and the open Spec forms.
 - **Rejects:** `InvalidIncompleteSpecification`.
 
 ## `RenderIncompleteSpecificationAction` (`render-incomplete-specification`)
@@ -374,31 +374,19 @@ variants of the generic repair operations, specified once in
 ## `PrepareIncompleteSpecificationOutputAction` (`prepare-incomplete-specification-output`)
 
 - **Owner:** [`src/actions/specification/prepare_incomplete_specification_output.zig`](../../../src/actions/specification/prepare_incomplete_specification_output.zig)
-- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `raw_clarification_inputs`, `clarification_inputs`, `raw_actor_evidence`, `actor_evidence_registry`, `refreshed_clarification_state`, `clarification_views`, `prior_specification_state`, `incomplete_specification_state`, `rendered_incomplete_specification` · **Writes:** `prepared_workflow_output` · **Side effect:** `none`
-- **Does:** Revalidate the incomplete state, require its view to re-render identically before and
-  after readback with the prior ID ledger unchanged, and assemble the output set, including the
-  actor-evidence registry, with outcome `needs_user`.
+- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `raw_clarification_inputs`, `clarification_inputs`, `refreshed_clarification_state`, `clarification_views`, `incomplete_specification_state`, `rendered_incomplete_specification` · **Writes:** `prepared_workflow_output` · **Side effect:** `none`
+- **Does:** Revalidate the incomplete specification, require its view to re-render identically,
+  and assemble the incomplete `spec.md`, the clarification forms and the clarification state as the
+  output set, with outcome `needs_user`.
 - **Rejects:** `InvalidWorkflowOutput`.
 
-## Authentication chain and actor-evidence registry
+## Authentication chain
 
-[ADR 0025](../../decisions/0025-clarification-answer-authentication.md) records evidence in
-this shared actor-evidence registry, `actor-evidence-registry/v1`. Validating the observation,
-assigning, building, appending and validating the evidence, binding the submission, assigning the
-response ID, building the response, and the registry's initial state, serialization and parsing are
+[ADR 0025](../../decisions/0025-clarification-answer-authentication.md) records the evidence on
+each response in the clarification state. Validating the observation, binding the submission,
+assigning the response ID and building the response with its authentication fields are
 internal steps and domain functions of the operations below, not operations of their own
 ([ADR 0031](../../decisions/0031-stage-actions.md)). Only `authenticate-actor` reaches a port.
-
-## `PrepareActorEvidenceAction` (`prepare-actor-evidence`)
-
-- **Owner:** [`src/actions/specify/prepare_actor_evidence.zig`](../../../src/actions/specify/prepare_actor_evidence.zig)
-- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `clarification_inputs` · **Writes:** `raw_actor_evidence`, `actor_evidence_registry` · **Side effect:** `filesystem_read`
-- **Does:** A stage action of three steps: capture the feature's registry file through the
-  feature-input port (or report it absent), parse it through the registry parser, and validate it
-  against the feature and the responses of the clarification state. A feature with no registry has
-  the empty one, at revision 0 with the next ordinal 1. It runs after feature logging activates, so
-  its directory is the activated one.
-- **Rejects:** `FeatureInputUnavailable`, `InvalidActorEvidence` and `Cancelled`.
 
 ## `PlanClarificationAuthenticationAction` (`plan-clarification-authentication`)
 
@@ -437,16 +425,16 @@ internal steps and domain functions of the operations below, not operations of t
 ## `AcceptClarificationResponsesAction` (`accept-clarification-responses`)
 
 - **Owner:** [`src/actions/clarification/accept_clarification_responses.zig`](../../../src/actions/clarification/accept_clarification_responses.zig)
-- **Reads:** `clarification_inputs`, `raw_clarification_inputs`, `actor_evidence_registry`, `authentication_progress` · **Replaces:** `clarification_inputs`, `actor_evidence_registry` · **Side effect:** `none`
-- **Does:** A stage action of four steps: pair each authenticated form with its captured bytes
-  (exactly the pending forms, each once, in order), append the run's evidence to the registry in one
-  revision (`AE-<ordinal>`), accept each form as a response and resolve its record (`resolved_by_user`,
-  or `cancelled_by_user` for a cancel) in a state one ordinal and one revision later, and check that
-  the responses join the registry. Nothing is written: the accepted state and the registry stay in
-  memory until the run publishes them.
+- **Reads:** `clarification_inputs`, `raw_clarification_inputs`, `authentication_progress` · **Replaces:** `clarification_inputs` · **Side effect:** `none`
+- **Does:** A stage action: pair each authenticated form with its captured bytes
+  (exactly the pending forms, each once, in order), then accept each form as a response that carries
+  its observation as `authentication` (`provider`, `assurance`, `run_id`) beside its `actor_id` and
+  `answered_at`, and resolve its record (`resolved_by_user`, or `cancelled_by_user` for a cancel)
+  in a state one ordinal and one revision later. Nothing is written: the accepted state stays in
+  memory until the run publishes it.
 - **Rejects:** `InvalidClarificationInput` for progress that is not the pending forms or a form with no
   captured bytes, `UnsupportedActorName` for an account name outside the stored-identifier syntax,
-  `InvalidActorEvidence` for responses that do not join the registry, and `Cancelled`.
+  and `Cancelled`.
 
 ## `CheckClarificationCancellationAction` (`check-clarification-cancellation`)
 
@@ -460,32 +448,16 @@ internal steps and domain functions of the operations below, not operations of t
 ## `PrepareCancelledClarificationOutputAction` (`prepare-cancelled-clarification-output`)
 
 - **Owner:** [`src/actions/clarification/prepare_cancelled_clarification_output.zig`](../../../src/actions/clarification/prepare_cancelled_clarification_output.zig)
-- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `raw_clarification_inputs`, `clarification_inputs`, `authentication_progress`, `raw_actor_evidence`, `actor_evidence_registry`, `citable_reference_inputs` · **Writes:** `prepared_workflow_output` · **Side effect:** `none`
-- **Does:** Assemble the output of a run the user cancelled: the canonical forms of the accepted state, the
-  registry and the clarification state, in that order, with terminal outcome `cancelled`, and no
-  specification, reference context or workflow state. It requires one of the forms this run accepted
+- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `raw_clarification_inputs`, `clarification_inputs`, `authentication_progress`, `citable_reference_inputs` · **Writes:** `prepared_workflow_output` · **Side effect:** `none`
+- **Does:** Assemble the output of a run the user cancelled: the canonical forms of the accepted state and
+  the clarification state, in that order, with terminal outcome `cancelled`, and no
+  specification. It requires one of the forms this run accepted
   to have cancelled its record.
-- **Rejects:** `InvalidWorkflowOutput`, `InvalidActorEvidence` and `InvalidClarificationInput`.
-
-## `BuildActorEvidenceIdRetirementRegistryStateAction`
-
-Proposed, no code: from a specification-edit evidence retirement record, retire one allocated,
-unreferenced evidence ID by appending it to `retiredAuthenticationEvidenceIds`; advance only
-the registry's identity, revision and next ordinal, copy the entries byte for byte and append no
-evidence.
-
-## `ValidateActorEvidenceRegistryStateAction`
-
-Built for clarification responses only, as a step of `prepare-actor-evidence`: the registry is the
-feature's append-only sequence (unique monotonic `AE-<ordinal>` IDs, one revision for each run that
-appends all of its forms), every response joins an entry with the same account and time, and no entry
-is joined twice. Proposed, no code: the joins to specification acknowledgements, reviews,
-reference feedback and manual evidence, and a revision of byte-equal
-entries plus one unreferenced allocated-ID tombstone.
+- **Rejects:** `InvalidWorkflowOutput` and `InvalidClarificationInput`.
 
 ## `ValidateClarificationUserSubmissionAction`
 
-Built as `validateClarificationForms`, step 13 of `prepare-inputs`
+Built as `validateClarificationForms`, step 11 of `prepare-inputs`
 ([13.2](13-02-invocation-stage-gates.md#prepareinputsaction-prepare-inputs)), which owns its
 rules and typed reasons.
 

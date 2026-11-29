@@ -3,7 +3,7 @@ const evaluator = @import("../contracts.zig");
 const relative = @import("../../../src/domain/relative_directory_path.zig");
 const execution = @import("../../../src/domain/workflow_execution.zig");
 const workflow_retry = @import("../../../src/domain/workflow_retry.zig");
-pub const Artifact = enum { specification, reference_context, clarification_state, workflow_state, actor_evidence };
+pub const Artifact = enum { specification, clarification_state };
 /// What a run is expected to end as. A case may declare `clarification_then_publication`: its launch runs a first leg that
 /// must pause on one form, answers it with the case's `answers`, and runs a second leg that must publish. Each leg's own
 /// report states the outcome that leg is expected to reach, `clarification` and `publication`, never the combined one.
@@ -28,7 +28,7 @@ pub const Case = struct {
 
 pub fn parse(allocator: std.mem.Allocator, bytes: []const u8) !Case {
     const value = try evaluator.decode(Case, allocator, bytes);
-    if (!std.mem.eql(u8, value.schema, "spec-e2e-case/v5") or value.id.len == 0 or value.id.len > 128 or
+    if (!std.mem.eql(u8, value.schema, "spec-e2e-case/v6") or value.id.len == 0 or value.id.len > 128 or
         @import("../../../src/domain/workflow.zig").WorkflowId.parse(value.workflow_id) == null or
         value.files.len == 0 or value.files.len > 128 or value.directories.len > 32 or
         value.expected_artifacts.len != @typeInfo(Artifact).@"enum".fields.len) return error.InvalidE2ECase;
@@ -232,8 +232,8 @@ pub const ExchangeEvidence = struct {
 };
 /// The one current report version, which a report builds with by default. A closed-member change advances
 /// it here alone (SPEC01 §2 rule 12); decoding still requires the member in every document.
-pub const report_schema: ReportSchema = .@"spec-e2e-report/v27";
-const ReportSchema = enum { @"spec-e2e-report/v27" };
+pub const report_schema: ReportSchema = .@"spec-e2e-report/v28";
+const ReportSchema = enum { @"spec-e2e-report/v28" };
 
 /// A report carries model-derived diagnostic trees, so every reader decodes it at this depth.
 pub const report_limits: @import("../../../src/domain/strict_json.zig").Limits = .{ .maximum_depth = 128 };

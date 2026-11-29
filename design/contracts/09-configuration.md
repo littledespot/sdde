@@ -285,7 +285,6 @@ Content authority is domain-specific:
 - the compulsory reference corpus, together with later authenticated specification edits and clarification answers, defines feature intent;
 - authoritative reference conflicts block or create open questions—there is no last-file-wins behavior;
 - the specification is the business-intent source for later stages;
-- reference context carries supplementary implementation-facing obligations;
 - the exact project `toolchain.yaml` principle supplies closed mechanical inheritance and typed override policy over the selected preset packages, while semantic Markdown project principles govern code and structural choices within the resulting real environment; neither grants an undeclared operational capability;
 - generic prompt examples have the lowest authority.
 

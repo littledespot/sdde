@@ -12,7 +12,7 @@ This catalogue is normative for the first engine version. A project may add vali
 | Config schema | JSON Schema plus semantic rules | Missing/unknown/invalid config | User/environment |
 | Preset schema | JSON Schema, resource checks, placeholder rejection | Invalid/unresolved preset | User/environment |
 | Environment resolution | Manifest adapters and root specificity | Zero/multiple project owners | User/environment |
-| Stage order | Workflow state enum | Requested predecessor not complete | User/workflow |
+| Stage order | Each workflow's own predecessor gate | Requested predecessor not complete | User/workflow |
 | Artifact presence | Engine artifact registry and filesystem | Required artifact absent/unreadable | User/workflow |
 | Predecessor validity | Reparse editable spec; load canonical generated state; compare deterministic views; run stage validators | Current predecessor no longer passes | Prior-stage repair |
 | Path containment | Canonical path and symlink resolution | Escape/absolute/forbidden path | Usually not model-repairable; path field may be repaired only when otherwise safe |
@@ -34,12 +34,11 @@ emits no placeholder, and readback accepts only its closed grammar.
 | Reader support | MIME sniff plus installed reader | Meaning of decoded content |
 | Citation | Source ID and bounds exist; an extraction claim cites supplied nonblank line IDs, whose text the engine quotes ([ADR 0036](../decisions/0036-source-quoted-claims.md)) | Whether citation proves claim |
 | Required sections | Typed required fields and renderer contract | Whether prose is adequate |
-| Requirement IDs | Engine-assigned type/uniqueness; stable surviving IDs and monotonic new IDs | Whether the requirement is substantively correct |
+| Requirement IDs | Engine-assigned type/uniqueness; IDs allocated from 1 in each run | Whether the requirement is substantively correct |
 | Acceptance form | Exactly one nonempty typed `when` and `then` value and at most one nonempty typed `given`, omitted where the sources state no starting situation (ADR 0038 Decision 3); `spec.md` uses only the canonical compact `Given`/`When`/`Then` labels in that order, without `Given` for a criterion that holds none | Whether scenario is truly testable |
 | Clarification state | Only admitted needs reach forms; no unresolved typed clarification at success | Whether a proposed decision is genuinely absent and every ambiguity was discovered |
 | Exact-copy propagation | Byte-for-byte value from source ledger | Whether source copy is actually required |
 | Field composition | Shared [field policy](text-field-composition.md) requires nonblank prose, permits insertion kinds and restricts exact-copy coverage; encoded insertion syntax in prose rejects unless its exact bytes occur in original captured sources | Whether admitted prose expresses the correct meaning and uses its insertions correctly |
-| Visual-token propagation | Every required token ID/value rendered in sidecar | Semantic classification of required token |
 | Reference conflict gate | Every candidate conflict has current subject-bound assessment; only admitted source conflicts reach questions | Whether the source meanings are incompatible; discovery of all semantic conflicts |
 | Source omission handoff | Source `candidate_omission` requires a nonblank explicit obligation and authorized source evidence; comparison, correction and repair bind it unchanged under §22.1; other findings forbid it | Whether the stated obligation is faithful to its sources and each complete comparison collection preserves it |
 

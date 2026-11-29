@@ -4,13 +4,13 @@
 const std = @import("std");
 const c = @import("clarification_inputs.zig");
 const acceptance = @import("clarification_acceptance.zig");
-const evidence = @import("actor_evidence.zig");
+const actor = @import("actor_observation.zig");
 
 pub const Progress = struct {
-    /// The forms to authenticate, in the registry's order.
+    /// The forms to authenticate, in the clarification registry's order.
     pending: []const c.Id,
     /// The observation made for each form already advanced past, in the same order.
-    observations: []const evidence.Observation,
+    observations: []const actor.Observation,
 };
 pub const Error = std.mem.Allocator.Error || error{InvalidClarificationInput};
 
@@ -24,9 +24,9 @@ pub fn more(progress: Progress) bool {
 }
 
 /// Joins the next form's observation. An observation beyond the planned forms is no form's.
-pub fn advance(allocator: std.mem.Allocator, progress: Progress, observation: evidence.Observation) Error!Progress {
+pub fn advance(allocator: std.mem.Allocator, progress: Progress, observation: actor.Observation) Error!Progress {
     if (!more(progress)) return error.InvalidClarificationInput;
-    const observations = try allocator.alloc(evidence.Observation, progress.observations.len + 1);
+    const observations = try allocator.alloc(actor.Observation, progress.observations.len + 1);
     @memcpy(observations[0..progress.observations.len], progress.observations);
     observations[progress.observations.len] = observation;
     return .{ .pending = progress.pending, .observations = observations };

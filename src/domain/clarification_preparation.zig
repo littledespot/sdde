@@ -4,53 +4,62 @@ const std = @import("std");
 const c = @import("clarification_inputs.zig");
 const r = @import("reference_reconciliation.zig");
 const coordinates = @import("source_coordinates.zig");
-const reference_view = @import("workflow_artifact_registry.zig").reference_context_filename;
 pub const Prepared = struct { question: []const u8, why_required: []const u8 };
 pub const Evidence = struct { citation_ids: []const r.CitationId = &.{}, source_ids: []const @import("reference_identity.zig").SourceId = &.{} };
+/// A form names each source it quotes by its path in the reference directory, as `spec.md` does, and the cited lines.
 pub fn prepare(allocator: std.mem.Allocator, question: []const u8, reason: []const u8, items: []const r.Item, evidence: Evidence) c.Error!Prepared {
     if (!c.validText(question, c.max_text_bytes) or !c.validText(reason, c.max_text_bytes)) return error.InvalidClarificationInput;
-    var context: std.ArrayList(u8) = .empty;
-    defer context.deinit(allocator);
-    var selected: std.ArrayList(r.extraction.Citation) = .empty;
+    var quoted: std.ArrayList(u8) = .empty;
+    defer quoted.deinit(allocator);
+    var located: std.ArrayList(u8) = .empty;
+    defer located.deinit(allocator);
+    const Selected = struct { citation: r.extraction.Citation, path: []const u8 };
+    var selected: std.ArrayList(Selected) = .empty;
     defer selected.deinit(allocator);
     for (items) |item| {
         for (item.citations) |citation| next: {
             if (evidence.citation_ids.len != 0) {
                 if (!r.contains(r.CitationId, evidence.citation_ids, citation.id)) continue;
             } else if (!r.contains(@import("reference_identity.zig").SourceId, evidence.source_ids, item.source_id)) continue;
-            for (selected.items) |prior| if (std.meta.eql(prior.id, citation.id) or contains(prior.value, citation.value)) break :next;
+            for (selected.items) |prior| if (std.meta.eql(prior.citation.id, citation.id) or contains(prior.citation.value, citation.value)) break :next;
             var index: usize = 0;
             while (index < selected.items.len) {
-                if (contains(citation.value, selected.items[index].value)) {
+                if (contains(citation.value, selected.items[index].citation.value)) {
                     _ = selected.orderedRemove(index);
                 } else index += 1;
             }
-            try selected.append(allocator, citation);
+            try selected.append(allocator, .{ .citation = citation, .path = item.source_path });
         }
     }
-    for (selected.items) |citation| {
-        const value = citation.value;
+    for (selected.items) |entry| {
+        const value = entry.citation.value;
         // The lines a span covers are `source_coordinates.lines`'s, as in `spec.md`: a whole line ends at column 1 of
         // the next, which is not part of the citation, and one line reads `line N`.
         const cited = coordinates.lines(value.location) catch return error.InvalidClarificationInput;
-        const excerpt = value.verbatim orelse "See " ++ reference_view ++ " for the captured source.";
-        const line = if (cited.first == cited.last)
-            try std.fmt.allocPrint(allocator, "\nSource {d}, line {d}: {s}", .{ value.source_id.ordinal, cited.first, excerpt })
+        const place = if (cited.first == cited.last)
+            try std.fmt.allocPrint(allocator, "\nSource {s}, line {d}", .{ entry.path, cited.first })
         else
-            try std.fmt.allocPrint(allocator, "\nSource {d}, lines {d}–{d}: {s}", .{ value.source_id.ordinal, cited.first, cited.last, excerpt });
-        defer allocator.free(line);
-        try context.appendSlice(allocator, line);
+            try std.fmt.allocPrint(allocator, "\nSource {s}, lines {d}–{d}", .{ entry.path, cited.first, cited.last });
+        defer allocator.free(place);
+        try located.appendSlice(allocator, place);
+        try quoted.appendSlice(allocator, place);
+        if (value.verbatim) |excerpt| {
+            try quoted.appendSlice(allocator, ": ");
+            try quoted.appendSlice(allocator, excerpt);
+        }
     }
     const heading = "\n\nCurrent source evidence:";
-    // Reference the complete existing view when excerpts exceed the form contract;
+    // When the excerpts exceed the form contract, the form keeps where the cited lines are and drops only their text;
     // never truncate a quotation or invent a semantic summary to make it fit.
-    const fallback = "\n\nCurrent source evidence: see " ++ reference_view ++ ".";
+    const fallback = "\n\nCurrent source evidence: see the cited lines of the reference sources.";
     if (items.len != 0 and question.len + fallback.len > c.max_text_bytes) {
         if (reason.len + fallback.len > c.max_text_bytes) return error.InvalidClarificationInput;
         return .{ .question = try allocator.dupe(u8, question), .why_required = try std.fmt.allocPrint(allocator, "{s}{s}", .{ reason, fallback }) };
     }
-    const result = if (items.len == 0) try allocator.dupe(u8, question) else if (context.items.len != 0 and question.len + heading.len + context.items.len <= c.max_text_bytes)
-        try std.fmt.allocPrint(allocator, "{s}{s}{s}", .{ question, heading, context.items })
+    const result = if (items.len == 0) try allocator.dupe(u8, question) else if (quoted.items.len != 0 and question.len + heading.len + quoted.items.len <= c.max_text_bytes)
+        try std.fmt.allocPrint(allocator, "{s}{s}{s}", .{ question, heading, quoted.items })
+    else if (located.items.len != 0 and question.len + heading.len + located.items.len <= c.max_text_bytes)
+        try std.fmt.allocPrint(allocator, "{s}{s}{s}", .{ question, heading, located.items })
     else
         try std.fmt.allocPrint(allocator, "{s}{s}", .{ question, fallback });
     return .{ .question = result, .why_required = reason };

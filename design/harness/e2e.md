@@ -180,7 +180,7 @@ preserving any original rejection; another dispatch is rejected before transport
 Supplied usage from the observed exchange is retained before the stop.
 Cancellation, missing usage, malformed output and provider failures remain explicit
 outcomes. There are no retries, repairs, rubric calls, workflow artifact publication
-or completion authority. Production workflow outcome and provider-compatibility
+or workflow completion. Production workflow outcome and provider-compatibility
 status are reported separately. Before any invocation/step executes, typed compiled
 output/replacement keys and side-effect policy are checked for publication
 capability. A publication-capable child stops at `publication_prohibited`, even
@@ -298,10 +298,10 @@ conformance.
 
 ## Case and publication contract
 
-- The closed `spec-e2e-case/v5` declares workflow/feature/reference selection,
-  configuration, explicit file mappings, empty directories, all five expected artifact
-  kinds, `expected_outcome`, `answers` and `evaluation_case`. It carries no judge
-  configuration.
+- The closed `spec-e2e-case/v6` declares workflow/feature/reference selection,
+  configuration, explicit file mappings, empty directories, both expected artifact
+  kinds (`specification` and `clarification_state`), `expected_outcome`, `answers` and
+  `evaluation_case`. It carries no judge configuration.
 - `expected_outcome` is `publication`, `clarification` or
   `clarification_then_publication`. `answers` is empty except for a case that expects
   `clarification_then_publication`, which declares exactly one answer: the key of the
@@ -343,25 +343,24 @@ conformance.
   pre-seeded feature output reject.
 - Scripted provider responses and expected specifications are not case inputs.
 
-- The harness requires an `ok` workflow outcome, runner-observed publication and all
-  five readable, nonempty artifacts: specification, reference context, clarification
-  state, actor-evidence registry and workflow state. A missing artifact is named by
-  its kind.
+- The harness requires an `ok` workflow outcome, runner-observed publication and both
+  readable, nonempty artifacts: the specification and the clarification state. A missing
+  artifact is named by its kind.
 - Each file must match the bytes prepared for that publication. A stale file, partial
   publication or in-memory candidate cannot satisfy the check. This checks artifact
   identity, not semantic quality.
 - Only the engine's registered writer publishes output; the harness never exports or
   renders candidates to manufacture a specification.
-- A run the user's own `cancel` ended publishes the clarification state and the
-  registry only ([ADR 0025](../decisions/0025-clarification-answer-authentication.md)).
+- A run the user's own `cancel` ended publishes the clarification state only, beside its
+  forms ([ADR 0025](../decisions/0025-clarification-answer-authentication.md)).
   The oracle reports it as `workflow_cancelled` and inspects no publication, as for any
   cancelled run.
 - A failed run that publishes a failed incomplete specification
   ([ADR 0041](../decisions/0041-failed-run-incomplete-publication.md)) still fails the
   case. The report records the published incomplete set as `incomplete_publication`
-  (the artifacts written), beside its failed step and diagnostic, and the run retains
-  its bytes in `project/` for inspection. Like ADR 0017's pending view, it is not
-  scored. The member stays null until ADR 0041 is implemented (SPEC01 E0).
+  (the artifacts written: `specification`), beside its failed step and diagnostic, and
+  the run retains its bytes in `project/` for inspection. Like ADR 0017's pending view,
+  it is not scored. The member stays null until ADR 0041 is implemented (SPEC01 E0).
 
 ### Rubric assessment
 
@@ -369,7 +368,7 @@ conformance.
   retained report has acceptance effect.
 - A readable poor specification is retained unchanged after the engine's own gates
   accept it. There is no harness semantic prefilter or retry-until-good loop.
-- Scores do not alter workflow state, resolve clarifications or authorize publication.
+- Scores do not resolve clarifications or authorize publication.
 - Mechanical validation of a judgment is not proof that its semantic assessment is
   correct; the Hello World rubric is an uncalibrated draft
   ([evaluator](evaluator.md#initial-rubric-and-calibration)).
@@ -600,7 +599,7 @@ scorer verifies these facts independently of assessor labels and keeps
 `representation_admission` failure attribution separate from native paid-resource
 stages.
 
-The current closed formats are `spec-e2e-case/v5`, `spec-e2e-report/v27`,
+The current closed formats are `spec-e2e-case/v6`, `spec-e2e-report/v28`,
 `e2e-step-event/v8`, `baseline-freeze/v3`, `baseline-acquisition/v17`,
 `baseline-score/v9`, `baseline-budget-feasibility/v2`, the evaluator packets'
 `baseline-assessment-inputs/v2` and `provider-compatibility-report/v4`; assessor

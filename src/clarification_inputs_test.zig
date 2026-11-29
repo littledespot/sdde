@@ -154,7 +154,7 @@ test "refresh closes only an open Specify form of a conflict that an applied ans
     stored.state_ordinal = 2;
     stored.revision = 2;
     stored.next_response_ordinal = 2;
-    stored.responses = &.{.{ .id = 1, .clarification_id = "S01", .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .selected_option = "stories.md.8" }, .actor_id = "fixture-user", .authentication_evidence_id = "AE-1", .answered_at = "2026-09-05T00:00:00Z" }};
+    stored.responses = &.{.{ .id = 1, .clarification_id = "S01", .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .selected_option = "stories.md.8" }, .actor_id = "fixture-user", .authentication = .{ .provider = .os_account, .assurance = .invoking_account, .run_id = "RUN-1" }, .answered_at = "2026-09-05T00:00:00Z" }};
     const inputs: c.Inputs = .{ .state = try c.validate(.{ .value = stored }, selected), .submissions = &.{}, .protected_forms = &.{} };
     const decided: @import("domain/reference_reconciliation.zig").DroppedConflict = .{ .subject = dropped.subject, .response_id = 1, .key = "stories.md.8" };
     const none: refresh.Needs = .{ .feature = selected, .original_sources = &.{}, .entries = &.{} };
@@ -186,7 +186,7 @@ test "refresh closes only an open Specify form of a conflict that an applied ans
     with_cancel.state_ordinal = 2;
     with_cancel.revision = 2;
     with_cancel.next_response_ordinal = 3;
-    with_cancel.responses = &.{ stored.responses[0], .{ .id = 2, .clarification_id = "S02", .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .cancel_reason = "cancel: no longer needed" }, .actor_id = "fixture-user", .authentication_evidence_id = "AE-2", .answered_at = "2026-09-05T00:00:00Z" } };
+    with_cancel.responses = &.{ stored.responses[0], .{ .id = 2, .clarification_id = "S02", .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .cancel_reason = "cancel: no longer needed" }, .actor_id = "fixture-user", .authentication = .{ .provider = .os_account, .assurance = .invoking_account, .run_id = "RUN-1" }, .answered_at = "2026-09-05T00:00:00Z" } };
     const after_cancel: c.Inputs = .{ .state = try c.validate(.{ .value = with_cancel }, selected), .submissions = &.{}, .protected_forms = &.{} };
     try std.testing.expectEqual(c.EngineStatus.cancelled_by_user, (try refresh.refresh(a, after_cancel, .{ .feature = selected, .original_sources = &.{}, .entries = &.{}, .decided = &.{decided} })).state.value.?.records[1].status);
     // The answer that decided it is a response the state holds.
@@ -324,30 +324,26 @@ test "clarification publication selects its terminal outcome before any write" {
     for ([_][]const u8{ "S01", "P01", "T01" }) |id| {
         const record = fixture.record(id);
         const state = try refresh.refresh(a, empty_inputs, .{ .feature = selected, .original_sources = &.{}, .entries = &.{.{ .stage = c.Id.parse(id).?.stage, .subject = record.subject, .authority = record.authority, .question = record.question, .why_required = record.why_required, .answer_schema = record.answer_schema }} });
-        const none = @import("domain/actor_evidence.zig").empty(selected);
-        const prepared = try output.prepare(a, directory, paths, empty, empty_inputs, .{ .ready = state }, try views.render(a, state, &.{}), none, null);
+        const prepared = try output.prepare(a, directory, paths, empty, empty_inputs, .{ .ready = state }, try views.render(a, state, &.{}));
         try std.testing.expectEqual(.needs_user, prepared.terminal_outcome);
         const closed_capture = try fixture.closed(a, id, true);
         const closed_inputs = try load(a, closed_capture);
         const resolved = try refresh.refresh(a, closed_inputs, .{ .feature = selected, .original_sources = &.{}, .entries = &.{} });
-        const completed = try output.prepare(a, directory, paths, closed_capture, closed_inputs, .{ .ready = resolved }, try views.render(a, resolved, closed_inputs.protected_forms), try fixture.registry(a), null);
+        const completed = try output.prepare(a, directory, paths, closed_capture, closed_inputs, .{ .ready = resolved }, try views.render(a, resolved, closed_inputs.protected_forms));
         try std.testing.expectEqual(.ok, completed.terminal_outcome);
-        // The registry is written before the state that joins it, and a response whose evidence is missing publishes nothing.
-        try std.testing.expect(completed.files[completed.files.len - 2].target.artifact == .actor_evidence);
+        // The forms and then the state, which carries its responses' own authentication, and nothing else.
         try std.testing.expect(completed.files[completed.files.len - 1].target.artifact == .clarification_state);
-        try std.testing.expectError(error.InvalidActorEvidence, output.prepare(a, directory, paths, closed_capture, closed_inputs, .{ .ready = resolved }, try views.render(a, resolved, closed_inputs.protected_forms), none, null));
+        for (completed.files) |file| try std.testing.expect(file.target == .form or file.target.artifact == .clarification_state);
     }
-    const none = @import("domain/actor_evidence.zig").empty(selected);
     inline for (.{ .authentication_required, .protected_clarification, .limit_exceeded }) |reason| {
-        try std.testing.expectError(error.InvalidWorkflowOutput, output.prepare(a, directory, paths, empty, empty_inputs, .{ .blocked = reason }, &.{}, none, null));
+        try std.testing.expectError(error.InvalidWorkflowOutput, output.prepare(a, directory, paths, empty, empty_inputs, .{ .blocked = reason }, &.{}));
     }
-    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepare(a, directory, paths, empty, empty_inputs, .{ .ready = .{ .state = .{ .value = null }, .original_sources = &.{} } }, &.{}, none, null));
+    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepare(a, directory, paths, empty, empty_inputs, .{ .ready = .{ .state = .{ .value = null }, .original_sources = &.{} } }, &.{}));
 }
 
-test "a cancelled run publishes the forms, the evidence and the state, and only for a cancel it accepted" {
+test "a cancelled run publishes the forms and the state, and only for a cancel it accepted" {
     const refresh = @import("domain/clarification_refresh.zig");
     const output = @import("domain/clarification_output.zig");
-    const evidence = @import("domain/actor_evidence.zig");
     const acceptance = @import("domain/clarification_acceptance.zig");
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -362,25 +358,28 @@ test "a cancelled run publishes the forms, the evidence and the state, and only 
     const inputs: c.Inputs = .{ .state = .{ .value = stored }, .submissions = &.{cancel}, .protected_forms = &.{} };
     var time: [20]u8 = undefined;
     @memcpy(&time, "2026-09-05T00:00:00Z");
-    const recorded = try evidence.record(a, evidence.empty(selected), &.{.{ .provider = .os_account, .actor_id = "fixture-user", .assurance = .invoking_account, .run_id = "RUN-1", .occurred_at = time }});
-    const cancelled = try acceptance.accept(a, inputs, &.{.{ .id = c.Id.parse("S01").?, .form_bytes = "the cancel form", .evidence = recorded.appended[0] }});
+    const observation: @import("domain/actor_observation.zig").Observation = .{ .provider = .os_account, .actor_id = "fixture-user", .assurance = .invoking_account, .run_id = "RUN-1", .occurred_at = time };
+    const cancelled = try acceptance.accept(a, inputs, &.{.{ .id = c.Id.parse("S01").?, .form_bytes = "the cancel form", .observation = observation }});
     const ready: refresh.Ready = .{ .state = cancelled.state, .original_sources = &.{} };
     const empty: c.Captures = .{ .state = null, .forms = &.{} };
     const ids = [_]c.Id{c.Id.parse("S01").?};
-    const prepared = try output.prepareCancelled(a, directory, paths, empty, cancelled, &ids, ready, recorded.registry, null);
+    const prepared = try output.prepareCancelled(a, directory, paths, empty, cancelled, &ids, ready);
     try std.testing.expectEqual(.cancelled, prepared.terminal_outcome);
-    // The cancelled audit form, the registry that its response joins and the state, in that order, and nothing else.
-    try std.testing.expectEqual(@as(usize, 3), prepared.files.len);
+    // The cancelled audit form and the state, in that order, and nothing else.
+    try std.testing.expectEqual(@as(usize, 2), prepared.files.len);
     try std.testing.expect(prepared.files[0].target == .form);
     try std.testing.expectEqualStrings("the cancel form", prepared.files[0].bytes);
-    try std.testing.expect(prepared.files[1].target.artifact == .actor_evidence);
-    try std.testing.expect(prepared.files[2].target.artifact == .clarification_state);
-    // No accepted cancel of this run, a registry that lacks the evidence, and a state with no record to cancel publish nothing.
-    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepareCancelled(a, directory, paths, empty, cancelled, &.{}, ready, recorded.registry, null));
-    try std.testing.expectError(error.InvalidActorEvidence, output.prepareCancelled(a, directory, paths, empty, cancelled, &ids, ready, evidence.empty(selected), null));
-    const closed_only = try acceptance.accept(a, .{ .state = .{ .value = stored }, .submissions = &.{.{ .id = c.Id.parse("S01").?, .subject = record.subject, .authority = record.authority, .requested_status = .closed, .answer = .{ .business_text = "Approved." }, .origin = .submitted }}, .protected_forms = &.{.{ .id = c.Id.parse("S01").?, .bytes = "the closed form" }} }, &.{.{ .id = c.Id.parse("S01").?, .form_bytes = "the closed form", .evidence = recorded.appended[0] }});
-    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepareCancelled(a, directory, paths, empty, closed_only, &ids, .{ .state = closed_only.state, .original_sources = &.{} }, recorded.registry, null));
-    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepareCancelled(a, directory, paths, empty, cancelled, &ids, .{ .state = .{ .value = null }, .original_sources = &.{} }, recorded.registry, null));
+    try std.testing.expect(prepared.files[1].target.artifact == .clarification_state);
+    // The response carries the authentication of its pass.
+    const response = cancelled.state.value.?.responses[0];
+    try std.testing.expectEqualStrings("fixture-user", response.actor_id);
+    try std.testing.expectEqualStrings("RUN-1", response.authentication.run_id);
+    try std.testing.expectEqualStrings("2026-09-05T00:00:00Z", response.answered_at);
+    // No accepted cancel of this run, and a state with no record to cancel, publish nothing.
+    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepareCancelled(a, directory, paths, empty, cancelled, &.{}, ready));
+    const closed_only = try acceptance.accept(a, .{ .state = .{ .value = stored }, .submissions = &.{.{ .id = c.Id.parse("S01").?, .subject = record.subject, .authority = record.authority, .requested_status = .closed, .answer = .{ .business_text = "Approved." }, .origin = .submitted }}, .protected_forms = &.{.{ .id = c.Id.parse("S01").?, .bytes = "the closed form" }} }, &.{.{ .id = c.Id.parse("S01").?, .form_bytes = "the closed form", .observation = observation }});
+    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepareCancelled(a, directory, paths, empty, closed_only, &ids, .{ .state = closed_only.state, .original_sources = &.{} }));
+    try std.testing.expectError(error.InvalidWorkflowOutput, output.prepareCancelled(a, directory, paths, empty, cancelled, &ids, .{ .state = .{ .value = null }, .original_sources = &.{} }));
 }
 
 test "fixed paths use configured roots and preserve the selected feature key" {
@@ -396,9 +395,7 @@ fn checkPaths(allocator: std.mem.Allocator) !void {
         allocator.free(entry.project_relative);
     };
     try std.testing.expectEqualStrings("requirements/current/Chosen/Café/spec.md", paths.get(.specification).project_relative);
-    try std.testing.expectEqualStrings("Chosen/Café/reference-context.md", paths.get(.reference_context).root_relative);
     try std.testing.expectEqualStrings("engine/flows/features/Chosen/Café/state/clarifications.json", paths.get(.clarification_state).project_relative);
-    try std.testing.expectEqualStrings("features/Chosen/Café/state/workflow.json", paths.get(.workflow_state).root_relative);
     try std.testing.expectEqualStrings("Chosen/Café/clarify", paths.get(.clarification_forms).root_relative);
     try std.testing.expectEqualStrings("Chosen/Café/logs/events", paths.get(.event_logs).root_relative);
     try std.testing.expectEqualStrings("Chosen/Café/logs/prompts", paths.get(.prompt_logs).root_relative);
@@ -527,9 +524,9 @@ test "strict state parser rejects unknown duplicate missing fields versions and 
         "{\"schema\":42}",
     }) |invalid| try std.testing.expectError(error.InvalidClarificationInput, load(allocator, .{ .state = invalid, .forms = &.{} }));
     var wrong = fixture.state(&.{});
-    // The previous version has no reader: its evidence IDs join no registry (ADR 0025).
-    // v3 keyed a subject by a per-run ordinal or a model-picked kind, so none of its subjects matches a current need.
-    for ([_][]const u8{ "clarification-state/v1", "clarification-state/v2", "clarification-state/v3" }) |older| {
+    // An earlier version has no reader (ADR 0025). v3 keyed a subject by a per-run ordinal or a model-picked kind, so none
+    // of its subjects matches a current need; v4 named an entry of a separate registry instead of carrying its authentication.
+    for ([_][]const u8{ "clarification-state/v1", "clarification-state/v2", "clarification-state/v3", "clarification-state/v4" }) |older| {
         wrong.schema = older;
         try std.testing.expectError(error.InvalidClarificationInput, c.validate(.{ .value = wrong }, selected));
     }
@@ -545,8 +542,42 @@ test "a state string member is a JSON string, never an array of byte values" {
     const allocator = arena.allocator();
     const valid = try std.json.Stringify.valueAlloc(allocator, fixture.state(&.{}), .{});
     _ = try parser.stateParser().parse(allocator, valid);
-    const bytes = try std.mem.replaceOwned(u8, allocator, valid, "\"clarification-state/v4\"", "[99]");
+    const bytes = try std.mem.replaceOwned(u8, allocator, valid, "\"clarification-state/v5\"", "[99]");
     try std.testing.expectError(error.InvalidClarificationInput, parser.stateParser().parse(allocator, bytes));
+}
+
+test "a recorded response carries its own authentication, and a malformed one is rejected" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const captured = try fixture.closed(a, "S01", true);
+    const parsed = try parser.stateParser().parse(a, captured.state.?);
+    _ = try c.validate(.{ .value = parsed }, selected);
+    try std.testing.expectEqualStrings("RUN-1", parsed.responses[0].authentication.run_id);
+    const Malformed = enum { run_id, time, actor };
+    inline for (@typeInfo(Malformed).@"enum".fields) |field| {
+        var bad = parsed;
+        const responses = try a.dupe(c.Response, parsed.responses);
+        switch (@field(Malformed, field.name)) {
+            .run_id => responses[0].authentication.run_id = "not a token",
+            .time => responses[0].answered_at = "yesterday",
+            .actor => responses[0].actor_id = "",
+        }
+        bad.responses = responses;
+        try std.testing.expectError(error.InvalidClarificationInput, c.validate(.{ .value = bad }, selected));
+    }
+}
+
+test "a v5 state whose response has the earlier shape, naming a registry entry, has no reader" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const captured = try fixture.closed(a, "S01", true);
+    _ = try parser.stateParser().parse(a, captured.state.?);
+    // The earlier response named its evidence by ID and held no authentication of its own.
+    const earlier = try std.mem.replaceOwned(u8, a, captured.state.?, "\"authentication\":{", "\"authentication_evidence_id\":\"AE-1\",\"retired\":{");
+    try std.testing.expect(!std.mem.eql(u8, earlier, captured.state.?));
+    try std.testing.expectError(error.InvalidClarificationInput, parser.stateParser().parse(a, earlier));
 }
 
 test "a state at the contract's deepest nesting parses within the bound" {

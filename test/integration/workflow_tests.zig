@@ -2110,25 +2110,28 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
                         try std.testing.expect(std.mem.indexOf(u8, rendered, "**Given** ") == null);
                         try std.testing.expectEqual(criteria, std.mem.count(u8, rendered, "**When** "));
                     }
-                    // The persisted state holds the link as the criterion's ID, and readback
+                    // The candidate holds the link as the criterion's ID, and validation
                     // rejects a dangling link, a missing link and a link on any other record.
                     const specification_state = @import("../../src/domain/specification_state.zig");
                     const contracts = boot.ready.workflows.registry().contractSource();
-                    const saved = try project.dir.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", allocator, .limited(64 * 1024 * 1024));
-                    defer allocator.free(saved);
                     var readback: std.heap.ArenaAllocator = .init(allocator);
                     defer readback.deinit();
-                    _ = (try specification_state.parse(readback.allocator(), saved, .{ .bytes = "chosen" }, contracts, readback_normalizer)).specified() orelse return error.ExpectedSpecifiedState;
-                    const link = if (chosen) "\"outcome_of\":{\"kind\":\"acceptance_criterion\",\"ordinal\":2}" else "\"outcome_of\":{\"kind\":\"acceptance_criterion\",\"ordinal\":1}";
-                    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, saved, link));
-                    for ([_][2][]const u8{
-                        .{ link, "\"outcome_of\":{\"kind\":\"acceptance_criterion\",\"ordinal\":9}" },
-                        .{ link, "\"outcome_of\":null" },
-                        .{ "\"outcome_of\":null", "\"outcome_of\":{\"kind\":\"acceptance_criterion\",\"ordinal\":1}" },
-                    }) |forgery| {
-                        const forged = try std.mem.replaceOwned(u8, readback.allocator(), saved, forgery[0], forgery[1]);
-                        try std.testing.expect(!std.mem.eql(u8, forged, saved));
-                        try std.testing.expectError(error.InvalidSpecificationState, specification_state.parse(readback.allocator(), forged, .{ .bytes = "chosen" }, contracts, readback_normalizer));
+                    const candidate = try publishedCandidate(runner.envelope.slots);
+                    try specification_state.validate(readback.allocator(), candidate, .{ .bytes = "chosen" }, contracts, readback_normalizer);
+                    const edge_index = for (candidate.content.records, 0..) |record, index| {
+                        if (record.proposal.content == .edge_case) break index;
+                    } else return error.MissingEdgeCase;
+                    try std.testing.expectEqual(@as(u32, if (chosen) 2 else 1), candidate.content.records[edge_index].outcome_of.?.ordinal);
+                    for (0..3) |forgery| {
+                        const records = try readback.allocator().dupe(@import("../../src/domain/specification.zig").IdentifiedRecord, candidate.content.records);
+                        switch (forgery) {
+                            0 => records[edge_index].outcome_of = .{ .kind = .acceptance_criterion, .ordinal = 9 },
+                            1 => records[edge_index].outcome_of = null,
+                            else => records[0].outcome_of = .{ .kind = .acceptance_criterion, .ordinal = 1 },
+                        }
+                        var forged = candidate;
+                        forged.content.records = records;
+                        try std.testing.expectError(error.InvalidSpecificationState, specification_state.validate(readback.allocator(), forged, .{ .bytes = "chosen" }, contracts, readback_normalizer));
                     }
                 },
             }
@@ -2304,9 +2307,8 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
                 }
                 var readback: std.heap.ArenaAllocator = .init(allocator);
                 defer readback.deinit();
-                const saved = try project.dir.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", readback.allocator(), .limited(64 * 1024 * 1024));
                 const state = @import("../../src/domain/specification_state.zig");
-                var restored = (try state.parse(readback.allocator(), saved, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer)).specified() orelse return error.MissingPublishedSpecification;
+                var restored = try publishedCandidate(runner.envelope.slots);
                 restored.content.entities.disposition = if (driver.entities_required) .not_applicable else .required;
                 try std.testing.expectError(error.InvalidSpecificationState, state.validate(readback.allocator(), restored, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer));
             }
@@ -2370,13 +2372,9 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
             try std.testing.expectEqual(@as(usize, 0), driver.support_repair_calls + driver.support_merges + driver.fault_calls);
             for (runner.tokenLedger().accounted_operations.items) |operation| try std.testing.expect(operation.id.model_request_id.purpose != .semantic_review);
             try verifyPublication(io, allocator, project.dir, runner, &driver, boot.ready.workflows.registry().contractSource());
-            // The captured principle corpus is carried in state for the next
-            // capture; Spec doesn't assess it.
-            var readback: std.heap.ArenaAllocator = .init(allocator);
-            defer readback.deinit();
-            const bytes = try project.dir.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", readback.allocator(), .limited(64 * 1024 * 1024));
-            const state = (try @import("../../src/domain/specification_state.zig").parse(readback.allocator(), bytes, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer)).specified().?;
-            try std.testing.expect(state.principle_registry.sources.len > 0 and state.principle_registry.chunks.len > 0);
+            // The captured principle corpus reaches generation each run; Spec doesn't assess it and keeps no copy.
+            const live_principles = try @import("../../src/application/pipeline_values.zig").read(&.{ .slots = runner.envelope.slots }, @import("../../src/application/principle_workflow.zig").registry_schema, @import("../../src/domain/principle_registry.zig").Registry);
+            try std.testing.expect(live_principles.sources.len > 0 and live_principles.chunks.len > 0);
         }
         if (applicability) |mode| {
             try std.testing.expectEqual(driver.calls, runner.tokenLedger().accounted_operations.items.len);
@@ -2388,9 +2386,7 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
             var readback: std.heap.ArenaAllocator = .init(allocator);
             defer readback.deinit();
             const a = readback.allocator();
-            const saved = try project.dir.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", a, .limited(64 * 1024 * 1024));
-            const restored = try @import("../../src/domain/specification_state.zig").parse(a, saved, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer);
-            const state = restored.specified() orelse return error.ExpectedSpecifiedState;
+            const state = try publishedCandidate(runner.envelope.slots);
             const reference = state.reference;
             try std.testing.expectEqual(@as(usize, 0), reference.conflicts.len);
             const published = try project.dir.readFileAlloc(io, "requirements/current/chosen/spec.md", a, .limited(8_388_608));
@@ -2401,13 +2397,13 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
             var expected_source: std.Io.Writer.Allocating = .init(a);
             try @import("../../src/domain/specification_markdown.zig").literal(&expected_source.writer, mode.source(other_applicability), .block_start);
             try std.testing.expect(std.mem.indexOf(u8, published, expected_source.written()) != null);
-            // ADR 0048: the stored and published title is the source's level-1 heading, and
-            // readback rejects a stored title the captured sources don't yield.
+            // ADR 0048: the published title is the source's level-1 heading, and the candidate
+            // validation rejects a title the captured sources don't yield.
             try std.testing.expectEqualStrings("Required output", state.content.display_name.bytes);
             try std.testing.expect(std.mem.startsWith(u8, published, "# Feature Specification: Required output\n"));
-            const forged = try std.mem.replaceOwned(u8, a, saved, "\"display_name\":{\"bytes\":\"Required output\"", "\"display_name\":{\"bytes\":\"Required outputs\"");
-            try std.testing.expect(!std.mem.eql(u8, forged, saved));
-            try std.testing.expectError(error.InvalidSpecificationState, @import("../../src/domain/specification_state.zig").parse(a, forged, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer));
+            var forged = state;
+            forged.content.display_name.bytes = "Required outputs";
+            try std.testing.expectError(error.InvalidSpecificationState, @import("../../src/domain/specification_state.zig").validate(a, forged, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer));
             try std.testing.expect(@import("../../src/domain/specification.zig").hasRecords(state.content, .functional_requirement));
             try std.testing.expect(@import("../../src/domain/specification.zig").hasRecords(state.content, .acceptance_criterion));
             try std.testing.expectEqual(@as(@TypeOf(state.content.entities.disposition), if (mode == .entities) .required else .not_applicable), state.content.entities.disposition);
@@ -2419,10 +2415,7 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
             // The dispositions request's step took the raised limit: three plus the first attempt, as the independent literal.
             if (raised_limit and driver.disposition_sequence == .exhaust) try std.testing.expectEqual(@as(u32, 4), driver.largest_allowance);
             if (expected == .ok) {
-                var readback: std.heap.ArenaAllocator = .init(allocator);
-                defer readback.deinit();
-                const bytes = try project.dir.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", readback.allocator(), .limited(64 * 1024 * 1024));
-                const state = (try @import("../../src/domain/specification_state.zig").parse(readback.allocator(), bytes, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer)).specified().?;
+                const state = try publishedCandidate(runner.envelope.slots);
                 // Two semantic repair subjects plus the native token remain
                 // fully accounted after the semantic-only disposition repair.
                 try std.testing.expectEqual(@as(usize, 3), state.reference.extraction.claims.len);
@@ -2430,7 +2423,7 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
                 try std.testing.expectEqual(@as(usize, 3), state.reference.signals.len);
                 try std.testing.expectEqual(@as(usize, 1), state.coverage.obligations.len);
                 try std.testing.expect(state.coverage.obligations[0].exact_targets.len > 0);
-            } else try std.testing.expectError(error.FileNotFound, project.dir.access(io, "engine/workflows/features/chosen/state/workflow.json", .{}));
+            }
         }
         if (source_repair_scenario) {
             const pre_generation = switch (driver.source_loss.?) {
@@ -2682,9 +2675,7 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
                 try std.testing.expectEqual(@as(usize, 1), corrections);
                 var readback: std.heap.ArenaAllocator = .init(allocator);
                 defer readback.deinit();
-                const saved = try project.dir.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", readback.allocator(), .limited(64 * 1024 * 1024));
-                const restored = try @import("../../src/domain/specification_state.zig").parse(readback.allocator(), saved, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer);
-                try std.testing.expect(restored.specified() != null);
+                try @import("../../src/domain/specification_state.zig").validate(readback.allocator(), try publishedCandidate(runner.envelope.slots), .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer);
             }
             if (driver.reconciliation_fault == .cycle or driver.reconciliation_fault == .permuted_disposition) {
                 const accounted = try @import("../../src/application/reference_extraction_workflow.zig").read(&.{ .slots = runner.envelope.slots }, @import("../../src/application/reference_reconciliation_workflow.zig").accounted_schema, .reconciliation_accounted);
@@ -2851,7 +2842,6 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
                 assertion_context = "classification-no-publication";
                 try std.testing.expect(!view.contains(.published_workflow_output) and !view.contains(.clarification_needs));
                 try std.testing.expectError(error.FileNotFound, project.dir.access(io, "requirements/current/chosen/spec.md", .{}));
-                try std.testing.expectError(error.FileNotFound, project.dir.access(io, "engine/workflows/features/chosen/state/workflow.json", .{}));
             } else try std.testing.expect(diagnostic == null);
         }
         assertion_context = "later-stage-evidence";
@@ -3088,17 +3078,17 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
             const bytes = try project.dir.readFileAlloc(io, "requirements/current/chosen/spec.md", a, .limited(8_388_608));
             try std.testing.expect(std.mem.indexOf(u8, bytes, "Status: Incomplete") != null);
             try std.testing.expectError(error.InvalidSpecification, @import("../../src/domain/specification_markdown.zig").parse(a, bytes));
-            const saved = try project.dir.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", a, .limited(64 * 1024 * 1024));
-            const pending = try @import("../../src/domain/specification_state.zig").parse(a, saved, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer);
-            try std.testing.expect(pending.value == .pending and pending.specified() == null);
-            for (pending.value.pending.open_clarifications) |id| {
+            const pending = try @import("../../src/application/specification_values.zig").storage.read(&.{ .slots = runner.envelope.slots }, @import("../../src/application/incomplete_specification_workflow.zig").state_schema, .incomplete_state);
+            for (pending.open_clarifications) |id| {
                 const name = id.filename();
                 const link = try std.fmt.allocPrint(a, "[{s}](clarify/{s})", .{ name[0..3], name });
                 try std.testing.expect(std.mem.indexOf(u8, bytes, link) != null);
             }
             const prepared = try @import("../../src/application/pipeline_values.zig").read(&.{ .slots = runner.envelope.slots }, @import("../../src/application/workflow_output_binding.zig").prepared_schema, @import("../../src/domain/workflow_output.zig").Prepared);
-            try std.testing.expectEqual(.workflow_state, prepared.files[prepared.files.len - 1].target.artifact);
+            // The paused run publishes the incomplete spec.md first and the clarification state last, and no record of completion.
+            try std.testing.expectEqual(.clarification_state, prepared.files[prepared.files.len - 1].target.artifact);
             try std.testing.expectEqualStrings(bytes, prepared.files[0].bytes);
+            for (prepared.files) |file| try std.testing.expect(file.target == .form or file.target.artifact == .specification or file.target.artifact == .clarification_state);
         }
         if (expected == .needs_user and !driver.generation_gap) {
             const refresh = @import("../../src/application/clarification_refresh_workflow.zig");
@@ -3139,44 +3129,6 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
             defer allocator.free(bytes);
             const rendered = try @import("../../src/application/specification_values.zig").storage.read(&.{ .slots = runner.envelope.slots }, @import("../../src/application/specification_rendering_workflow.zig").rendered_schema, .rendered);
             try std.testing.expectEqualStrings(rendered, bytes);
-            if (fault != null and fault.?.shape == .alternating_missing) {
-                var readback: std.heap.ArenaAllocator = .init(allocator);
-                defer readback.deinit();
-                const a = readback.allocator();
-                const state_path = "engine/workflows/features/chosen/state/workflow.json";
-                const saved = try project.dir.readFileAlloc(io, state_path, a, .limited(64 * 1024 * 1024));
-                var restored = (try @import("../../src/domain/specification_state.zig").parse(a, saved, .{ .bytes = "chosen" }, boot.ready.workflows.registry().contractSource(), readback_normalizer)).specified().?;
-                try std.testing.expectEqualStrings("spec-generation", restored.reference.extraction_contract.?.workflow_id.bytes);
-                restored.reference.extraction_contract.?.workflow_version += 1;
-                try project.dir.writeFile(io, .{ .sub_path = state_path, .data = try std.json.Stringify.valueAlloc(a, restored, .{}) });
-                // Publication changes previously absent filesystem roots. A new
-                // invocation must bootstrap their current physical authority.
-                var next_production: composition.Runtime = undefined;
-                next_production.init(io, allocator, project.dir, .{});
-                defer next_production.deinit();
-                next_production.native.ops.prepare_reference_evidence.action.identities = reference_ids.port();
-                try std.testing.expect(next_production.boot == .ready);
-                // The same substitutions as the first run's, so a request this run wrongly made would reach the
-                // recorded provider and count as a call.
-                next_production.native.model_requests.stages.prepare_authorization.action = .{ .authorization = authorization.port() };
-                next_production.native.model_requests.stages.invoke_model.action = .{ .provider = recorder.interface() };
-                var next_providers: MatrixProviderBootstrap = .{ .allocator = allocator };
-                var next_invocation = next_production.invocation(&.{ "spec-generation", "--feature", "chosen", "--reference", "first" }, .{ .snapshots = .initFill(null) });
-                defer next_invocation.deinit();
-                next_invocation.provider_bootstrap = next_providers.binding();
-                next_invocation.provider_runtime = null;
-                try prepareMatrixInvocation(&next_invocation);
-                const next_runner = &next_invocation.pipeline_runner.?;
-                next_runner.provider_clock = clock.port();
-                var next_driver: @import("../../src/test_fixtures/spec_generation_driver.zig").Driver = .{ .runner = next_runner, .fake = &fake, .allocator = allocator };
-                const rejected = try next_driver.run();
-                if (rejected != .execution_rejected or rejected.execution_rejected != .operation_failed) std.debug.print("stale extraction contract rerun: outcome={s}, result={s}, operation={s}, calls={d}\n", .{ @tagName(rejected.executionStatus().?), @tagName(rejected), next_driver.rejected_operation orelse "none", next_driver.calls });
-                try std.testing.expect(rejected == .execution_rejected and rejected.execution_rejected == .operation_failed);
-                try std.testing.expectEqual(error.REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE, rejected.execution_rejected.operation_failed);
-                try std.testing.expectEqualStrings("REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE", rejected.execution_rejected.diagnostic());
-                try std.testing.expectEqual(@as(usize, 0), next_driver.calls);
-                try std.testing.expectEqual(@as(u128, 0), next_runner.tokenLedger().committed());
-            }
         } else if (expected != .needs_user) try std.testing.expectError(error.FileNotFound, project.dir.access(io, "requirements/current/chosen/spec.md", .{}));
         choice_corrections += driver.choice_corrections;
         phase = .cleanup;
@@ -3222,9 +3174,14 @@ fn expectAuthoringCatalogueCalls(runner: *@import("../../src/application/workflo
     try std.testing.expectEqual(2 + groups, actual);
 }
 
+/// The validated candidate a run published from, as its pipeline still holds it after the run.
+fn publishedCandidate(slots: anytype) !@import("../../src/domain/specification_state.zig").State {
+    const view: @import("../../src/domain/pipeline_data.zig").View = .{ .slots = slots };
+    return @import("../../src/application/specification_values.zig").storage.read(&view, @import("../../src/application/specification_publication_workflow.zig").state_schema, .publication_state);
+}
+
 /// Spec publishes from generation and native checks alone (ADR 0023 removal amendment): spec.md has no
-/// review status, reference-context has no review or principle section, and the
-/// canonical state carries the principle registry this run captured.
+/// review status, and the run leaves no file of its own but `spec.md`, the forms, the clarification state and its logs.
 fn verifyPublication(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, runner: *@import("../../src/application/workflow_pipeline_runner.zig").Runner, driver: *@import("../../src/test_fixtures/spec_generation_driver.zig").Driver, contracts: @import("../../src/ports/workflow_contract_source.zig").Source) !void {
     var check: []const u8 = "native operation counts";
     errdefer std.debug.print("publication check failed: {s}\n", .{check});
@@ -3243,25 +3200,20 @@ fn verifyPublication(io: std.Io, allocator: std.mem.Allocator, project: std.Io.D
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    check = "canonical persisted state";
-    const bytes = try project.readFileAlloc(io, "engine/workflows/features/chosen/state/workflow.json", a, .limited(64 * 1024 * 1024));
-    const restored = try @import("../../src/domain/specification_state.zig").parse(a, bytes, .{ .bytes = "chosen" }, contracts, readback_normalizer);
-    const persisted = restored.specified() orelse return error.ExpectedSpecifiedState;
-    try std.testing.expectEqualStrings("specification-state/v30", persisted.schema);
-    const stale_state = try std.mem.replaceOwned(u8, a, bytes, "specification-state/v30", "specification-state/v29");
-    try std.testing.expect(!std.mem.eql(u8, stale_state, bytes));
-    try std.testing.expectError(error.InvalidSpecificationState, @import("../../src/domain/specification_state.zig").parse(a, stale_state, .{ .bytes = "chosen" }, contracts, readback_normalizer));
-    const principles = @import("../../src/domain/principle_registry.zig");
-    const live_registry = try @import("../../src/application/pipeline_values.zig").read(&view, @import("../../src/application/principle_workflow.zig").registry_schema, principles.Registry);
-    try std.testing.expect(try principles.equal(a, live_registry.*, persisted.principle_registry));
+    check = "validated candidate";
+    const candidate = try publishedCandidate(runner.envelope.slots);
+    try @import("../../src/domain/specification_state.zig").validate(a, candidate, .{ .bytes = "chosen" }, contracts, readback_normalizer);
     const published = try @import("../../src/application/required_authority_values.zig").read(&view, @import("../../src/application/required_authority_workflow.zig").content_schema, .content);
-    try std.testing.expectEqualDeep(published, persisted.content);
-    check = "published views carry no review";
+    try std.testing.expectEqualDeep(published, candidate.content);
+    check = "a run leaves no state or view of its own beyond the specification, the forms and the clarification state";
+    for ([_][]const u8{
+        "requirements/current/chosen/reference-context.md",
+        "engine/workflows/features/chosen/state/workflow.json",
+        "engine/workflows/features/chosen/state/actor-evidence.json",
+    }) |gone| try std.testing.expectError(error.FileNotFound, project.access(io, gone, .{}));
+    check = "published spec.md carries no review";
     const specification = try project.readFileAlloc(io, "requirements/current/chosen/spec.md", a, .limited(8_388_608));
-    const context_view = try project.readFileAlloc(io, "requirements/current/chosen/reference-context.md", a, .limited(8_388_608));
     try std.testing.expect(std.mem.indexOf(u8, specification, "Review status") == null);
-    try std.testing.expect(std.mem.indexOf(u8, context_view, "## Review Status") == null);
-    try std.testing.expect(std.mem.indexOf(u8, context_view, "## Principle Consistency") == null);
     check = "published criteria and requirements show their source lines";
     const parsed = try @import("../../src/domain/specification_markdown.zig").parse(a, specification);
     var shown: usize = 0;
@@ -3269,7 +3221,7 @@ fn verifyPublication(io: std.Io, allocator: std.mem.Allocator, project: std.Io.D
         const family: @import("../../src/domain/specification.zig").Kind = record.content;
         if (family != .acceptance_criterion and family != .functional_requirement) continue;
         try std.testing.expect(record.sources.len != 0);
-        const prefix = try std.mem.concat(a, u8, &.{ persisted.reference.directory.bytes, "/" });
+        const prefix = try std.mem.concat(a, u8, &.{ candidate.reference.directory.bytes, "/" });
         for (record.sources) |file| try std.testing.expect(std.mem.startsWith(u8, file.path, prefix) and file.path.len > prefix.len);
         shown += 1;
     }
@@ -3332,7 +3284,6 @@ test "feature input reruns retain submitted and recorded closed files with confi
         const captures = try @import("../../src/test_fixtures/clarification_inputs.zig").closed(arena.allocator(), "S01", recorded);
         try writeClarificationCapture(io, project.dir, captures);
         try project.dir.writeFile(io, .{ .sub_path = "requirements/current/Chosen/Café/spec.md", .data = "existing user-edited spec\n" });
-        try project.dir.writeFile(io, .{ .sub_path = "requirements/current/Chosen/Café/reference-context.md", .data = "existing reference view\n" });
         for ([_][]const u8{ "first", "second", "first" }) |reference| {
             try std.testing.expectEqual(workflow.OutcomeTag.ok, runInvocationInProject(io, std.testing.allocator, project.dir, &.{ "reference-preflight", "--feature", "Chosen/Café", "--reference", reference }).executionStatus().?);
             const closed = try project.dir.readFileAlloc(io, "requirements/current/Chosen/Café/clarify/S01.md", arena.allocator(), .limited(16384));
@@ -3547,9 +3498,7 @@ test "clarification publication refreshes stable paths and protects concurrent c
             const need: refresh.Need = .{ .stage = c.Id.parse(name).?.stage, .subject = record.subject, .authority = record.authority, .question = record.question, .why_required = record.why_required, .answer_schema = record.answer_schema };
             const next = try refresh.refresh(a, inputs, .{ .feature = selected.feature_id, .entries = &.{need}, .original_sources = &.{} });
             const views = try @import("../../src/domain/clarification_views.zig").render(a, next, inputs.protected_forms);
-            var evidence_source = source_adapter.actorEvidenceCapturer();
-            evidence_source.capability = registry.featureInputRead();
-            const prepared = try @import("../../src/domain/clarification_output.zig").prepare(a, observed, paths, captured, inputs, .{ .ready = next }, views, @import("../../src/domain/actor_evidence.zig").empty(selected.feature_id), try evidence_source.capture(a, observed, paths));
+            const prepared = try @import("../../src/domain/clarification_output.zig").prepare(a, observed, paths, captured, inputs, .{ .ready = next }, views);
             const form_path = try std.mem.concat(a, u8, &.{ selected.project_relative_path, "/clarify/", name, ".md" });
             var writer_adapter: @import("../../src/adapters/filesystem/workflow_output.zig").Adapter = .{ .io = io, .project_root = project.dir };
             var writer = writer_adapter.port();
@@ -3572,7 +3521,6 @@ test "clarification publication refreshes stable paths and protects concurrent c
                 try project.dir.writeFile(io, .{ .sub_path = form_path, .data = try forms.render(a, old.records[0], fixture.binding(old, old.records[0]), .open, "An unsubmitted long draft that will disappear completely on rerun." ** 8) });
             }
             try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, paths.get(.specification).project_relative, .{}));
-            try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, paths.get(.workflow_state).project_relative, .{}));
         }
     }
 }
@@ -3627,9 +3575,7 @@ fn clarificationRound(io: std.Io, keep: std.mem.Allocator, project: std.Io.Dir, 
     const need: refresh.Need = .{ .stage = c.Id.parse(name).?.stage, .subject = record.subject, .authority = record.authority, .question = record.question, .why_required = record.why_required, .answer_schema = record.answer_schema };
     const next = try refresh.refresh(a, inputs, .{ .feature = selected.feature_id, .entries = &.{need}, .original_sources = &.{} });
     const views = try @import("../../src/domain/clarification_views.zig").render(a, next, inputs.protected_forms);
-    var evidence_source = source_adapter.actorEvidenceCapturer();
-    evidence_source.capability = registry.featureInputRead();
-    const prepared = try @import("../../src/domain/clarification_output.zig").prepare(a, observed, paths, captured, inputs, .{ .ready = next }, views, @import("../../src/domain/actor_evidence.zig").empty(selected.feature_id), try evidence_source.capture(a, observed, paths));
+    const prepared = try @import("../../src/domain/clarification_output.zig").prepare(a, observed, paths, captured, inputs, .{ .ready = next }, views);
     files.* = .{
         .form = try std.mem.concat(keep, u8, &.{ selected.project_relative_path, "/clarify/", name, ".md" }),
         .registry = try keep.dupe(u8, paths.get(.clarification_state).project_relative),
@@ -3768,7 +3714,6 @@ test "an invalid closed clarification form blocks the run with the rule it broke
         }
         if (row.captures.state) |bytes| try std.testing.expectEqualStrings(bytes, try project.dir.readFileAlloc(io, "engine/workflows/features/Chosen/Café/state/clarifications.json", a, .limited(c.max_state_bytes)));
         try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, "requirements/current/Chosen/Café/spec.md", .{}));
-        try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, "engine/workflows/features/Chosen/Café/state/workflow.json", .{}));
     }
     // The same forms that are valid are accepted, so a rejection is the form's and no property of the run.
     var project = std.testing.tmpDir(.{});
@@ -3789,7 +3734,7 @@ fn expectRegistry(io: std.Io, a: std.mem.Allocator, project: std.Io.Dir, path: [
     } else try std.testing.expectError(error.FileNotFound, project.openFile(io, path, .{}));
 }
 
-test "registered output writer validates the complete set and never writes completion after a failed file" {
+test "registered output writer validates the complete set and a failed file stops the files after it" {
     const output = @import("../../src/domain/workflow_output.zig");
     const io = std.testing.io;
     var project = std.testing.tmpDir(.{});
@@ -3810,123 +3755,27 @@ test "registered output writer validates the complete set and never writes compl
     inspector.capability = registry.featureDirectoryRead();
     const observed = try inspector.inspect(a, selected);
     const paths = try @import("../../src/domain/workflow_artifact_registry.zig").resolveFeaturePaths(a, registry.featureArtifactRoots(), selected);
-    const view: output.File = .{ .target = .{ .artifact = .reference_context }, .bytes = "reference view\n" };
-    const state: output.File = .{ .target = .{ .artifact = .workflow_state }, .bytes = "test completion\n" };
-    var prepared: output.Prepared = .{ .terminal_outcome = .ok, .feature = observed, .paths = paths, .prior = .{ .state = null, .forms = &.{} }, .prior_workflow_state = .{ .captured = null }, .files = &.{ state, view } };
+    const state: output.File = .{ .target = .{ .artifact = .clarification_state }, .bytes = "state\n" };
+    var prepared: output.Prepared = .{ .terminal_outcome = .ok, .feature = observed, .paths = paths, .prior = .{ .state = null, .forms = &.{} }, .files = &.{ state, state } };
     var writer_adapter: @import("../../src/adapters/filesystem/workflow_output.zig").Adapter = .{ .io = io, .project_root = project.dir };
     var writer = writer_adapter.port();
     writer.capability = registry.featureOutputWrite();
+    // A target named twice is no set, and nothing is written.
     try std.testing.expectError(error.InvalidWorkflowOutput, writer.publish(a, prepared));
-    prepared.files = &.{ view, view };
-    try std.testing.expectError(error.InvalidWorkflowOutput, writer.publish(a, prepared));
-    try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, paths.get(.reference_context).project_relative, .{}));
-    prepared.files = &.{ view, .{ .target = .{ .artifact = .specification }, .bytes = "test view\n" }, state };
+    try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, paths.get(.clarification_state).project_relative, .{}));
+    // `spec.md` is a directory, so its write fails; the file before it was written and none after it is.
+    prepared.files = &.{ state, .{ .target = .{ .artifact = .specification }, .bytes = "test view\n" } };
     try std.testing.expectError(error.OutputWriteFailed, writer.publish(a, prepared));
-    try std.testing.expectEqualStrings(view.bytes, try project.dir.readFileAlloc(io, paths.get(.reference_context).project_relative, a, .limited(128)));
-    try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, paths.get(.workflow_state).project_relative, .{}));
-    // A new validated output replaces prior bytes completely, without a journal.
-    prepared.files = &.{.{ .target = view.target, .bytes = "x\n" }};
+    try std.testing.expectEqualStrings(state.bytes, try project.dir.readFileAlloc(io, paths.get(.clarification_state).project_relative, a, .limited(128)));
+    // A new validated output replaces prior bytes completely, without a journal, against the bytes the run captured.
+    prepared.prior = .{ .state = state.bytes, .forms = &.{} };
+    prepared.files = &.{.{ .target = state.target, .bytes = "x\n" }};
     try writer.publish(a, prepared);
-    try std.testing.expectEqualStrings("x\n", try project.dir.readFileAlloc(io, paths.get(.reference_context).project_relative, a, .limited(128)));
-}
-
-test "the actor-evidence registry is written under its exact prior and before the state that joins it" {
-    const output = @import("../../src/domain/workflow_output.zig");
-    const io = std.testing.io;
-    var project = std.testing.tmpDir(.{});
-    defer project.cleanup();
-    try writeFeatureInputFixture(io, project.dir);
-    try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/preflight.workflow.yaml", .data = output_test_bootstrap });
-    var boot = runInProject(io, std.testing.allocator, project.dir);
-    defer boot.deinit();
-    try std.testing.expect(boot == .ready);
-    const registry = boot.ready.roots.registry();
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    const selected = try @import("../../src/domain/feature_directory.zig").validate(a, .{ .bytes = "Chosen/Café" }, registry.featureDirectoryRoots());
-    var inspector_adapter: @import("../../src/adapters/filesystem/feature_directory_inspector.zig").Adapter = .{ .io = io, .project_root = project.dir };
-    var inspector = inspector_adapter.inspector();
-    inspector.capability = registry.featureDirectoryRead();
-    const observed = try inspector.inspect(a, selected);
-    const paths = try @import("../../src/domain/workflow_artifact_registry.zig").resolveFeaturePaths(a, registry.featureArtifactRoots(), selected);
-    const evidence_file: output.File = .{ .target = .{ .artifact = .actor_evidence }, .bytes = "registry\n" };
-    const state_file: output.File = .{ .target = .{ .artifact = .clarification_state }, .bytes = "state\n" };
-    const completion: output.File = .{ .target = .{ .artifact = .workflow_state }, .bytes = "completion\n" };
-    var prepared: output.Prepared = .{ .terminal_outcome = .ok, .feature = observed, .paths = paths, .prior = .{ .state = null, .forms = &.{} }, .prior_workflow_state = .{ .captured = null }, .prior_actor_evidence = .{ .captured = null }, .files = &.{ evidence_file, state_file, completion } };
-    var writer_adapter: @import("../../src/adapters/filesystem/workflow_output.zig").Adapter = .{ .io = io, .project_root = project.dir };
-    var writer = writer_adapter.port();
-    writer.capability = registry.featureOutputWrite();
-    const registry_path = paths.get(.actor_evidence).project_relative;
-    const state_path = paths.get(.clarification_state).project_relative;
-    // The shape: a registry names its prior, and no state that joins it is written before it. Nothing is written.
-    prepared.prior_actor_evidence = .unselected;
-    try std.testing.expectError(error.InvalidWorkflowOutput, writer.publish(a, prepared));
-    prepared.prior_actor_evidence = .{ .captured = null };
-    prepared.files = &.{ state_file, evidence_file, completion };
-    try std.testing.expectError(error.InvalidWorkflowOutput, writer.publish(a, prepared));
-    prepared.files = &.{ evidence_file, completion, state_file };
-    try std.testing.expectError(error.InvalidWorkflowOutput, writer.publish(a, prepared));
-    try std.testing.expectError(error.FileNotFound, project.dir.access(io, registry_path, .{}));
-    // The precondition: a registry that is not the one captured stops the output before any file is written, whether it
-    // is absent when a registry was captured or present when none was.
-    prepared.files = &.{ evidence_file, state_file, completion };
-    prepared.prior_actor_evidence = .{ .captured = "a registry that is not on disk\n" };
+    try std.testing.expectEqualStrings("x\n", try project.dir.readFileAlloc(io, paths.get(.clarification_state).project_relative, a, .limited(128)));
+    // An output whose captured prior is not what is on disk is stopped before any file is written.
+    prepared.files = &.{.{ .target = state.target, .bytes = "y\n" }};
     try std.testing.expectError(error.OutputChanged, writer.publish(a, prepared));
-    try project.dir.createDirPath(io, std.fs.path.dirname(registry_path).?);
-    try project.dir.writeFile(io, .{ .sub_path = registry_path, .data = "written meanwhile\n" });
-    prepared.prior_actor_evidence = .{ .captured = null };
-    try std.testing.expectError(error.OutputChanged, writer.publish(a, prepared));
-    try std.testing.expectEqualStrings("written meanwhile\n", try project.dir.readFileAlloc(io, registry_path, a, .limited(128)));
-    try std.testing.expectError(error.FileNotFound, project.dir.access(io, state_path, .{}));
-    // The exact prior publishes: the registry is replaced completely and the state follows it.
-    prepared.prior_actor_evidence = .{ .captured = "written meanwhile\n" };
-    try writer.publish(a, prepared);
-    try std.testing.expectEqualStrings("registry\n", try project.dir.readFileAlloc(io, registry_path, a, .limited(128)));
-    try std.testing.expectEqualStrings("state\n", try project.dir.readFileAlloc(io, state_path, a, .limited(128)));
-}
-
-test "a registry changed after the run's own write stops the files that follow it" {
-    const access = @import("../../src/adapters/filesystem/file_access.zig");
-    const output = @import("../../src/domain/workflow_output.zig");
-    const Interfering = struct {
-        /// A writer other than the run replaces the registry the moment the run has written it.
-        fn replace(io: std.Io, allocator: std.mem.Allocator, parent: std.Io.Dir, name: []const u8, expected: access.Expected, bytes: []const u8) access.Error!void {
-            try access.replace(io, allocator, parent, name, expected, bytes);
-            if (std.mem.eql(u8, name, @import("../../src/domain/workflow_artifact_registry.zig").actor_evidence_filename)) parent.writeFile(io, .{ .sub_path = name, .data = "foreign\n" }) catch return error.FileUnavailable;
-        }
-    };
-    const io = std.testing.io;
-    var project = std.testing.tmpDir(.{});
-    defer project.cleanup();
-    try writeFeatureInputFixture(io, project.dir);
-    try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/preflight.workflow.yaml", .data = output_test_bootstrap });
-    var boot = runInProject(io, std.testing.allocator, project.dir);
-    defer boot.deinit();
-    try std.testing.expect(boot == .ready);
-    const registry = boot.ready.roots.registry();
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    const selected = try @import("../../src/domain/feature_directory.zig").validate(a, .{ .bytes = "Chosen/Café" }, registry.featureDirectoryRoots());
-    var inspector_adapter: @import("../../src/adapters/filesystem/feature_directory_inspector.zig").Adapter = .{ .io = io, .project_root = project.dir };
-    var inspector = inspector_adapter.inspector();
-    inspector.capability = registry.featureDirectoryRead();
-    const observed = try inspector.inspect(a, selected);
-    const paths = try @import("../../src/domain/workflow_artifact_registry.zig").resolveFeaturePaths(a, registry.featureArtifactRoots(), selected);
-    const prepared: output.Prepared = .{ .terminal_outcome = .ok, .feature = observed, .paths = paths, .prior = .{ .state = null, .forms = &.{} }, .prior_workflow_state = .{ .captured = null }, .prior_actor_evidence = .{ .captured = null }, .files = &.{
-        .{ .target = .{ .artifact = .actor_evidence }, .bytes = "registry\n" },
-        .{ .target = .{ .artifact = .clarification_state }, .bytes = "state\n" },
-        .{ .target = .{ .artifact = .workflow_state }, .bytes = "completion\n" },
-    } };
-    var adapter: @import("../../src/adapters/filesystem/workflow_output.zig").Writer(Interfering.replace) = .{ .io = io, .project_root = project.dir };
-    var writer = adapter.port();
-    writer.capability = registry.featureOutputWrite();
-    try std.testing.expectError(error.OutputChanged, writer.publish(a, prepared));
-    // The registry is the foreign one, and neither the state that joins it nor the completion was written.
-    try std.testing.expectEqualStrings("foreign\n", try project.dir.readFileAlloc(io, paths.get(.actor_evidence).project_relative, a, .limited(128)));
-    try std.testing.expectError(error.FileNotFound, project.dir.access(io, paths.get(.clarification_state).project_relative, .{}));
-    try std.testing.expectError(error.FileNotFound, project.dir.access(io, paths.get(.workflow_state).project_relative, .{}));
+    try std.testing.expectEqualStrings("x\n", try project.dir.readFileAlloc(io, paths.get(.clarification_state).project_relative, a, .limited(128)));
 }
 
 // Writer tests need configured roots, not the native input-preflight graph.
@@ -3946,16 +3795,12 @@ test "every registered publication write failure prevents completion and a fresh
     const io = std.testing.io;
     const completed = [_]output.File{
         .{ .target = .{ .artifact = .specification }, .bytes = "specification\n" },
-        .{ .target = .{ .artifact = .reference_context }, .bytes = "reference\n" },
         .{ .target = .{ .artifact = .clarification_state }, .bytes = "state\n" },
-        .{ .target = .{ .artifact = .workflow_state }, .bytes = "completion\n" },
     };
     const pending = [_]output.File{
         .{ .target = .{ .artifact = .specification }, .bytes = "incomplete specification\n" },
-        .{ .target = .{ .artifact = .reference_context }, .bytes = "current reference\n" },
         .{ .target = .{ .form = .{ .stage = .spec, .ordinal = 1 } }, .bytes = "open question\n" },
         .{ .target = .{ .artifact = .clarification_state }, .bytes = "pending registry\n" },
-        .{ .target = .{ .artifact = .workflow_state }, .bytes = "pending state\n" },
     };
     for ([_][]const output.File{ &completed, &pending }) |files| {
         for (0..files.len) |failure_index| {
@@ -3981,21 +3826,17 @@ test "every registered publication write failure prevents completion and a fresh
                 var source: @import("../../src/adapters/filesystem/feature_input_source.zig").Adapter = .{ .io = io, .project_root = project.dir };
                 var capture = source.capturer();
                 capture.capability = registry.featureInputRead();
-                var capture_state = source.workflowStateCapturer();
-                capture_state.capability = registry.featureInputRead();
-                var prepared: output.Prepared = .{ .terminal_outcome = .ok, .feature = observed, .paths = paths, .prior = try capture.capture(a, observed, paths), .prior_workflow_state = .{ .captured = try capture_state.capture(a, observed, paths) }, .files = files };
+                var prepared: output.Prepared = .{ .terminal_outcome = .ok, .feature = observed, .paths = paths, .prior = try capture.capture(a, observed, paths), .files = files };
                 var adapter: @import("../../src/adapters/filesystem/workflow_output.zig").Writer(Failing.replace) = .{ .io = io, .project_root = project.dir };
                 var writer = adapter.port();
                 writer.capability = registry.featureOutputWrite();
                 Failing.calls = 0;
                 Failing.fail_at = if (run_index == 0) failure_index else null;
                 if (run_index == 0) {
-                    prepared.prior_workflow_state = .unselected;
-                    try std.testing.expectError(error.InvalidWorkflowOutput, writer.publish(a, prepared));
-                    prepared.prior_workflow_state = .{ .captured = "foreign previous state" };
+                    prepared.prior = .{ .state = "a state that is not on disk\n", .forms = &.{} };
                     try std.testing.expectError(error.OutputChanged, writer.publish(a, prepared));
                     try std.testing.expectEqual(@as(usize, 0), Failing.calls);
-                    prepared.prior_workflow_state = .{ .captured = null };
+                    prepared.prior = try capture.capture(a, observed, paths);
                     try std.testing.expectError(error.OutputWriteFailed, writer.publish(a, prepared));
                     for (files, 0..) |file, index| {
                         const path = try output.path(a, paths, file.target);
@@ -4836,15 +4677,16 @@ test "principle capture uses one no-follow root" {
     try std.testing.expectEqualDeep(try Adapter.capture(&source, capability, a, inventory), combined);
     try std.testing.expectEqual(@as(usize, 1), combined.sources.len);
     try std.testing.expectEqualStrings("Free-form policy.\nNo required heading or front matter.", combined.sources[0].bytes);
-    const registry = try r.build(a, combined, null);
+    const registry = try r.build(a, combined);
     const action: @import("../../src/actions/principle/capture_principle_registry.zig").Action = .{ .source = reader };
-    try std.testing.expect(try r.equal(a, registry, try action.execute(a, null)));
+    try std.testing.expectEqualDeep(registry, try action.execute(a));
     try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/core.md", .data = "Changed policy." });
     // A file changed after its inventory was taken is no capture of that inventory.
     try std.testing.expectError(error.PrincipleSourceUnavailable, Adapter.capture(&source, capability, a, inventory));
-    const refreshed = try action.execute(a, registry);
-    try std.testing.expectEqual(registry.id.revision + 1, refreshed.id.revision);
-    try std.testing.expect(refreshed.sources[0].id.ordinal >= registry.next_source);
+    // Every run numbers the captured principles afresh and carries no earlier registry: the changed text is the registry.
+    const refreshed = try action.execute(a);
+    try std.testing.expectEqualDeep(registry.id, refreshed.id);
+    try std.testing.expectEqualStrings("Changed policy.", refreshed.sources[0].bytes);
     reader.capability = boot.ready.roots.registry().referenceSources();
     try std.testing.expectError(error.PrincipleSourceUnavailable, reader.read(a));
     reader.capability = capability;

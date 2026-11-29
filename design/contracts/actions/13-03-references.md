@@ -284,13 +284,6 @@ merges) are variants of the generic repair operations, specified once in
 - **Does:** Decodes the response and projects it into a summary or global proposal according to the input's purpose.
 - **Rejects:** `InvalidReferenceReconciliation` and the rest of `reference_reconciliation.Error`
 
-## `RenderReferenceContextAction` (`render-reference-context`)
-
-- **Owner:** [`src/actions/reference/render_reference_context.zig`](../../../src/actions/reference/render_reference_context.zig)
-- **Reads:** `specification_publication_state` · **Writes:** `rendered_reference_context` · **Side effect:** `none`
-- **Does:** Render the sidecar using snapshot-owned source labels/locations and inert registered display literals only.
-- **Rejects:** errors of `reference_context.Error`, `specification_projection.Error`
-
 ## `ValidateReferenceReconciliationCompletenessAction` (`validate-reference-reconciliation-completeness`)
 
 - **Owner:** [`src/actions/reference/validate_reference_reconciliation_completeness.zig`](../../../src/actions/reference/validate_reference_reconciliation_completeness.zig)
@@ -305,7 +298,7 @@ merges) are variants of the generic repair operations, specified once in
 - **Does:** Resolves the choices of the `resolved_by_user` Specify forms that offered one option for each claim of a reference
   conflict, and applies each to the validated reconciliation: the chosen claim is retained and given a signal, the other claims of
   the conflict are superseded by it and the conflict is dropped, so the result is an ordinary reconciliation that every later
-  reader and the persisted snapshot's validation accept ([ADR 0025](../../decisions/0025-clarification-answer-authentication.md),
+  reader and the snapshot's validation accept ([ADR 0025](../../decisions/0025-clarification-answer-authentication.md),
   "The answer to a conflict"). It records the chosen claims, which the snapshot keeps as `answer_retained`, and, for each
   conflict an answer drops, the subject of that conflict's form with the answer that decided it, which the clarification
   refresh reads to close a form still open (execution-local; the snapshot does not carry it). Which conflicts an

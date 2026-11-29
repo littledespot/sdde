@@ -12,11 +12,10 @@ pub const max_state_bytes = 8 * 1024 * 1024;
 pub const max_state_depth = 7;
 pub const max_responses = 4096;
 pub const max_text_bytes = 2000;
-/// v3: every response's `authentication_evidence_id` joins the actor-evidence registry, so a v2 state, whose IDs join none,
-/// is rejected without a reader (ADR 0025). v4: a subject carries the engine-derived source selector, not a per-run
-/// ordinal or a model-picked kind, so a v3 state's subjects match no current need and the state is rejected without a
-/// reader (ADR 0025).
-pub const schema_version = "clarification-state/v4";
+/// v4: a subject carries the engine-derived source selector, not a per-run ordinal or a model-picked kind. v5: every
+/// response carries its own authentication (provider, assurance and run) beside its actor and time, instead of naming an
+/// entry of a separate registry. An earlier state is rejected without a reader (ADR 0025).
+pub const schema_version = "clarification-state/v5";
 /// The most source spans one subject names.
 pub const max_subject_spans = 128;
 /// The most options a selection form offers.
@@ -104,6 +103,13 @@ pub const Record = struct {
     response_id: ?u64,
     authority_resolution: ?[]const u8,
 };
+/// How one response's actor was authenticated (ADR 0025): the public provider, assurance level and the feature log's run.
+/// It holds no credential and no digest of the form.
+pub const Authentication = struct {
+    provider: @import("actor_observation.zig").Provider,
+    assurance: @import("actor_observation.zig").Assurance,
+    run_id: []const u8,
+};
 pub const Response = struct {
     id: u64,
     clarification_id: []const u8,
@@ -113,7 +119,8 @@ pub const Response = struct {
     submitted_form_bytes: []const u8,
     answer: Answer,
     actor_id: []const u8,
-    authentication_evidence_id: []const u8,
+    authentication: Authentication,
+    /// The trusted log clock's UTC reading when the account was observed.
     answered_at: []const u8,
 };
 /// Native closed wire contract. JSON decoding does not validate its authority.
@@ -191,7 +198,8 @@ pub fn validate(parsed: ParsedState, selected: feature.FeatureId) Error!Validate
             response.input_record_revision > response.input_state_revision or response.input_record_revision >= record.revision or
             response.submitted_form_bytes.len == 0 or response.submitted_form_bytes.len > max_form_bytes or
             !std.unicode.utf8ValidateSlice(response.submitted_form_bytes) or
-            !validToken(response.actor_id) or !validToken(response.authentication_evidence_id) or !validText(response.answered_at, 64) or
+            !validToken(response.actor_id) or !validToken(response.authentication.run_id) or
+            !@import("actor_observation.zig").validUtc(response.answered_at) or
             (response.answer != .defer_reason and record.response_id != response.id)) return error.InvalidClarificationInput;
         switch (response.answer) {
             .none => return error.InvalidClarificationInput,

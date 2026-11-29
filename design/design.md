@@ -84,7 +84,7 @@ The engine, not model instructions, fixes these operational choices:
 | Specify launch | `--feature <feature-directory>` and `--reference <relative-selector>` are independent and both required; neither is inferred from business prose. Every specification has one non-empty selector beneath `paths.references`; there is no reference-free mode. Missing or invalid reference input blocks before activation, logging, model calls or writes. |
 | Reference precedence | Every decoded reference artifact is an authoritative peer within the feature-intent domain. `README.md` may organize them but has no precedence. Conflicts become blocking questions; sources whose level-1 title headings differ block instead ([ADR 0048](decisions/0048-engine-derived-specification-title.md)). |
 | Artifact paths | The engine assigns `spec.md`, `plan.md`, `tasks.md` and every other canonical artifact location. |
-| Editability | `spec.md` is the only user-editable stage output. `clarify/SNN.md`, `PNN.md` and `TNN.md` accept edits only in their status/answer regions. `reference-context.md`, plan/design views and `tasks.md` are read-only projections. |
+| Editability | `spec.md` is the only user-editable stage output. `clarify/SNN.md`, `PNN.md` and `TNN.md` accept edits only in their status/answer regions. Plan/design views and `tasks.md` are read-only projections. |
 | User validation | Plan views require explicit approval before Tasks; the tasks view requires approval before Implement. Rejection supplies feedback through the engine. |
 | Planning artifacts | `plan.md`, `research.md` and `quickstart.md` are required. `data-model.md` and `contracts/` need an explicit `required` or `not_applicable` decision; absence is never interpreted. |
 | Verification order | A verification task precedes dependent implementation only when the resolved preset, repository and plan support it; otherwise the plan names an executable manual verification. |
@@ -149,7 +149,7 @@ The engine, not model instructions, fixes these operational choices:
 13. Model-supplied commands are never executed. Only named, preset/config-defined commands can run.
 14. Identifiers, checkboxes, Markdown headings, and status text are rendered by the engine wherever possible.
 15. The same normalized engine input and the same accepted structured model payload produce byte-stable rendered artifacts.
-16. Only `spec.md` accepts free user edits as a stage artifact. A registered clarification form accepts edits only in its declared status/answer regions; generated plan/task/reference views are never parsed as authoritative state.
+16. Only `spec.md` accepts free user edits as a stage artifact. A registered clarification form accepts edits only in its declared status/answer regions; generated plan/task views are never parsed as authoritative state.
 17. Implementation cannot begin until the user has approved the current plan and current task graph.
 18. Every actionable project-file reference in model output is a typed `fileId` or a planning-stage `ProjectPathCandidate`. Prose and display content are inert (§7.1): punctuation or a rendered link never authorizes a file, command or network operation.
 19. Every datum or decision marked required by a closed schema, obligation, policy, or accepted authority has exactly one current supported resolution before its owning stage can commit.
@@ -199,7 +199,7 @@ The engine, not model instructions, fixes these operational choices:
     workflow-owned resource aliases. Large prompts and schemas are declared
     once and referenced; they are never hidden packaged defaults or repeatedly
     copied into nodes.
-30. The whole workflow is validated before publication. [ADR 0017](decisions/0017-incomplete-specification-publication.md) permits a separately validated incomplete specification with clarification publication, never completion authority. Other non-success abandons unpublished candidates; a new execution starts at `start`. Publication failure may leave already-replaced files but never records new successful completion (Section 25). No transaction, durable checkpoint or provider-recovery subsystem may be introduced.
+30. The whole workflow is validated before publication. [ADR 0017](decisions/0017-incomplete-specification-publication.md) permits a separately validated incomplete specification with clarification publication, which never authorizes a later stage. Other non-success abandons unpublished candidates; a new execution starts at `start`. Publication failure may leave already-replaced files but a failed or interrupted write never leaves the run reported successful (Section 25). No transaction, durable checkpoint or provider-recovery subsystem may be introduced.
 31. Clarification persistence and rerun replacement:
     - Clarification records survive output replacement and abandoned executions. A closed answer survives as the user's
       protected form, and the next run accepts it again; accepted responses persist only when a run publishes them
@@ -242,8 +242,8 @@ Deterministic checks should be used wherever the answer can be computed from con
 | Feature directory and brief | Validate the supplied directory, containment, no-follow safety and exact output paths; take the title from the sources' level-1 heading ([ADR 0048](decisions/0048-engine-derived-specification-title.md)); validate brief schema/citations | Derive the description and goal from reconciled references | The directory identifies the feature; no model-derived name or ownership registry. |
 | Reference discovery | Root containment, traversal, symlinks, inventory, ordering, readability, size, decoder availability | None | Unsupported inputs block or require an installed reader according to policy. |
 | Reference understanding | Source span validity, exact token preservation for structured formats, coverage ledger | Extract requirements, classify signals, recognize semantic conflicts | The engine can prove a citation exists; it cannot prove every semantic implication was found. |
-| Business/technical split | None; explicit references and exact values keep their typed rules ([§21.2](contracts/21-validation.md) records the removed lint) | Place generated content in the business spec or technical context ([§17.5](contracts/17-specify.md)) | The human who reviews and edits the published `spec.md` judges placement; no native check or post-generation review does (ADR 0023). |
-| Spec structure | Required fields, IDs, uniqueness, status, citation schema, required sidecar; the primary story joined from quoted business claims and any `open_question` claim an applied user answer kept ([ADR 0047](decisions/0047-engine-composed-primary-story.md)); typed rendering emits no placeholder and readback accepts only its closed grammar | Acceptance criteria, business rules, assumptions, non-goals | Testability and ambiguity are semantic reviews unless reducible to a schema rule. |
+| Business/technical split | None; explicit references and exact values keep their typed rules ([§21.2](contracts/21-validation.md) records the removed lint) | Keep technical content out of the business spec ([§17.5](contracts/17-specify.md)) | The human who reviews and edits the published `spec.md` judges placement; no native check or post-generation review does (ADR 0023). |
+| Spec structure | Required fields, IDs, uniqueness, status, citation schema; the primary story joined from quoted business claims and any `open_question` claim an applied user answer kept ([ADR 0047](decisions/0047-engine-composed-primary-story.md)); typed rendering emits no placeholder and readback accepts only its closed grammar | Acceptance criteria, business rules, assumptions, non-goals | Testability and ambiguity are semantic reviews unless reducible to a schema rule. |
 | Repository facts | File inventory, manifests, installed dependencies, scripts, source/test roots, AST parse, tool availability | Interpret which existing areas are relevant to the feature | A model may select among real facts but may not invent facts. |
 | Plan structure | Artifact manifest, canonical paths, applicability, required sections, requirement coverage, allowed commands | Architecture, trade-offs, research rationale, minimal change choice, verification strategy, principle interpretation | Principle conflicts requiring judgment remain LLM/human decisions. |
 | Planned filenames | Authorize the exact project/kind/role option; derive locations and filename shape; enumerate, validate, and identify candidates; validate the selected candidate | Select an allowed semantic name source and then one engine-enumerated `pathCandidateId` | Raw filename/path proposal is disabled by default; fallback-only invalid paths receive preset-specific atomic repair guidance. |
@@ -298,7 +298,7 @@ exact copies ([ADR 0020](decisions/0020-derived-exact-reference-lineage.md)).
 - <a id="71-shared-types"></a>[7.1 Shared types](contracts/07-domain-representations.md#71-shared-types)
 - <a id="72-stage-irs"></a>[7.2 Stage IRs](contracts/07-domain-representations.md#72-stage-irs)
   - <a id="specification-ir"></a>[Specification IR](contracts/07-domain-representations.md#specification-ir)
-  - <a id="reference-context-ir"></a>[Reference-context IR](contracts/07-domain-representations.md#reference-context-ir)
+  - <a id="preserved-tokens"></a>[Preserved tokens](contracts/07-domain-representations.md#preserved-tokens)
   - <a id="plan-ir"></a>[Plan IR](contracts/07-domain-representations.md#plan-ir)
   - <a id="task-ir"></a>[Task IR](contracts/07-domain-representations.md#task-ir)
   - <a id="implementation-ir"></a>[Implementation IR](contracts/07-domain-representations.md#implementation-ir)
@@ -607,7 +607,7 @@ fingerprints.
 ## 25. Atomic workflow execution and output
 
 Validate the complete output before publication. Success requires all required writes; failure
-may leave replaced files but cannot record new successful completion. Clarifications retain
+may leave replaced files but cannot leave the run reported successful. Clarifications retain
 their explicit persistence and protection rules.
 
 [Complete §25 contract](contracts/25-publication.md).
@@ -705,7 +705,7 @@ The package layout reflects the required dependency boundaries and native Zig di
 - Implement invocation/identity and reference preflight.
 - Add the initial reader registry and citation system.
 - Implement the structured reference/spec operations declared by their workflow YAML definitions.
-- Add specification/reference-context validators, atomic repair, rendering, and commit.
+- Add specification validators, atomic repair, rendering, and commit.
 - Integrate the shared reconciliation boundary for every specification-owned field, reference-meaning decision, and preserved obligation; specification-local rules may contribute requirements/candidates only.
 - Capture principles canonically (ADR 0015); Spec runs no principle
   assessment. Native required policy and actionable missing decisions retain their
@@ -911,8 +911,8 @@ The new engine is ready for production evaluation when all of the following are 
 16. Unsupported references are reported and cannot be silently omitted; every selected source,
     decoded block, and bounded chunk has an exact disposition and accounting record.
 
-17. Persisted reference citations, provenance, claims, conflicts, and exact preserved tokens are
-    mechanically verifiable across restart without a content fingerprint.
+17. Reference citations, provenance, claims, conflicts, and exact preserved tokens are
+    mechanically verified against the captured sources without a content fingerprint.
 
 18. Native defects retain their owning repair/rejection outcome. Neither engine nor model
     invents a requirement, architecture decision, task fact, path, command or resolution.
@@ -926,7 +926,7 @@ The new engine is ready for production evaluation when all of the following are 
     - Review diagnostics alone are not actionable questions. Do not ask users to
       restate supported behavior in the engine's internal specification categories.
     - Combined candidate defects and genuine gaps obey §12.8.1 in every finding
-      order; §28.9 tests the complete path through publication and fresh readback.
+      order; §28.9 tests the complete path through publication and the fresh rerun.
     - Open forms expose only controlled fields; closed historical views are read-only.
     - Reruns reconsider current reference/principle/answer authorities and regenerate the
       complete owning stage.
@@ -944,13 +944,13 @@ The new engine is ready for production evaluation when all of the following are 
 
 21. `spec.md` is business-only as judged by the human who reviews and edits it (no
     deterministic lint, §21.2, and no post-generation review, ADR 0023), while
-    technical/reference data remains in the sidecar, except the source line §23 gives each
+    technical/reference data stays out of it, except the source line §23 gives each
     criterion, requirement and entity.
 
 22. **Project principle authority.**
     - Semantic Markdown principles are free text: the engine assigns no category from a
       filename or body, and their complete bounded bodies are captured.
-    - The exact current principle registry is loaded at Spec capture, and
+    - The exact current principle registry is captured from the principles in every Spec run, and
       cited at plan, tasks, implement and fresh clarification-rerun gates. It never
       invents or erases specification requirements. Spec runs no principle
       assessment (ADR 0015); Plan rechecks current principles and resolves its native
@@ -990,15 +990,15 @@ The new engine is ready for production evaluation when all of the following are 
 31. **Publication and fresh execution.** Invariants 30 and 31 hold, a write failure or
     interruption included, with no project/feature transaction store, WAL, transaction-ID
     ledger, durable checkpoint or provider-effect recovery. ADR 0017's incomplete
-    specification/reference views and pending state never authorize Plan: a valid
-    clarification pause publishes `spec.md`, and a terminal validation failure stays a failure
-    even when clarification records already exist (criterion 15).
+    specification never authorizes Plan: a valid clarification pause publishes an incomplete
+    `spec.md`, and a terminal validation failure stays a failure even when clarification
+    records already exist (criterion 15).
 
 32. Stage state, fresh-invocation validation, comparisons and invalidation work without
     storing/comparing artifact fingerprints and without depending on Git flow.
 
-33. **View integrity and rerun replacement.** Generated views exactly match canonical
-    rendering; tampering is detected and regenerated rather than imported. Every registered
+33. **View integrity and rerun replacement.** Read-only plan/task views exactly match their
+    canonical rendering; an edited one is regenerated rather than imported. Every registered
     workflow's reruns meet invariant 31 and
     [§23.2](contracts/23-rendering.md#232-workflow-reruns-and-protected-clarification-files).
 
@@ -1014,7 +1014,7 @@ The new engine is ready for production evaluation when all of the following are 
     - They cover selection and execution of an unrelated valid workflow composed from registered
       nodes.
     - They cover project-toolchain inheritance, semantic principles, inert templates, S/P/T
-      clarification gates and reruns, approvals, and generated-view tampering.
+      clarification gates and reruns, approvals, and edited read-only plan/task views.
     - They cover mandatory event logging and recovery, malformed output, atomic repair, and
       operation-local retry exhaustion.
     - They cover per-execution total-token-budget exhaustion and isolation, copy/replace,

@@ -158,7 +158,7 @@ Each generation request contains only what the current unit needs:
   Visible display catalogues use the same scope. Refreshing text choices preserves
   other owners' restrictions. Membership enums do not prove correlation,
   provenance, uniqueness, source support or semantic correctness; native admission
-  and canonical readback remain mandatory.
+  and canonical validation remain mandatory.
 - The closed schema profile does not support `uniqueItems`; subset cardinality does
   not enforce uniqueness. The complete guidance and local schema retain the bound;
   provider structural projections retain their existing supported-keyword profile.
@@ -501,8 +501,7 @@ findings. Only complete native collection validation permits authority advanceme
 - A malformed need is an invalid model candidate. An interpretation failure never becomes a
   request for user information.
 - The engine validates/deduplicates the need, assigns an `SNN`, `PNN`, or `TNN` ID when
-  necessary, persists its form under `clarify/`, and enters the matching clarification-pending
-  state.
+  necessary, persists its form under `clarify/`, and ends the run `needs_user`.
 
 **Shared clarification preparation:** the existing need builders prepare a concise
 question and reason naming the affected structural requirement, established facts
@@ -520,8 +519,8 @@ captured text with source/line attribution and avoids repeating contained excerp
 when the full relevant text and every binding remain represented; citation IDs and
 source records remain unchanged. Distinct evidence must not be merged by similar
 wording. This is presentation deduplication, not multi-subject answer consolidation.
-When full excerpts exceed the existing form fields, preparation references the complete
-`reference-context.md` view instead of clipping or inventing a summary. Keep the
+When full excerpts exceed the existing form fields, preparation references the cited source
+files and line ranges instead of clipping or inventing a summary. Keep the
 review concern in `why_required` and the subject-specific requested answer in
 `question`. Evidence presentation does not certify a semantic finding.
 
@@ -555,8 +554,8 @@ permits only `detail` otherwise. Diagnostics identify missing, invalid or forbid
 questions separately from invalid detail; they retain one repair unit and retry family.
 The existing codec decodes source candidates with `kind`; native candidates retain
 optional question data for diagnostics and the same decision-dependent checks.
-Native review evidence retains its existing finding/resolution representation;
-state persists no review evidence ([§24.1](24-workflow-state.md#241-workflow-state)).
+Native review evidence retains its existing finding/resolution representation and
+is execution-local.
 Missing/forbidden questions reject at schema admission, before native collection.
 So do missing, repeated or foreign preservation comparisons: the packet's
 `exact_members` ordinal choice fixes the item count and rejects a repeat as
@@ -632,23 +631,23 @@ authenticated answer acceptance and protected history (§23.2).
   revisions, and required-field coverage before closing the record.
 - Failure to establish support leaves the same record open; it never creates an answer.
 
-- Persisted extraction-contract metadata is derived from the current compiled workflow,
+- Extraction-contract metadata is derived from the current compiled workflow,
   complete result schema, composition and part-operation bindings, plus the native
   `source_blocks_v1` partition identity. No separate partition resource is configured.
 - `ReferenceSnapshot.extraction_contract` records the workflow ID/version, extraction
   and assembly nodes, `model-request/v1`, exact schema/composition resource IDs and
   bytes, and part-operation IDs/parameters. Derived part schemas remain owned by the
   canonical schema and composition; they are not copied into a second authority.
-- The runner supplies immutable selected-graph metadata to the snapshot writer. The
+- The runner supplies immutable selected-graph metadata to the snapshot builder. The
   existing graph data-flow owner resolves the applicable extraction bindings. The
-  state reader and publication validator resolve them through the current validated
-  workflow registry and compare exact content as well as identity.
+  snapshot validator resolves them through the current validated
+  workflow registry and compares exact content as well as identity.
 - Missing, unavailable or changed bindings reject with the terminal typed
   `REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE` diagnostic. The snapshot supplies
   comparison evidence, never a schema fallback, executable graph or saved request.
   Existing source, claim, token, relationship and review validation still applies.
-- Fresh invocations start at the selected workflow's `start`; snapshots do not resume
-  requests or parts. Readback must work after the original execution has been released.
+- Fresh invocations start at the selected workflow's `start`; the snapshot does not resume
+  requests or parts.
 
 ### 12.8 Closed authority-reconciliation boundary
 
@@ -728,8 +727,8 @@ This contract is deliberately domain-neutral. Adding a new requirement kind requ
 - A replacement's self-inputs are only its directly consumed prior revision and the prior
   revision of another key the same step replaced with it, the latter only while that key still
   holds what the step wrote: a later change to it is a change to a dependency. Reusing an output
-  key cannot turn an inherited stale dependency into that exception. A step that replaces two keys (the acceptance of clarification responses replaces the
-  clarification inputs and the actor-evidence registry) therefore leaves neither stale through the other's superseded
+  key cannot turn an inherited stale dependency into that exception. A step that replaces two keys
+  therefore leaves neither stale through the other's superseded
   revision. Iteration bookkeeping (the authentication progress) is `execution_control`, not authority.
 - Native data schemas distinguish current authorities from captured immutable evidence.
 - A captured value carries its complete current-authority frontier into every successor;
@@ -801,10 +800,8 @@ assessment response under [§22.1](22-repair.md). The derived location must agre
 with re-admission against current canonical facts. Non-omission findings carry no
 comparison. The response supplies judgments, original-source
 spans and explanations; its comparison ID binds the entire native collection.
-Pre-generation comparisons are execution-local: the current specification-state
-contract in [§24.1](24-workflow-state.md#241-workflow-state) retains authored
-associations but no review evidence. Earlier snapshot contracts reject without
-supplying missing bindings. ADR 0020 governs exact lineage.
+Pre-generation comparisons are execution-local and are never published.
+ADR 0020 governs exact lineage.
 Diagnostic eligibility never grants positive support or automatically selects citations.
 
 **Source-review response contract:** the model chooses a semantic finding, detail,
@@ -892,8 +889,8 @@ For an admitted Spec pause, publish the validated incomplete `spec.md` and linke
 forms under ADR 0017; report `awaiting_clarification`, IDs/paths and actual publication
 status; the pending view is not scored. Errors grant no new publication;
 preserve prior artifacts/protected forms and retain diagnostics/logs. Pending forms
-remain questions/answers, not semantic proof: readback checks current bindings and
-fresh invocations rebuild the review/gate rather than trusting stored question prose.
+remain questions/answers, not semantic proof: fresh invocations rebuild the
+review/gate rather than trusting stored question prose.
 
 This contract closes the specified unsafe transitions; it cannot guarantee that every
 model judgment is true. False-gap recognition requires the offline and separately

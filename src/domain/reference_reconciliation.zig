@@ -30,6 +30,8 @@ pub const ConflictId = struct {
 pub const Item = struct {
     claim: extraction.Claim,
     source_id: evidence.identity.SourceId,
+    /// The source's path in the reference directory, which a form names where it quotes the source's lines.
+    source_path: []const u8,
     block_id: evidence.identity.BlockId,
     citations: []const extraction.Citation,
 };

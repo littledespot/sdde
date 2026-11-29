@@ -21,7 +21,7 @@ fn choice(allocator: std.mem.Allocator, subject: c.Subject, options: []const c.O
     record.response_id = 1;
     const records = try allocator.dupe(c.Record, &.{record});
     var state = fixture.state(records);
-    state.responses = try allocator.dupe(c.Response, &.{.{ .id = 1, .clarification_id = "S01", .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .selected_option = key }, .actor_id = "fixture-user", .authentication_evidence_id = "AE-1", .answered_at = "2026-09-05T00:00:00Z" }});
+    state.responses = try allocator.dupe(c.Response, &.{.{ .id = 1, .clarification_id = "S01", .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .selected_option = key }, .actor_id = "fixture-user", .authentication = .{ .provider = .os_account, .assurance = .invoking_account, .run_id = "RUN-1" }, .answered_at = "2026-09-05T00:00:00Z" }});
     return resolution.choices(allocator, .{ .value = state });
 }
 
@@ -38,7 +38,7 @@ fn choices(allocator: std.mem.Allocator, forms: []const Form) ![]const resolutio
         record.answer_schema = .{ .select_one = form.options };
         record.status = .resolved_by_user;
         record.response_id = @intCast(ordinal);
-        response.* = .{ .id = @intCast(ordinal), .clarification_id = id, .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .selected_option = form.key }, .actor_id = "fixture-user", .authentication_evidence_id = try std.fmt.allocPrint(allocator, "AE-{d}", .{ordinal}), .answered_at = "2026-09-05T00:00:00Z" };
+        response.* = .{ .id = @intCast(ordinal), .clarification_id = id, .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = .{ .selected_option = form.key }, .actor_id = "fixture-user", .authentication = .{ .provider = .os_account, .assurance = .invoking_account, .run_id = "RUN-1" }, .answered_at = "2026-09-05T00:00:00Z" };
     }
     var state = fixture.state(records);
     state.responses = responses;

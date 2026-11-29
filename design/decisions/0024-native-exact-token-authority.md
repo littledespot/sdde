@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-17
-- **Decision authority:** User decisions, 17 October 2026.
+- **Decision authority:** User decisions, 17 October and 30 November 2026.
 - **Amends:** Design §§16–17, ADR 0020's record-task population and exact-kind gates, and
   ADR 0022's classification and disposition handoffs.
 - **Amended by:** [ADR 0047](0047-engine-composed-primary-story.md) (the engine-composed
@@ -33,7 +33,7 @@ The token's complete captured byte sequence appearing as a substring of a litera
 run forces preservation. Case, whitespace and Unicode bytes remain significant.
 Adjacent literal segments form one run; passive/source insertions are opaque
 boundaries and their rendered text supplies no match. Empty values are not
-witnesses. This predicate uses stored canonical prose, after its existing NFC
+witnesses. This predicate uses canonical prose, after its existing NFC
 validation.
 ADR 0020's contextual [exact-value
 recognition](0020-derived-exact-reference-lineage.md#native-exact-value-recognition)
@@ -47,9 +47,9 @@ their existing semantic relevance/kind rules. Existing kind-specific duties and
 visual/style checks remain; the native rule adds no semantic truth claim.
 
 Classification admission, authorized correction/repair, token construction and
-stored reference validation use this same predicate. Stored validation rebuilds
+reference validation use this same predicate. Reference validation rebuilds
 the complete candidate/classification/token-claim accounting, including when all
-token claims were omitted. A model-provided flag or a missing stored token cannot
+token claims were omitted. A model-provided flag or a missing token cannot
 hide a forced candidate. No native fact is inferred from a rendered view or log.
 
 ## Native token dispositions and duplicate obligations
@@ -77,12 +77,10 @@ token IDs are excluded from disposition subjects, relationship targets and
 conflict-group selections. Initial assembly adds native entries in stable original
 claim order. Native entries retain native provenance. Shared validation and every
 atomic/coupled source-repair path enforce the same boundary; a forged model token
-choice cannot become authority through a later merge or stored readback.
+choice cannot become authority through a later merge.
 
-## Persistence and verification
+## Verification
 
-Completed and clarification-pending specification state persists these facts;
-earlier state versions reject without a migration or compatibility reader.
-Readback recomputes native appearance, dispositions, duplicate identities, exact
-eligibility and complete coverage; it does not fill corrupt state with a
-reconstructed success value.
+Before publication, candidate validation recomputes native appearance, dispositions,
+duplicate identities, exact eligibility and complete coverage; it does not fill a
+corrupt candidate with a reconstructed success value.

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-11
-- **Decision authority:** User decisions, 11 November 2026 (Decisions 1–4). The derived
+- **Decision authority:** User decisions, 11 and 30 November 2026 (Decisions 1–4). The derived
   choices are recommended readings of them under the existing rules; they are not separate
   decisions.
 - **Amends:** design.md §1, §2 ("Reference precedence") and §4 ("Feature directory and
@@ -62,12 +62,9 @@ document is a peer with no precedence (design.md §2; §16.4).
    is plain text (`spec.DisplayName`): it can hold no code span or exact-copy occurrence (ADR
    0020).
 3. **Representation:** the title is a native text value, not an attributed value. It holds no
-   claim or group support and no stored provenance record. Once published, a user's edit to
+   claim or group support and no provenance record. Once published, a user's edit to
    it in `spec.md` follows the existing editability rules (invariant 16). Session
-   initialization takes the title before any generation call. State readback derives it again
-   from the captured sources and rejects a stored title that differs, as readback re-checks an
-   edge-case link against its candidate rule (17-specify.md §17.3); the state is engine-owned,
-   so this doesn't touch `spec.md` editability.
+   initialization takes the title before any generation call.
 4. **Coverage:** the title selects no source group, so it maps no claim. ADR 0038's rule for a
    claim no record names, in a group no narrative field selects, applies unchanged.
 5. **Readiness:** the display name is not a source-readiness or required-authority subject,

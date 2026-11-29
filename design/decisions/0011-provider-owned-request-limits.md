@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-05
-- **Decision authority:** User decisions, 5 September 2026 and 15, 17, 18 and 25 October
-  2026
+- **Decision authority:** User decisions, 5 September 2026, 15, 17, 18 and 25 October
+  2026, and 30 November 2026
 - **Amends:** Design Sections 3, 9, 12–13, 17, 20, 22, 24, 28 and 31; ADRs 0004–0006;
   F0001, F0005–F0007
 - **Amended by:** [ADR 0028](0028-anthropic-messages-provider.md),
@@ -99,7 +99,7 @@ covers all model work, with no pool or allowance per purpose.
   - Workflow policy and compiled graphs don't carry it. Policy profiles keep only their
     capabilities and terminal outcomes, a configuration change is never a change to a
     bound workflow graph, and the runner's policy cross-check compares capabilities only.
-  - Specification and workflow state don't store the budget. The E2E report's
+  - No published Spec output stores the budget. The E2E report's
     `token_accounting.total_budget` records the configured value, and the baseline
     harness reads the budget from the bootstrapped configuration.
 - Record actual API-reported input plus output tokens after every inference call,

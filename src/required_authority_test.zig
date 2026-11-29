@@ -1106,10 +1106,12 @@ test "a merged need keeps the evidence of a part that names only sources beside 
     const merged = try conversion.consolidate(allocator, held.items.entries, &.{ citing, naming });
     try std.testing.expectEqual(@as(usize, 1), merged.len);
     // The part that names only a source quotes it alone, as it would alone, and the merge keeps that quotation.
-    const heading = try std.fmt.allocPrint(allocator, "Source {d}, line", .{named.source_id.ordinal});
+    // Each source is named by its own path, so a user can tell the two sources apart and find each in the reference directory.
+    try std.testing.expect(!std.mem.eql(u8, cited.source_path, named.source_path));
+    const heading = try std.fmt.allocPrint(allocator, "Source {s}, line", .{named.source_path});
     try std.testing.expect(std.mem.indexOf(u8, alone[0].question, heading) != null);
     try std.testing.expect(std.mem.indexOf(u8, merged[0].question, heading) != null);
-    const kept = try std.fmt.allocPrint(allocator, "Source {d}, line", .{cited.source_id.ordinal});
+    const kept = try std.fmt.allocPrint(allocator, "Source {s}, line", .{cited.source_path});
     try std.testing.expect(std.mem.indexOf(u8, merged[0].question, kept) != null);
 }
 

@@ -89,17 +89,16 @@ pub fn validateInventory(value: Inventory) Error!void {
     if (mechanical != 1 or total != value.source_bytes) return error.InvalidPrincipleRegistry;
 }
 
-pub fn build(a: std.mem.Allocator, captured: Captured, prior: ?Registry) Error!Registry {
+/// The registry of the principles this run captured. Every run numbers its sources and chunks afresh.
+pub fn build(a: std.mem.Allocator, captured: Captured) Error!Registry {
     try validateInventory(captured.inventory);
-    if (prior) |old| try validate(old);
-    const same_root = if (prior) |old| old.id.root.eql(captured.inventory.root.identity) and std.mem.eql(u8, old.inventory.root.path, captured.inventory.root.path) else false;
     var result: Registry = .{
-        .id = .{ .root = captured.inventory.root.identity, .ordinal = if (same_root) prior.?.id.ordinal else 1, .revision = if (same_root) std.math.add(u64, prior.?.id.revision, 1) catch return error.InvalidPrincipleRegistry else 1 },
+        .id = .{ .root = captured.inventory.root.identity, .ordinal = 1, .revision = 1 },
         .inventory = captured.inventory,
         .sources = &.{},
         .chunks = &.{},
-        .next_source = if (same_root) prior.?.next_source else 1,
-        .next_chunk = if (same_root) prior.?.next_chunk else 1,
+        .next_source = 1,
+        .next_chunk = 1,
     };
     var sources: std.ArrayList(Source) = .empty;
     var chunks: std.ArrayList(Chunk) = .empty;
@@ -110,38 +109,20 @@ pub fn build(a: std.mem.Allocator, captured: Captured, prior: ?Registry) Error!R
         const source = captured.sources[cursor];
         cursor += 1;
         if (source.entry != index + 1 or source.bytes.len != entry.descriptor.observation.file.size or !std.unicode.utf8ValidateSlice(source.bytes)) return error.InvalidPrincipleRegistry;
-        const retained: ?Source = found: {
-            if (same_root) for (prior.?.sources) |old| {
-                const old_entry = prior.?.inventory.entries[old.entry - 1];
-                if (std.mem.eql(u8, old_entry.descriptor.path, entry.descriptor.path) and std.meta.eql(old_entry.descriptor.observation, entry.descriptor.observation) and std.mem.eql(u8, old.bytes, source.bytes)) break :found old;
-            };
-            break :found null;
-        };
-        const id: SourceId = if (retained) |old| old.id else .{ .ordinal = try allocate(&result.next_source) };
+        const id: SourceId = .{ .ordinal = try allocate(&result.next_source) };
         try sources.append(a, .{ .id = id, .entry = @intCast(index + 1), .bytes = source.bytes });
         var start: coordinates.Position = .{ .byte = 0, .line = 1, .column = 1 };
         while (start.byte < source.bytes.len) {
             var end = start;
             while (end.byte < source.bytes.len and end.byte - start.byte < chunk_bytes) end = coordinates.advance(source.bytes, end) catch return error.InvalidPrincipleRegistry;
             const span: coordinates.Span = .{ .start = start, .end = end };
-            const chunk_id: ChunkId = retained_chunk: {
-                if (retained != null) for (prior.?.chunks) |old| {
-                    if (std.meta.eql(old.source, id) and std.meta.eql(old.span, span)) break :retained_chunk old.id;
-                };
-                break :retained_chunk .{ .ordinal = try allocate(&result.next_chunk) };
-            };
-            try chunks.append(a, .{ .id = chunk_id, .source = id, .span = span });
+            try chunks.append(a, .{ .id = .{ .ordinal = try allocate(&result.next_chunk) }, .source = id, .span = span });
             start = end;
         }
     }
     if (cursor != captured.sources.len) return error.InvalidPrincipleRegistry;
     result.sources = try sources.toOwnedSlice(a);
     result.chunks = try chunks.toOwnedSlice(a);
-    if (same_root) {
-        var unchanged = result;
-        unchanged.id = prior.?.id;
-        if (try equal(a, unchanged, prior.?)) result.id = prior.?.id;
-    }
     try validate(result);
     return result;
 }
@@ -175,11 +156,4 @@ fn allocate(next: *u32) Error!u32 {
     const value = next.*;
     next.* = std.math.add(u32, value, 1) catch return error.InvalidPrincipleRegistry;
     return value;
-}
-pub fn equal(a: std.mem.Allocator, left: Registry, right: Registry) Error!bool {
-    const l = try @import("canonical_json.zig").encode(Registry, a, left);
-    defer a.free(l);
-    const r = try @import("canonical_json.zig").encode(Registry, a, right);
-    defer a.free(r);
-    return std.mem.eql(u8, l, r);
 }

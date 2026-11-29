@@ -15,5 +15,5 @@ pub fn registryOf(a: std.mem.Allocator, texts: []const []const u8) !r.Registry {
         total += bytes.len;
     }
     entries[texts.len] = .{ .kind = .mechanical_toolchain_layer_excluded, .descriptor = .{ .path = "toolchain.yaml", .raw_path = "toolchain.yaml", .observation = .{ .file = .{ .identity = .{ .filesystem_id = 1, .file_id = @max(3, 2 + texts.len) }, .size = 20, .modified_ns = 0, .changed_ns = 0 } } } };
-    return r.build(a, .{ .inventory = .{ .root = .{ .path = "principles", .identity = .{ .filesystem_id = 1, .file_id = 1 } }, .entries = entries, .source_bytes = total }, .sources = captures }, null);
+    return r.build(a, .{ .inventory = .{ .root = .{ .path = "principles", .identity = .{ .filesystem_id = 1, .file_id = 1 } }, .entries = entries, .source_bytes = total }, .sources = captures });
 }

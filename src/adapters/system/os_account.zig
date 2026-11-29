@@ -5,7 +5,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const port = @import("../../ports/actor_authentication.zig");
 const clock_port = @import("../../ports/trusted_log_clock.zig");
-const evidence = @import("../../domain/actor_evidence.zig");
+const actor = @import("../../domain/actor_observation.zig");
 const lease = @import("../../domain/actor_authentication_lease.zig");
 const log_stream = @import("../../domain/feature_log_stream.zig");
 
@@ -24,7 +24,7 @@ pub const Adapter = struct {
         return .{ .context = @ptrCast(self), .observe_fn = observe };
     }
 
-    fn observe(context: *port.Context, allocator: std.mem.Allocator) port.Error!evidence.Observation {
+    fn observe(context: *port.Context, allocator: std.mem.Allocator) port.Error!actor.Observation {
         const self: *Adapter = @ptrCast(@alignCast(context));
         const run_id = self.run_id orelse return error.AccountUnavailable;
         const reading = self.clock.now() catch return error.ClockUnavailable;
@@ -86,7 +86,7 @@ test "the adapter observes the invoking account once, with the run and the trust
     try std.testing.expect(observed.actor_id.len != 0);
     try std.testing.expectEqualStrings("RUN-1", observed.run_id);
     try std.testing.expectEqualStrings("2026-11-23T08:15:00Z", &observed.occurred_at);
-    try std.testing.expect(evidence.validUtc(&observed.occurred_at));
+    try std.testing.expect(actor.validUtc(&observed.occurred_at));
     // The lease is spent: a second observation with it is denied.
     try std.testing.expectError(error.AuthenticationDenied, adapter.authenticator().authenticate(arena.allocator(), .{}, granted));
 }

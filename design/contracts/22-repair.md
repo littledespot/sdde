@@ -100,7 +100,7 @@ A lost obligation outside that association has an explicit unresolved-associatio
 outcome and blocks; no membership-changing rebuild permission exists, and the
 outcome cannot blame extraction or grouping. Independently authorized native
 membership repair retains its current accepted group occurrence, complete selection
-and readback checks. It establishes the source occurrence and writable unit
+and validation checks. It establishes the source occurrence and writable unit
 independently of dispatch order; the final record task is not evidence of
 ownership, and an association the current
 authorized group cannot represent keeps an explicit ownership denial, with no
@@ -325,7 +325,7 @@ The repair algebra is closed:
 ### 22.4 Repair request and response
 
 Every repaired text value passes the same [composition policy](text-field-composition.md)
-as initial authoring and readback. Composition defects are never repair targets: they are
+as initial authoring. Composition defects are never repair targets: they are
 corrected at response admission
 ([composition contract](text-field-composition.md#composition-defects-are-corrected-as-a-unit)),
 and a replacement canonically equal to the rejected old value ends in the shared typed
@@ -388,7 +388,7 @@ through the shared [§12.2 schema restrictions](12-model-boundary.md#122-initial
 Reference selection/disposition and grouped omission repairs likewise use their
 current authorized claim/group scope. A broader initial catalogue cannot widen
 that scope. Initial findings, correction and repair retain native provenance,
-correlation and readback checks; a membership enum alone cannot authorize a merge.
+correlation and validation checks; a membership enum alone cannot authorize a merge.
 
 Selected source-review and generation repair responses reject `provenance`,
 including record insertion and coupled record repair. The engine reconstructs
@@ -425,8 +425,8 @@ semantic recovery; full coverage validation remains mandatory.
 
 ADR 0020 grants no general coupled evidence add/remove repair. Independently
 authorized membership repair keeps its own targets.
-Revalidate the full unit, affected dependencies, coverage and publication/readback
-before acceptance. The engine derives reference
+Revalidate the full unit, affected dependencies, coverage and publication
+validation before acceptance. The engine derives reference
 citations from permitted selections; it never chooses semantic support to make
 a repair pass.
 

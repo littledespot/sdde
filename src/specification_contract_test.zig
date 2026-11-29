@@ -399,7 +399,7 @@ test "editable grammar has no review status line after post-generation review re
     try testing.expectEqualDeep(document, try markdown.parse(a, rendered));
     // The retired engine status line is not editable grammar: a document that
     // still carries it under the title is rejected rather than silently dropped.
-    const retired = try std.mem.replaceOwned(u8, a, rendered, "\n\n## User Scenarios", "\n\n**Review status: Incomplete — 3 of 12 review subjects were not assessed.** See reference-context.md for what was not assessed and why.\n\n## User Scenarios");
+    const retired = try std.mem.replaceOwned(u8, a, rendered, "\n\n## User Scenarios", "\n\n**Review status: Incomplete — 3 of 12 review subjects were not assessed.** See the review report for what was not assessed and why.\n\n## User Scenarios");
     try testing.expect(!std.mem.eql(u8, retired, rendered));
     try testing.expectError(error.InvalidSpecification, markdown.parse(a, retired));
 }

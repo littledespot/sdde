@@ -53,8 +53,7 @@ const principles = @import("../application/principle_workflow.zig");
 const packet_guidance = @import("../application/packet_guidance_workflow.zig");
 const incomplete = @import("../application/incomplete_specification_workflow.zig");
 const publication = @import("../application/specification_publication_workflow.zig");
-const actor_evidence_workflow = @import("../application/actor_evidence_workflow.zig");
-const actor_evidence_parser = @import("../ports/actor_evidence_parser.zig");
+const authentication_workflow = @import("../application/clarification_authentication_workflow.zig");
 const actor_authentication = @import("../ports/actor_authentication.zig");
 
 /// The native operation implementations, one field each. A field is one registered operation, in the order the
@@ -170,16 +169,14 @@ pub const Operations = struct {
     render_incomplete_specification: incomplete.Render,
     prepare_incomplete_specification_output: incomplete.Prepare,
     build_reference_snapshot: publication.BuildSnapshot,
-    render_reference_context: publication.RenderReference,
     prepare_specification_output: publication.Prepare,
-    prepare_actor_evidence: actor_evidence_workflow.PrepareActorEvidence,
-    plan_clarification_authentication: actor_evidence_workflow.Plan,
-    check_clarification_authentication: actor_evidence_workflow.Check,
-    authenticate_actor: actor_evidence_workflow.Authenticate,
-    advance_clarification_authentication: actor_evidence_workflow.Advance,
-    accept_clarification_responses: actor_evidence_workflow.Accept,
-    check_clarification_cancellation: actor_evidence_workflow.Cancellation,
-    prepare_cancelled_clarification_output: actor_evidence_workflow.PrepareCancelled,
+    plan_clarification_authentication: authentication_workflow.Plan,
+    check_clarification_authentication: authentication_workflow.Check,
+    authenticate_actor: authentication_workflow.Authenticate,
+    advance_clarification_authentication: authentication_workflow.Advance,
+    accept_clarification_responses: authentication_workflow.Accept,
+    check_clarification_cancellation: authentication_workflow.Cancellation,
+    prepare_cancelled_clarification_output: authentication_workflow.PrepareCancelled,
 };
 
 /// Composition of native implementations, not a workflow graph. No setup action
@@ -190,7 +187,7 @@ pub const Assembly = struct {
     entries: [core.entries.len + std.meta.fields(Operations).len + model_request.count]operations.Entry,
     registry: operations.Registry,
 
-    pub fn init(self: *Assembly, allocator: std.mem.Allocator, project_source: source.ProjectCapturer, preset_source: source.PresetEnumerator, preset_capture: source.PresetCapturer, document_parser: parser.Parser, policies: toolchain.PolicyRegistry, unicode: normalizer.Normalizer, directory_inspector: reference_source.Inspector, feature_inspector: feature_source.Inspector, input_capture: input_source.Capturer, state_parser: input_parser.StateParser, form_parser: input_parser.FormParser, reference_inventory: corpus_source.Enumerator, reference_capture: corpus_source.Capturer, reference_decoder: corpus_decoder.Decoder, case_folder: normalizer.CaseFolder, reference_identity: identity_source.Source, classifier: normalizer.LexicalClassifier, actor_parser: actor_evidence_parser.Parser, authenticator: actor_authentication.Port) void {
+    pub fn init(self: *Assembly, allocator: std.mem.Allocator, project_source: source.ProjectCapturer, preset_source: source.PresetEnumerator, preset_capture: source.PresetCapturer, document_parser: parser.Parser, policies: toolchain.PolicyRegistry, unicode: normalizer.Normalizer, directory_inspector: reference_source.Inspector, feature_inspector: feature_source.Inspector, input_capture: input_source.Capturer, state_parser: input_parser.StateParser, form_parser: input_parser.FormParser, reference_inventory: corpus_source.Enumerator, reference_capture: corpus_source.Capturer, reference_decoder: corpus_decoder.Decoder, case_folder: normalizer.CaseFolder, reference_identity: identity_source.Source, classifier: normalizer.LexicalClassifier, authenticator: actor_authentication.Port) void {
         self.ops = .{
             .capture_principle_registry = .{ .allocator = allocator, .action = .{} },
             .capture_packet_guidance = .{ .allocator = allocator },
@@ -268,9 +265,7 @@ pub const Assembly = struct {
             .render_incomplete_specification = .{ .allocator = allocator, .action = .{ .normalizer = unicode } },
             .prepare_incomplete_specification_output = .{ .allocator = allocator, .action = .{ .normalizer = unicode } },
             .build_reference_snapshot = .{ .allocator = allocator },
-            .render_reference_context = .{ .allocator = allocator },
             .prepare_specification_output = .{ .allocator = allocator, .action = .{ .normalizer = unicode } },
-            .prepare_actor_evidence = .{ .allocator = allocator, .action = .{ .parser = actor_parser } },
             .plan_clarification_authentication = .{ .allocator = allocator },
             .check_clarification_authentication = .{},
             .authenticate_actor = .{ .allocator = allocator, .action = .{ .port = authenticator } },
@@ -356,7 +351,6 @@ pub const Assembly = struct {
     }
     pub fn bindWorkflows(self: *Assembly, registry: *const @import("../domain/workflow_registry.zig").ValidatedWorkflowDefinitionRegistry) void {
         const contracts = registry.contractSource();
-        self.ops.prepare_inputs.action.contracts = contracts;
         self.ops.build_specification_state.action.contracts = contracts;
         self.ops.build_incomplete_specification.action.contracts = contracts;
         self.ops.prepare_incomplete_specification_output.action.contracts = contracts;
@@ -371,15 +365,13 @@ pub const Assembly = struct {
         self.ops.prepare_inputs.action.feature_inspector.capability = registry.featureDirectoryRead();
         self.ops.prepare_inputs.action.artifact_roots = registry.featureArtifactRoots();
         self.ops.prepare_inputs.action.input_source.capability = registry.featureInputRead();
-        if (self.ops.prepare_inputs.action.state_source) |*reader| reader.capability = registry.featureInputRead();
-        if (self.ops.prepare_actor_evidence.action.source) |*reader| reader.capability = registry.featureInputRead();
         if (self.ops.publish_output.action.writer) |*writer| writer.capability = registry.featureOutputWrite();
         self.ops.prepare_reference_evidence.action.enumerator.capability = registry.referenceContentRead();
         self.ops.prepare_reference_evidence.action.capturer.capability = registry.referenceContentRead();
     }
 };
 
-pub const schemas = principles.schemas ++ packet_guidance.schemas ++ values.schemas ++ invocation_values.schemas ++ reference_values.schemas ++ feature.schemas ++ logging.schemas ++ clarification.schemas ++ evidence.schemas ++ extraction.schemas ++ path_tokens.schemas ++ passive_literals.schemas ++ structured_tokens.schemas ++ reconciliation_repair.schemas ++ text_repair.schemas ++ extraction_repair.schemas ++ reconciliation.schemas ++ authority.schemas ++ specification_support.schemas ++ support_repair.schemas ++ source_omission.schemas ++ reference_model.schemas ++ model_request.schemas ++ specification.schemas ++ scenario_generation.schemas ++ scenario_link.schemas ++ specification_repair.schemas ++ specification_rendering.schemas ++ clarification_refresh.schemas ++ output.schemas ++ publication.schemas ++ incomplete.schemas ++ actor_evidence_workflow.schemas;
+pub const schemas = principles.schemas ++ packet_guidance.schemas ++ values.schemas ++ invocation_values.schemas ++ reference_values.schemas ++ feature.schemas ++ logging.schemas ++ clarification.schemas ++ evidence.schemas ++ extraction.schemas ++ path_tokens.schemas ++ passive_literals.schemas ++ structured_tokens.schemas ++ reconciliation_repair.schemas ++ text_repair.schemas ++ extraction_repair.schemas ++ reconciliation.schemas ++ authority.schemas ++ specification_support.schemas ++ support_repair.schemas ++ source_omission.schemas ++ reference_model.schemas ++ model_request.schemas ++ specification.schemas ++ scenario_generation.schemas ++ scenario_link.schemas ++ specification_repair.schemas ++ specification_rendering.schemas ++ clarification_refresh.schemas ++ output.schemas ++ publication.schemas ++ incomplete.schemas ++ authentication_workflow.schemas;
 const profiles = core.profiles ++ [_]@import("../domain/workflow_operation.zig").PolicyProfile{ .{
     .id = "core.specification-output@1",
     .allowed_capabilities = &.{ .principle_read, .reference_read, .feature_read, .feature_input_read, .reference_content_read, .reference_decode, .reference_identity, .toolchain_read, .toolchain_parser, .model_provider, .provider_authorization, .feature_output_write, .feature_logging, .actor_authentication },

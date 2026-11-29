@@ -5,7 +5,7 @@ Part of the [proposed design](../design.md#11-filename-and-path-validation-algor
 
 Workflow artifacts and project files use two separate policy domains:
 
-- **Workflow artifact policy** owns canonical files beneath `paths.specs`: `spec.md`, the `clarify/` collection and its engine-numbered controlled forms, `reference-context.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, optional feature-local contracts, and `tasks.md`.
+- **Workflow artifact policy** owns canonical files beneath `paths.specs`: `spec.md`, the `clarify/` collection and its engine-numbered controlled forms, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, optional feature-local contracts, and `tasks.md`.
 - **Environment preset policy** owns proposed repository implementation files: source, tests, configuration, styles, assets, project manifests, migrations, documentation, and related files.
 
 This distinction prevents a language preset from incorrectly rejecting `spec.md` because Markdown is not a source extension.

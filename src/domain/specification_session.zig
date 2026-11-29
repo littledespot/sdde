@@ -26,7 +26,6 @@ pub const Session = struct {
     /// up while every group's records are admitted and their scenarios are being written.
     scenario_cursor: usize = 0,
     units: [unit_count]?g.Checked = @splat(null),
-    starting_ledger: @import("specification_identity.zig").Ledger = .{},
 };
 pub const Error = @import("strict_json.zig").Error || g.Error || packets.Error || binding.Error;
 
@@ -831,7 +830,7 @@ pub fn assemble(allocator: std.mem.Allocator, validator: @import("typed_text.zig
         .primary_user_story = current.units[1].?.response.content.primary_user_story,
         .entities = current.units[2].?.response.content.entities.decision(),
         .records = records,
-    }, current.starting_ledger, outcomes);
+    }, .{}, outcomes);
 }
 
 /// A record of the assembled content and, for a records-unit record, its position in that unit.

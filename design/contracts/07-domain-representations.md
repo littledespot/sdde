@@ -40,7 +40,7 @@ typed content without changing operational path authorization.
   and operation authorization. This boundary applies across workflows, not by
   workflow name. Source scanning remains a discovery mechanism, not a prose gate.
 
-- `PassiveLiteralRegistryState` is a feature-scoped immutable revision authority.
+- `PassiveLiteralRegistryState` is the run's immutable revision authority.
 - The engine scans decoded mandatory-reference spans, reference manifest labels, and
   authenticated editable-spec additions, classifies candidates using the closed precedence
   `external_uri > display_path > display_filename`, and assigns monotonic IDs to unique `(kind,
@@ -53,12 +53,10 @@ typed content without changing operational path authorization.
   true}` choices.
 - There is deliberately no passive-to-operational conversion action.
 
-- `sourceId`, `blockId`, and claim IDs are stable within a persisted feature-scoped
-  `ReferenceSnapshot`, including across process restarts.
+- `sourceId`, `blockId`, and claim IDs are stable within the run's `ReferenceSnapshot`.
 - They are derived from normalized source position and snapshot-local ordinal, not content
   hashes, and are not stale-artifact fingerprints.
-- A changed reference corpus creates a new snapshot identity and invalidates provenance that
-  names the prior snapshot.
+- A changed reference corpus creates a new snapshot identity.
 
 - State identities are engine identifiers, not content digests.
 - Plan approval targets `planStateId`; task approval targets immutable `taskDefinitionStateId`.
@@ -91,7 +89,7 @@ existing contracts. Other arrays and undeclared fields are unaffected.
 
 The [field-composition contract](text-field-composition.md) owns per-field prose and
 insertion policy, insertion-syntax rejection, coverage eligibility and no-progress
-exhaustion, for initial output, correction, every repair and stored readback.
+exhaustion, for initial output, correction and every repair.
 
 #### Native exact values
 
@@ -103,7 +101,7 @@ source-group selection.
 
 #### Specification IR
 
-The LLM returns `SpecificationContentProposal` semantic fields with no IDs or status; the engine composes the primary story from quoted business claims ([ADR 0047](../decisions/0047-engine-composed-primary-story.md)). The engine assigns canonical record identifiers from the persisted `SpecificationIdLedger` and constructs `SpecificationIR`:
+The LLM returns `SpecificationContentProposal` semantic fields with no IDs or status; the engine composes the primary story from quoted business claims ([ADR 0047](../decisions/0047-engine-composed-primary-story.md)). The engine assigns canonical record identifiers from the run's `SpecificationIdLedger` and constructs `SpecificationIR`:
 
 [View the Specification IR sample](../code.md#specification-ir).
 
@@ -123,9 +121,8 @@ The two singleton fields have fixed keys `spec.display_name` and `spec.primary_u
 
 - The renderer emits the ID as an engine-owned visible list/heading label in a fixed grammar,
   for example `**UO-001**`, and the parser requires/preserves it.
-- `SpecificationIdLedger.nextOrdinalByKind` and tombstones cover every prefix; surviving IDs
-  stay with normalized records across reorder, new unlabelled items receive the next ordinal,
-  and removed IDs are never reused.
+- `SpecificationIdLedger.nextOrdinalByKind` covers every prefix and is run-local: every Spec
+  run allocates each prefix's IDs from 1, and a rerun's IDs depend on no earlier run.
 - The renderer also owns dates, headings, checklist state, and execution state.
 - The model cannot forge a “passed” checklist.
 
@@ -133,7 +130,7 @@ The two singleton fields have fixed keys `spec.display_name` and `spec.primary_u
   heading hierarchy and clarification separation.
 - Specification unknowns are `ClarificationNeedProposal` results routed to `clarify/SNN.md`,
   never specification records or an `Open Questions` section.
-- Reference-context question signals remain separate.
+- Reference question signals remain separate.
 - Fixed headings do not require invented records in optional collections, and structural
   validity does not prove semantic adequacy.
 
@@ -146,9 +143,7 @@ The two singleton fields have fixed keys `spec.display_name` and `spec.primary_u
   authority.
 - See [F0100 §5.6](../features/F0100-SpecWorkflow.md#56-native-content-and-view-contract).
 
-#### Reference-context IR
-
-[View the Reference-context IR sample](../code.md#reference-context-ir).
+#### Preserved tokens
 
 - Every `PreservedToken` contains a tagged `RawSourceScalar` and citation.
 - That scalar points to the exact validated UTF-8 source bytes and bypasses ordinary text
@@ -217,7 +212,7 @@ After graph validation, the engine topologically assigns `T001...`, calculates s
 
 - State identity remains engine-owned and revision-validated.
 - Allocation and candidate ledger changes belong to the current workflow execution; accepted
-  state and its identity metadata are published with the complete workflow output.
+  state and its identity metadata are published with the workflow output.
 - No durable reservation/retirement transaction or checkpoint is required before a model or
   command call.
 - Clarification identity follows its separate preservation contract.

@@ -59,8 +59,8 @@ F0005 owns YAML discovery, decoding, schema validation, and compilation.
   `specify` name branch.
 
 - YAML-selected registered operations in the selected graph build and validate
-  `SpecificationIR`, render and reparse `spec.md`, render `reference-context.md`, and
-  publish the complete validated workflow output under Design §25.
+  `SpecificationIR`, render and reparse `spec.md`, and publish the complete validated
+  workflow output under Design §25.
 - The generic workflow engine performs none of that Specify-specific work.
 - The YAML explicitly selects every operation, model slot, prompt/schema resource, and
   outcome transition.
@@ -127,17 +127,16 @@ permission.
 The `prepare-inputs` stage resolves the paths and captures and validates the clarification
 inputs. Its binding carries `feature-input-read`; `core.feature-input-read@1` explicitly
 permits that capability alongside feature/reference inspection; the inspection-only
-`core.directory-read@1` does not. The `prepare-actor-evidence` stage, which runs after feature logging
-activates, captures and validates the actor-evidence registry the same way
-([ADR 0025](../decisions/0025-clarification-answer-authentication.md)). The executable test definition is
+`core.directory-read@1` does not. The executable test definition is
 [`reference-preflight.workflow.yaml`](../../src/test_fixtures/reference-preflight.workflow.yaml),
 not the complete Specify workflow.
 
 - The single native persisted schema is
   [`clarification_inputs.State`](../../src/domain/clarification_inputs.zig): strict JSON
-  tagged `clarification-state/v4`, bound to the selected feature, with registry/record
+  tagged `clarification-state/v5`, bound to the selected feature, with registry/record
   revisions, stage ID counters, stable source-derived subjects, authority bindings, bounded answer
-  schemas and recorded responses, each of which joins an entry of the actor-evidence registry.
+  schemas and recorded responses, each carrying its own `authentication` evidence (provider,
+  assurance and run, [ADR 0025](../decisions/0025-clarification-answer-authentication.md)).
 - Reference authority uses the real reference state identity; other authorities use the
   shared canonical kind/ordinal/revision contract.
 - A response owns its original form bytes and revision binding.
@@ -146,10 +145,9 @@ not the complete Specify workflow.
   Markdown except `requestedStatus` and the answer region.
 
 - Clarification capture reads only this state file and the registered `SNN.md`, `PNN.md`
-  and `TNN.md` forms: at most 297 forms of 16 KiB each and 8 MiB of state. The
-  actor-evidence registry is a separate capture of one file of at most 2 MiB.
-- Clarification capture does not create directories or read generated views, unrelated
-  features or `workflow.json` (which `captureState` reads, §3.12).
+  and `TNN.md` forms: at most 297 forms of 16 KiB each and 8 MiB of state.
+- Clarification capture does not create directories or read generated views or unrelated
+  features.
 - Missing state with no forms represents fresh inputs.
 - A regular file in `clarify/` whose name is not form-shaped is not read and does not fail the
   run ([§23.2](../contracts/23-rendering.md)).
@@ -169,7 +167,7 @@ write-time protection; no stage completion is inferred.
 Accepting submitted answers requires the trusted authentication mechanism that
 [ADR 0025](../decisions/0025-clarification-answer-authentication.md) selects: the
 operating-system account that runs the engine, with the run that reads valid closed
-forms as the act of acceptance. Merely editing a form or loading an actor/evidence ID is
+forms as the act of acceptance. Merely editing a form or loading an actor ID is
 not authentication. User-close file protection applies even when acceptance is blocked.
 
 ### 3.3 Read-only Markdown ingestion
@@ -611,8 +609,7 @@ of a rejected result.
   No citation is chosen automatically.
 - Review findings retain concise detail, canonical claim/citation/source associations
   and candidate revision. Findings and their request/attempt origins are
-  execution-local; specification state persists no review evidence
-  ([§24.1](../contracts/24-workflow-state.md#241-workflow-state)).
+  execution-local and are never published.
 - Rejected reviews retain an ordered diagnostic collection: foreign/duplicate
   associations in response order, then missing and invalid findings in requirement
   order. Each entry retains its subject, response index where present, revision and
@@ -793,37 +790,26 @@ validators:
 - The YAML's successful content branch projects the assembled, coverage-validated typed
   content through the existing Markdown codec and reparses it.
 - It then refreshes the clarification registry through the shared refresh operation,
-  renders the forms, builds the reference snapshot and specification state, renders
-  `reference-context.md` from that snapshot, and prepares all five registered outputs (the
-  specification, the reference context, the clarification state, the actor-evidence
-  registry and the workflow state) before the writer runs.
-- Write order follows [§24.1](../contracts/24-workflow-state.md#241-workflow-state). A run
-  that ends `cancelled` on the user's own `cancel` writes only the forms, the actor-evidence
-  registry and the clarification state
+  renders the forms and prepares the registered outputs (the specification, the forms and
+  the clarification state) before the writer runs.
+- Write order follows [§25.1](../contracts/25-publication.md#251-one-execution-one-output-boundary).
+  A run that ends `cancelled` on the user's own `cancel` writes only the forms and the
+  clarification state
   ([13.5](../contracts/actions/13-05-artifacts-rendering-traceability.md#preparecancelledclarificationoutputaction-prepare-cancelled-clarification-output)).
 
-- Specify captures the current principle registry and runs no principle assessment
+- Specify captures the current principle registry from `principles/` in every run, with
+  its source and chunk numbering assigned fresh, and runs no principle assessment
   ([ADR 0015](../decisions/0015-specification-principle-review.md)); only the records
   generation request carries the files, as context ([17-specify.md](../contracts/17-specify.md)).
-  [§24](../contracts/24-workflow-state.md) owns the `principle_registry` state field.
   Specify creates no Plan form or obligation.
-- [§24.1](../contracts/24-workflow-state.md#241-workflow-state) owns the native closed,
-  versioned `specification-state` contract and what its `specified` and
-  `spec_clarification_pending` variants hold.
-- The `captureState` and `parseState` steps of `prepare-inputs` validate this singleton
-  before generation; reruns reuse only the canonical record-ID counters and the prior
-  principle registry's identities, increment the publication revision and regenerate the
-  candidate from current inputs.
-- Malformed or foreign state blocks before model calls. Missing, changed or unavailable
-  extraction authority rejects with `REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE`; the
-  current validated workflow registry is the only contract resolver.
+- A Spec run reads no prior workflow state: it starts from its inputs, allocates record IDs
+  from one and regenerates the candidate from them
+  ([ADR 0009](../decisions/0009-atomic-workflow-execution.md)).
 - Generated Markdown is not imported as authority.
 - Specification request owners use the same lossless `FeatureId` directory contract for
   generation, review and repair.
 
-- Publication checks exact captured workflow-state bytes as well as clarification
-  inputs; stale captures reject.
-- Write failure, reruns and the pending publication's lack of completion authority
+- Write failure, reruns and the incomplete publication's lack of downstream authority
   follow [§25](../contracts/25-publication.md#252-abandonment-and-reruns).
 
 ### 3.13 Actionable questions
@@ -840,7 +826,7 @@ Answer authentication is separate
 The compiled registered contracts collectively cover:
 
 1. validate the explicit feature directory and independent reference selector under Section 3.1;
-2. validate the selected directory, required existing state and reference corpus without an ownership registry or cross-feature scan;
+2. validate the selected directory, the existing clarification inputs and the reference corpus without an ownership registry or cross-feature scan;
 3. ingest and reconcile the complete supported reference corpus;
 4. generate a reference-grounded feature brief and the typed units mapped in
    Section 5;
@@ -851,10 +837,10 @@ The compiled registered contracts collectively cover:
    impacted and complete validation;
 7. assign engine-owned record IDs and build and validate the complete
    `SpecificationIR`;
-8. render the exact Section 5 hierarchy and `reference-context.md`, reparse
-   `spec.md`, and compare normalized IR; and
-9. validate the complete artifact/state set, publish it under Design §25, and enter
-   `specified` only after every required write succeeds.
+8. render the exact Section 5 hierarchy, reparse `spec.md`, and compare normalized IR;
+   and
+9. validate the complete output set, publish it under Design §25, and report success
+   only after every required write succeeds.
 
 Exact grouping into definition-visible steps follows the registered operation
 contracts; this feature does not invent their IDs.
@@ -913,7 +899,7 @@ then applicable sections in this exact relative order:
 - The original template's execution flow and generation guidelines are workflow
   instructions, not specification content.
 - Review checklist and execution status are represented by actual validation evidence
-  and workflow state; this view never invents checked boxes.
+  and the run report; this view never invents checked boxes.
 - Branch, creation date, draft status and original command metadata are not fields in
   the current content contract and are not fabricated or inferred from the feature
   title.
@@ -993,8 +979,7 @@ conflicting, the engine:
 1. returns the typed `clarification_needed` operation outcome;
 2. allocates or reuses the engine-owned `SNN` identity;
 3. renders the controlled form only beneath `<featureDir>/clarify/SNN.md`;
-4. validates and publishes the clarification registry, form, required current
-   authorities, and `spec_clarification_pending` workflow state under §§23.2 and 25;
+4. validates and publishes the clarification registry and form under §§23.2 and 25;
 5. publishes a visibly incomplete `spec.md` with retained cited business content
    and links to every open `SNN`, then returns `needs_user`. This is the distinct
    pending projection in [ADR 0017](../decisions/0017-incomplete-specification-publication.md),
@@ -1013,8 +998,8 @@ What a failed, blocked or invalid run publishes follows
   [Design §23.2](../contracts/23-rendering.md#232-workflow-reruns-and-protected-clarification-files).
 
 - There is no committed `Open Questions` section in `spec.md`.
-- Specification-owned unknowns use the clarification lifecycle above; reference-context
-  questions remain in their separate sidecar authority.
+- Specification-owned unknowns use the clarification lifecycle above; reference
+  open-question signals stay in the reference reconciliation, outside the specification.
 - Specification content/IR samples have no question collection or `OQ-*` identity
   prefix; `clarification_needed` is an operation result, not a specification content
   unit.
@@ -1059,7 +1044,7 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
     Decisions 2, 3 and 5). No model compares the generated candidate with its sources; the
     human who reviews `spec.md` judges scenario meaning (ADR 0023).
   - Missing behavior cannot be satisfied by citation presence or a title.
-  - Canonical-state parsing rejects missing mandatory families through the same
+  - The completed-specification reader rejects missing mandatory families through the same
     specification required-family contract.
 
 - Native proposals contain `records` with one closed content-kind variant and
@@ -1101,7 +1086,7 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
 - Under ADR 0006 and §7.1, model business values are plain strings or a closed
   `{"fragments":[...]}` object with explicit passive references; ordinal IDs are
   integers; there are no model exact-copy objects (ADR 0020). Selected value repairs
-  use a closed `value` envelope. Native types, field targets and persisted provenance
+  use a closed `value` envelope. Native types, field targets and provenance
   remain unchanged; no literal matching chooses citations or passive authority.
 - Existing provenance, repair and gate validators remain the owners of meaning and
   authority.
@@ -1116,13 +1101,13 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
   unique citation union through the same reference constructor.
 - Its shared `eligibleClaim` predicate supplies initial/repair choices, native provenance
   validation and coverage; missing disposition accounts are ineligible.
-- Canonical revalidation compares the stored union against current evidence, rejecting
+- Canonical revalidation compares the candidate's union against current evidence, rejecting
   tampering rather than replacing it.
 - Canonical exact copies are derived occurrence handles, never replacement display bytes.
 - Arbitrary loaded clarification-response IDs are rejected; applicable-answer
   integration is [ADR 0025](../decisions/0025-clarification-answer-authentication.md).
-- Engine code allocates monotonic per-family record IDs; no model identity, completion,
-  approval or artifact-path field is accepted.
+- Engine code allocates monotonic per-family record IDs, from one in each run; no model
+  identity, completion, approval or artifact-path field is accepted.
 
 - The task types reuse the same generation operations and generic model path. The record
   schema defines each content variant once under one collection envelope.
@@ -1172,7 +1157,7 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
   section order before assigning IDs and validating coverage. The retained
   candidate order, occurrence identities and field origins do not change; repairs
   target records by that order. Record assignment receives each edge-case link as
-  positions in its own input, checks it against the candidate rule readback uses, and
+  positions in its own input, checks it against ADR 0038 Decision 7's candidate rule, and
   stores the IDs it allocates.
 - All repair consumers use the same `atomic_repair.Contract`, which implements the
   authorization, response and merge rules of
@@ -1246,7 +1231,8 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
 - No missing knowledge is replaced with a default or treated as deterministic proof.
 
 `test-specification-generation` and configured-root fake-provider tests cover these
-paths and negative cases. Reruns regenerate views using the persisted record-ID counters.
+paths and negative cases. Reruns regenerate views from current inputs, allocating record IDs
+from one.
 
 ## 6. Acceptance criteria
 
@@ -1271,17 +1257,17 @@ paths and negative cases. Reruns regenerate views using the persisted record-ID 
    headings, validation, rendering, repair scope, persistence, and completion.
 7. Completed `spec.md` renders the Section 5.1 hierarchy, omits empty optional sections,
    retains mandatory parent/content sections and validates conditional entities.
-   Empty mandatory content cannot reach publication or pass state load.
+   Empty mandatory content cannot reach publication or pass the completed-specification
+   reader.
 8. `spec.md` contains no template placeholder, inline clarification marker, or
    unresolved specification question; all such needs use `clarify/SNN.md` and
    terminal `needs_user` with a validated incomplete specification linking those forms.
-   Completed-spec structure/authority checks remain mandatory for `specified`.
+   Completed-spec structure/authority checks remain mandatory before a run reports success.
 9. `needs_user`, `invalid`, `blocked`, `failed`, and `cancelled` cannot be
    relabelled as `ok`.
-10. Success requires a committed valid specification, complete reference
-    accounting, valid `reference-context.md`, no open `SNN`, and workflow state
-    `specified`, with a valid captured principle registry (ADR 0015; no principle
-    assessment runs). A provider `output_limit` stop is first re-sent once
+10. Success requires a published valid specification, complete reference
+    accounting and no open `SNN`, with a valid captured principle registry (ADR 0015; no
+    principle assessment runs). A provider `output_limit` stop is first re-sent once
     ([ADR 0039](../decisions/0039-configured-temperatures-and-runaway-resend.md)).
 11. Adding any other correctly configured workflow YAML composed only from
     registered generic operations requires no workflow-name branch, hidden
@@ -1339,9 +1325,8 @@ paths and negative cases. Reruns regenerate views using the persisted record-ID 
   triplets, an unresolved typed clarification at success and readback outside the
   closed grammar (no placeholder scan,
   [§21.1](../contracts/21-validation.md#211-cross-stage-validators));
-- golden tests prove byte-stable `spec.md`, mandatory sidecar generation, and
-  complete validated publication before `specified`, including failure at each
-  write without new successful completion; and
+- golden tests prove byte-stable `spec.md` and complete validated publication before a
+  run reports success, including failure at each write without a reported success; and
 - rerun tests prove all registered replaceable outputs and unresolved forms are
   completely overwritten at the same paths without append, merge, skipping, renaming, or
   separate overwrite approval. They cover unchanged questions, open answer drafts,
@@ -1356,7 +1341,7 @@ paths and negative cases. Reruns regenerate views using the persisted record-ID 
   model-connected extraction and reconciliation, generation/validation/repair, the
   shared required-authority validation, the native content schema and Markdown codec, and
   registered publication of either completed output or the ADR 0017 incomplete
-  specification with its clarification forms and pending state.
+  specification with its clarification forms and clarification state.
 - Not implemented: generation's use of every clarification answer but a reference
   conflict's and the response-owned passive literals
   ([ADR 0025](../decisions/0025-clarification-answer-authentication.md),

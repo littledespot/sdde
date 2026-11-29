@@ -31,7 +31,7 @@ discriminators and collections; it does not flatten arbitrary JSON.
 6. [Shared domain types](#shared-domain-types)
    - [Authority reconciliation contract](#authority-reconciliation-contract)
 7. [Specification IR](#specification-ir)
-8. [Reference-context IR](#reference-context-ir)
+8. [Source conflict](#source-conflict)
 9. [Plan IR](#plan-ir)
 10. [Artifact decision](#artifact-decision)
 11. [Task IR](#task-ir)
@@ -55,7 +55,6 @@ discriminators and collections; it does not flatten arbitrary JSON.
 29. [Repair request](#repair-request)
 30. [Repair response](#repair-response)
 31. [Clarification file contract](#clarification-file-contract)
-32. [Workflow state](#workflow-state)
 33. [Stage transition state machine](#stage-transition-state-machine)
 34. [Observability events](#observability-events)
 35. [Suggested package structure](#suggested-package-structure)
@@ -293,7 +292,7 @@ Current native types and their governing documentation:
 | Typed text and exact values | [typed_text.zig](../src/domain/typed_text.zig), [structured_tokens.zig](../src/domain/structured_tokens.zig) | [§16.3](contracts/16-reference-ingestion.md#163-structured-facts-and-exact-tokens) |
 | Source identities and evidence | [reference_identity.zig](../src/domain/reference_identity.zig), [reference_evidence.zig](../src/domain/reference_evidence.zig) | [Design §16](design.md#16-reference-ingestion-and-normalization) |
 | Reconciliation | [reference_reconciliation.zig](../src/domain/reference_reconciliation.zig) | [§16.4](contracts/16-reference-ingestion.md#164-semantic-extraction-flow) |
-| Specification and provenance | [specification_state.zig](../src/domain/specification_state.zig), [specification_provenance.zig](../src/domain/specification_provenance.zig) | [F0100 §5](features/F0100-SpecWorkflow.md#5-specmd-projection-contract) |
+| Specification provenance | [specification_provenance.zig](../src/domain/specification_provenance.zig) | [F0100 §5](features/F0100-SpecWorkflow.md#5-specmd-projection-contract) |
 | Clarification input and refresh | [clarification_inputs.zig](../src/domain/clarification_inputs.zig), [clarification_refresh.zig](../src/domain/clarification_refresh.zig) | [Design §23.2](design.md#232-workflow-reruns-and-protected-clarification-files) |
 | Publication | [workflow_output.zig](../src/domain/workflow_output.zig) | [Design §25](design.md#25-atomic-workflow-execution-and-output) |
 
@@ -517,7 +516,6 @@ Native [content contract](../src/domain/specification.zig) interpretation:
   identity and provenance state before it
   becomes canonical specification authority.
 - Questions use `clarification_needed`, never specification content.
-  `ReferenceContextIR.openQuestions` belongs only to reference context.
 - [F0100 §5.6](features/F0100-SpecWorkflow.md#56-native-content-and-view-contract)
   owns mechanical grammar and entity applicability. The
   [view codec](../src/domain/specification_markdown.zig) captures text, IDs and
@@ -543,24 +541,11 @@ record is nested under `User Scenarios & Testing` in
 
 ---
 
-<a id="reference-context-ir"></a>
+<a id="source-conflict"></a>
 
-## 8. Reference-context IR
+## 8. Source conflict
 
 ```text
-ReferenceContextIR {
-  referencedSourceIds[],
-  businessSignals: ReferenceSignal<BusinessText>[],
-  designInteractionSignals: ReferenceSignal<ReferenceSemanticText>[],
-  preservedTokens: ReferenceSignal<PreservedTokenReference>[],
-  terminalAndScopeGuards: ReferenceSignal<BusinessText>[],
-  technicalObservations: ReferenceSignal<ReferenceSemanticText>[],
-  validationSignals: ReferenceSignal<ReferenceSemanticText>[],
-  implementationAssumptions: ReferenceSignal<ReferenceSemanticText>[],
-  conflicts: SourceConflict[],
-  openQuestions: ReferenceSignal<ReferenceSemanticText>[]
-}
-
 // subject and option keys derive from citationIds; an applied answer drops the conflict (ADR 0025)
 SourceConflict {
   conflictId,
@@ -2194,28 +2179,9 @@ Lifecycle:
 
 | Prefix | Owning stage | Pending state | Must be closed before |
 |---|---|---|---|
-| `S` | specify | `spec_clarification_pending` | plan, tasks, implement |
+| `S` | specify | none (the run publishes the incomplete `spec.md`) | plan, tasks, implement |
 | `P` | plan | `plan_clarification_pending` | tasks, implement |
 | `T` | tasks | `tasks_clarification_pending` | implement |
-
----
-
-<a id="workflow-state"></a>
-
-## 32. Workflow state
-
-The current Specify state format is owned by
-[specification_state.zig](../src/domain/specification_state.zig) and documented
-in [§24.1](contracts/24-workflow-state.md#241-workflow-state), beside the proposed
-multi-stage state it must not be confused with.
-
-Published state identifies the accepted content and its supporting source,
-claim, citation, clarification and provenance records. Reads revalidate current
-authority; generated Markdown alone cannot establish completion. State is
-published after the other registered outputs, and publication failure cannot
-record a new successful completion. Clarification state has the separate
-persistence/protection rules in §23.2. Execution-local requests and candidate
-progress are never serialized as a continuation.
 
 ---
 

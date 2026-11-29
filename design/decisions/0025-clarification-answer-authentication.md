@@ -3,7 +3,7 @@
 - **Status:** Accepted. Not built: generation's use of answers other than a reference conflict's, and
   response-owned passive literals ([SPEC01 E7](../../fixes/SPEC01.md#e7-clarification-answer-recovery-r2-adr-0025)).
 - **Date:** 2026-10-21
-- **Decision authority:** User decisions, 21 October and 23, 24, 27 and 28 November 2026. The approval covers
+- **Decision authority:** User decisions, 21 October and 23, 24, 27, 28 and 30 November 2026. The approval covers
   clarification answers. It does not choose the provider for plan or task review approvals.
 - **Amends:**
   - §17.4, by defining the authenticated actor and the act of acceptance;
@@ -21,7 +21,9 @@
     [ADR 0020](0020-derived-exact-reference-lineage.md) and [ADR 0022](0022-native-reference-phase-handoffs.md), for the
     claim an applied answer kept ("The answered reconciliation");
   - [ADR 0047](0047-engine-composed-primary-story.md) Decision 1, for the claims the story quotes;
-  - §16.2's snapshot facts and the `specification-state` version, which advances to v30 with no reader for v29;
+  - §16.2's snapshot facts;
+  - §24.1's `clarification-state` version, which advances to v5 with no reader for v4, and the catalogue's actor-evidence
+    registry, which is removed: each response holds its own authentication (Decision 3);
   - §23.2's rule that an open form pauses the run and that refresh retains a prior subject absent from the needs (13-05
     `RefreshClarificationsAction`), by the one closure above, and the meaning of `resolved_by_authority`, which no clause
     defined;
@@ -37,8 +39,7 @@
 
 ### The flow
 
-1. **Run 1** finds a gap, publishes the `SNN` forms and pauses in
-   `spec_clarification_pending`. This is unchanged.
+1. **Run 1** finds a gap, publishes the `SNN` forms and pauses. This is unchanged.
 2. **The user** answers a form by changing only `requestedStatus` and the answer
    region (§17.4).
 3. **Run 2** checks every registered form before any model call. Each closed form
@@ -55,9 +56,9 @@
    offered options or the text bound.
 5. **If every closed form passes**, run 2 accepts them all and continues in the same
    run. For each closed form it:
-   - authenticates the invoking account and records the evidence;
-   - builds the response with the exact form bytes, actor, evidence ID and
-     `answered_at`;
+   - authenticates the invoking account;
+   - builds the response with the exact form bytes, actor, its authentication
+     evidence and `answered_at`;
    - scans path-shaped answer text into the inert passive registry under the
      response ID, which gives passive literals a response-owned origin (not built).
 
@@ -76,10 +77,9 @@
 7. **A `cancel` with its reason** is a form of the run like a closed one: it is
    authenticated, its response is recorded and its record becomes
    `cancelled_by_user`, and the other valid forms are accepted with it. The run then
-   ends `cancelled` before any model call, having published the forms, the actor
-   evidence and the clarification state, and no specification, reference context or
-   workflow state. An invalid form beside it blocks the run with nothing accepted
-   (Decision 2).
+   ends `cancelled` before any model call, having published the forms and the
+   clarification state and nothing else. An invalid form beside it blocks the run with
+   nothing accepted (Decision 2).
 8. **If the run fails, is blocked or is interrupted after acceptance**, it publishes
    nothing. The closed forms still name the current revisions, so the next run
    authenticates and accepts them again: running is the act of acceptance, and the
@@ -98,18 +98,18 @@
   submission is rejected before any lease is consumed, as §14.5 already requires
   for review submissions.
 - The evidence records the provider, account, assurance level, run and trusted
-  time. It holds no credential and no digest of the form. The accepted response is
-  already the sole durable owner of the exact submitted bytes, and §23.2 forbids a
-  second byte authority or fingerprint.
+  time: the response's `authentication` (`provider`, `assurance`, `run_id`) beside
+  its `actor_id` and `answered_at`. It holds no credential and no digest of the form.
+  The accepted response is already the sole durable owner of the exact submitted
+  bytes, and §23.2 forbids a second byte authority or fingerprint.
 
 ### The authentication contract
 
 - **Where it runs.** After feature logging activates and before extraction, so the
   input checks and their `blocked` outcome come first and no model call has run.
-  The chain loads the registry, plans the forms that await an account, observes the
-  account once for each, then accepts them all in one stage that records the
-  evidence and the responses together, so the registry and the responses cannot
-  diverge.
+  The chain plans the forms that await an account, observes the account once for
+  each, then accepts them all in one stage that builds each response with its
+  evidence.
 - **The lease.** The runner alone issues a lease, one for each invocation of a step
   that declares the `actor_authentication` side effect and the `actor-authentication`
   capability, which come together. It issues it before the step runs, the port
@@ -163,9 +163,8 @@ is stable only while they are (Limits this accepts).
   (`src/specification_generation_test.zig`), which also proves that every family names the same subject.
 - **Bounds.** A subject names at most 128 spans (`max_subject_spans`). A need whose citations merge into more, or into
   none the corpus holds, is no subject: the builder fails with `InvalidSpecification` or `InvalidRequiredAuthority`.
-- **Persistence.** `clarification-state/v4` carries the selector in each record's subject, and a v3 state, whose subjects
-  match no current need, is rejected without a reader. The specification state binds the clarification state by ordinal
-  and revision only, so it does not change.
+- **Persistence.** `clarification-state/v5` carries the selector in each record's subject, and an earlier state, whose
+  subjects match no current need, is rejected without a reader.
 
 ### The answer to a conflict
 
@@ -180,14 +179,14 @@ A reference conflict is a gap that only the user can close, and the user closes 
 - **The answered reconciliation.** After the reconciliation is validated and before anything reads it, the engine applies
   each resolved choice. The chosen claim becomes retained and is given a signal of its own, the other claims of the conflict
   become superseded by it, and the conflict is dropped. The result is an ordinary reconciliation: every reconciliation rule
-  holds for it, the persisted reference snapshot validates on readback, and generation, review, scenarios and rendering read
+  holds for it, the reference snapshot validates, and generation, review, scenarios and rendering read
   the chosen claim as they read any retained claim. The engine applies the choice by its option key. No model reads the
   answer and no code judges its prose. The source text generation and scenarios receive leaves out the lines only the
   superseded claims cite ([§17](../contracts/17-specify.md)), since with them the model asked the decided question again.
-  The snapshot records each claim an applied answer kept, and readback checks that each is a retained model claim that
+  The snapshot records each claim an applied answer kept, and validation checks that each is a retained model claim that
   stands alone in a signal of its own. A kept claim of the `open_question` category is decided by the answer: positive
-  record content may map it, coverage requires it mapped as it does a business claim, the story quotes it, and the
-  reference context lists it as an answered question. An `open_question` claim that no applied answer kept stays a
+  record content may map it, coverage requires it mapped as it does a business claim, and the story quotes it. An
+  `open_question` claim that no applied answer kept stays a
   question, offered only its clarification outcome (§17.3). The category the model gave a claim is never rewritten.
   A conflict an applied answer drops has no question left to ask, so its form, when still open, is closed by the engine:
   the clarification refresh sets the record `resolved_by_authority` and its form becomes the engine-owned audit view
@@ -195,7 +194,7 @@ A reference conflict is a gap that only the user can close, and the user closes 
   alone: the form's subject equals the dropped conflict's, and the answer is a response the state holds. A form the user
   answered or cancelled is never touched, a conflict that stays is still asked, a need raised for the same subject wins, and
   nothing is closed because a subject is absent from a run (§16.4's obsolete-subject resolution stays unbuilt). The record
-  carries no response, the state shape is unchanged, and a rerun finds the form closed and does nothing.
+  carries no response, and a rerun finds the form closed and does nothing.
 - **What it applies to.** A conflict is answered only when every claim is a model claim of one kind and the claim the
   answer keeps is in no other conflict, whose disposition would then have to stay `conflicting`. A claim the answer
   supersedes may also be in another conflict, but only when that conflict is left with one claim, a model claim in no
@@ -221,17 +220,14 @@ A reference conflict is a gap that only the user can close, and the user closes 
 
 ### Persistence
 
-- Evidence goes in the catalogue's actor-evidence registry, not in a store local to
-  clarifications: `actor-evidence-registry/v1` at
-  `<paths.workflows>/features/<feature>/state/actor-evidence.json`, beside the
-  clarification state. Each response's `authentication_evidence_id` (`AE-<ordinal>`)
-  references its registry entry, and the clarification state (`clarification-state/v4`)
-  is valid only when every response joins an entry with the same account and time,
-  each entry joined once. An entry no response names is tolerated: the registry is
-  written before the state, so a run that stops between them leaves evidence and
-  never a response without it. One revision appends all of a run's accepted forms.
-  Specification edits (§18), user review (§14.5) and reference feedback use the same
-  registry; only clarification responses are built.
+- Evidence goes on the response in the clarification state
+  (`clarification-state/v5`, `<paths.workflows>/features/<feature>/state/clarifications.json`):
+  `authentication` holds the `provider` (`os_account`), the `assurance` (`invoking_account`)
+  and the `run_id` (the feature log's run), beside the response's `actor_id` and
+  `answered_at`. The state is valid when each response's authentication fields are
+  well-formed: the provider and assurance are members of their closed enums, the run
+  ID and actor ID follow the stored-identifier syntax and the time parses. It joins no
+  other file.
 - After acceptance, the closed form is protected byte-for-byte. A later edit to it,
   or its removal, blocks (§23.2).
 - Upstream changes invalidate dependent responses through the ordinary rework
@@ -302,7 +298,7 @@ A reference conflict is a gap that only the user can close, and the user closes 
 - New:
   - the invoking-account system adapter behind `AuthenticationPort`, with its
     provider and assurance-policy entries;
-  - the catalogue's authentication chain and actor-evidence registry;
+  - the catalogue's authentication chain;
   - a typed rejection reason for each invalid form, replacing the single
     `InvalidClarificationInput` error, and a blocked outcome that reports them: the
     inputs stage names each rejected form with the rule it broke, the run ends `blocked`
@@ -312,21 +308,19 @@ A reference conflict is a gap that only the user can close, and the user closes 
   - response-owned passive literals (not built);
   - the answered reconciliation (`ApplyClarificationAnswersAction`), which the pipeline reads through
     `answered_reference_reconciliation_records`.
-- Changed: refresh, provenance, the resolved-needs action, generation inputs,
-  review authority and readback. The answered reconciliation replaces the changes to provenance, generation inputs and
+- Changed: refresh, provenance, the resolved-needs action, generation inputs and
+  review authority. The answered reconciliation replaces the changes to provenance, generation inputs and
   review authority for a conflict (Decision 7); they remain open for every other answer.
 - Each change needs accepted and rejected tests, including:
   - every rejection reason;
   - valid and invalid forms together, which accepts none;
   - an unanswered or deferred form beside a valid one;
   - a protected form edited or removed after acceptance;
-  - forged, duplicate or missing evidence;
-  - a response that references evidence absent from the registry;
+  - a response whose authentication provider, assurance, run, actor or time is malformed;
   - a run that fails after acceptance and publishes nothing, followed by a run that
     accepts the same forms again, and a run that reuses published responses;
   - a `cancel` beside an answered form, and a deferral.
-- The actor-evidence registry is a new persisted state, and the specification and clarification states
-  that changed with it have no compatibility readers.
+- The clarification state that changed with it has no compatibility reader.
 - E2E coverage needs a clarification-expected case run twice, with the forms
   answered between the runs.
 
@@ -337,17 +331,16 @@ The sections above state each decision in full; other records cite these numbers
 1. The invoking account is the authenticated actor, and running Specify with valid
    closed forms is the act of acceptance, with no separate confirmation.
 2. One invalid closed form stops the run, and none of the answers are accepted.
-3. Evidence is recorded in the catalogue's shared actor-evidence registry.
+3. Evidence is recorded on each response in `clarifications.json` (`clarification-state/v5`).
 4. The scope is Specify only. Plan- and tasks-stage clarifications are decided when
    those workflows are built.
 5. A clarification's subject is the engine-derived source selector above, and the model's record family is not part of it.
 6. The model's `record_kind` stays in the records response schema as a validated field the subject does not use, an
    exception recorded above.
 7. The answer to a reference conflict is a choice among its claims, applied by the engine as an answered reconciliation, and
-   no record cites a response. A chosen claim that stays conflicting, or a record that cites a response, cannot be
-   validated on readback, because the persisted reference snapshot is checked against the reconciliation rules and the
-   specification state binds the clarification state by ordinal and revision only. Answers to every other gap, and
-   answer-derived passive literals, are not built.
+   no record cites a response. A chosen claim that stays conflicting cannot be validated, because the reference snapshot is
+   checked against the reconciliation rules. Answers to every other gap, and answer-derived passive literals, are not
+   built.
 8. Three decisions on the conflict form:
    - A conflict whose options cannot be built (two claims citing the same lines, a path character a key cannot hold, a key
      over 128 bytes) ends the run `blocked` with `InvalidRequiredAuthority`. There is no fallback to free text, which the
@@ -357,7 +350,7 @@ The sections above state each decision in full; other records cite these numbers
      ([§12.8](../contracts/12-model-boundary.md#128-closed-authority-reconciliation-boundary)). Both exist so that a value
      derived from the accepted clarification inputs is current authority.
    - An offline scenario runs run 1 (the form), run 2 (the accepted choice), the authority gate, generation, publication
-     and, in a rerun, the readback of the published state through the production composition. It scripts the model, so it
+     and, in a rerun, the reuse of the published responses through the production composition. It scripts the model, so it
      proves the engine's chain and not the model's behaviour.
 9. The harness answers a conflict form. It answers
    the form of a case that declares an answer: the case's `answers` is the user's input, written by the launcher as the user

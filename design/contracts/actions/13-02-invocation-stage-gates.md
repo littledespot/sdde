@@ -48,7 +48,7 @@ two capability-free operations any workflow may use; neither reads or writes dat
 
 ## `PrepareInputsAction` (`prepare-inputs`)
 
-One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with thirteen internal steps.
+One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with eleven internal steps.
 [F0100](../../features/F0100-SpecWorkflow.md) owns where it sits in the Specify workflow.
 
 - **Owner:** [`src/actions/specify/prepare_inputs.zig`](../../../src/actions/specify/prepare_inputs.zig)
@@ -57,19 +57,18 @@ One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with thirteen
   [`reference_directory_inspector.zig`](../../../src/adapters/filesystem/reference_directory_inspector.zig),
   [`feature_input_source.zig`](../../../src/adapters/filesystem/feature_input_source.zig))
 - **Reads:** `specify_invocation` · **Writes:** `feature_directory`, `relative_feature_directory`,
-  `reference_directory`, `feature_artifact_paths`, `prior_specification_state`,
-  `prior_principle_registry`, `raw_clarification_inputs`, `clarification_inputs` · **Side effect:** `filesystem_read`
-- **Ports:** the Unicode normalizer and the feature-directory, reference-directory, workflow-state
+  `reference_directory`, `feature_artifact_paths`, `raw_clarification_inputs`,
+  `clarification_inputs` · **Side effect:** `filesystem_read`
+- **Ports:** the Unicode normalizer and the feature-directory, reference-directory
   and feature-input ports, one per step; the binding derives `feature-read`, `reference-read` and
   `feature-input-read` only.
-- **Outcomes:** `ok`, `blocked` (step 13's rejected forms), `failed`. Each internal step's
+- **Outcomes:** `ok`, `blocked` (step 11's rejected forms), `failed`. Each internal step's
   success continues to the next and every failure ends the stage with the step's own error. The
   stage records the step it stopped at in its diagnostic slot, which the binding hands the
   runner's step slot, and the runner records it as `step_id` in the failed action's event
   ([§27](../27-observability.md)). It checks the runtime between steps, so a cancelled run stops
   before the next step.
-- **Does:** Runs these functions in order. Intermediates are function-local values, and the prior
-  specification state is the only value owned beyond the run's scratch space.
+- **Does:** Runs these functions in order. Intermediates are function-local values.
   1. `normalizeFeature`: NFC-normalizes the raw `--feature` value through the Unicode port, then
      applies the shared relative-path normalization; it adds no slug, truncation or suffix.
      Rejects the port's `InvalidUtf8`, `NormalizationLimitExceeded` and `NormalizationFailed`.
@@ -87,24 +86,19 @@ One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with thirteen
   6. `inspectReference`: observes the selected reference directory through the read-only
      inspector. Rejects `ReferenceDirectoryUnavailable`, and `Cancelled` for a cancelled call.
   7. `resolvePaths`: derives every registered artifact path for the feature (specification,
-     reference context, clarification forms and state, actor-evidence registry, workflow state, event and prompt logs)
+     clarification forms and state, event and prompt logs)
      from the configured roots; no model or user supplies a path. Rejects
      `InvalidFeatureArtifactPath` when roots are unbound or the selector no longer revalidates.
-  8. `captureState`: reads the feature's canonical workflow-state file through the state-source
-     port, or reports it absent; it never parses the bytes. Rejects `FeatureInputUnavailable`,
-     and `Cancelled` for a cancelled call.
-  9. `parseState`: parses the feature's prior `specification-state` or incomplete state; a first
-     run has none. Rejects `specification_state.Error`, including `InvalidSpecificationState`.
-  10. `captureClarifications`: captures the feature's clarification-state bytes and every
-      `clarify/` form through the feature-input port, leaving alone a regular file whose name is
-      not form-shaped ([§23.2](../23-rendering.md)). Rejects the port's typed errors.
-  11. `parseClarificationState`: parses the captured state bytes through the state-parser port;
-      no bytes give no state. Rejects `InvalidClarificationInput` from the parser.
-  12. `validateClarificationState`: checks the schema and feature, then each record: stage IDs in
+  8. `captureClarifications`: captures the feature's clarification-state bytes and every
+     `clarify/` form through the feature-input port, leaving alone a regular file whose name is
+     not form-shaped ([§23.2](../23-rendering.md)). Rejects the port's typed errors.
+  9. `parseClarificationState`: parses the captured state bytes through the state-parser port;
+     no bytes give no state. Rejects `InvalidClarificationInput` from the parser.
+  10. `validateClarificationState`: checks the schema and feature, then each record: stage IDs in
       order with no gap, revisions within the state's, nonempty bounded question and reason, at
       most 64 distinct authorities, and one record per stage and subject. Rejects
       `InvalidClarificationInput`.
-  13. `validateClarificationForms`: pairs each record with exactly one captured form by ID and
+  11. `validateClarificationForms`: pairs each record with exactly one captured form by ID and
       parses it against the record's binding. A `select_many` answer's value lists its options in
       the record's option order; the submitted form bytes are never rewritten. An
       authority-resolved form must equal its re-rendered

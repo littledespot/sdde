@@ -28,6 +28,9 @@
   with another, and a signal or conflict subject is offered no `candidate_invalid`. It amends §12 (the source
   `candidate_invalid` finding), §16.4 and §22.1. See "Overlap and the repair of one record" and "No `candidate_invalid`
   for a record" below.
+- **Amended 30 November 2026** (user decision): the reference snapshot is run-local, with no stored copy, no
+  readback and no published view of a conflict's kind. It amends §16.2 and §16.4's persisted-snapshot
+  clauses and "Conflict groups" below.
 
 Semantic decisions remain model candidates. YAML explicitly requests, collects,
 validates and repairs each reconciliation phase before requesting its descendants,
@@ -130,7 +133,7 @@ schema admission does not establish meaning preservation or model reliability.
 
 Initial authoring choices preserve complete current groups whose members are
 retained. The shared reference-support owner supplies eligibility to generation,
-admission, review, coverage and canonical readback. Historical duplicate/superseded
+admission, review, coverage and candidate validation. Historical duplicate/superseded
 groups remain evidence but cannot acquire positive authored associations. Filtering
 preserves occurrence IDs and all members; it never trims a mixed group or chooses
 semantic support. Positive values additionally retain the existing prohibition on
@@ -164,13 +167,9 @@ it applies to"), so no such pair could be answered.
   resubmits the whole assignment under the conflicts request's `retry-limit`. It adds no counter, insertion or
   deletion. The schema states no count, so the request the model receives changes only by the prompt line.
 - **Canonical rule.** The conflict records of one reconciliation have distinct claim sets, whatever their kind
-  (`conflictSelectionAvailable`, also checked when a snapshot is read back). A second record over one claim set is a
+  (`conflictSelectionAvailable`). A second record over one claim set is a
   `duplicate_conflict`, and the existing repair deletes it only when its summary is equivalent.
-- **The kind.** A record keeps one kind. No code branches on its value; it is printed in `reference-context.md`
-  and sent to review.
-- **Readback.** A reference snapshot written before this amendment with two records of different kinds over one claim
-  set no longer validates (`InvalidReferenceSnapshot`). No state version advanced, and there is no reader for it:
-  the run starts again.
+- **The kind.** A record keeps one kind. No code branches on its value; it is sent to review.
 - **Scope** (amended 25 November 2026). The statement and signal coverage inserts of ADR 0046 Decision 6 are
   unchanged. The conflict-selection replacement (target, claim-pair facts and `repair_conflict_selection`) and the
   coverage insert for a conflicting claim in no group are deleted: a record's claims are a validated group's

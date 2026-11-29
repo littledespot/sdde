@@ -220,7 +220,6 @@ fn runScenarioWithBinding(case_path: []const u8, scenario: Scenario, binding: en
     var config = try @import("../../src/domain/engine_config_decode.zig").decode(a, captured.config);
     defer config.deinit();
     try absent(io, project, try std.fs.path.join(a, &.{ config.value().paths.specs, selected.feature, artifacts.specification_filename }));
-    try absent(io, project, try std.fs.path.join(a, &.{ config.value().paths.workflows, "features", selected.feature, "state", artifacts.workflow_state_filename }));
     try fixture.verifySources(io, a, .cwd(), captured);
 
     var readback = try @import("../harness/call/capture.zig").load(io, a, temporary.dir, "run", selected.workflow_id, 1);

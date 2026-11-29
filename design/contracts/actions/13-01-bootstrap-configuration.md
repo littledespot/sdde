@@ -450,9 +450,10 @@ deterministic UTF-8 chunks cover every byte.
 ## `CapturePrincipleRegistryAction` (`capture-principle-registry`)
 
 - **Owner:** [`src/actions/principle/capture_principle_registry.zig`](../../../src/actions/principle/capture_principle_registry.zig)
-- **Reads:** none (optional: `prior_principle_registry`) · **Writes:** `principle_registry` · **Side effect:** `filesystem_read`
+- **Reads:** none · **Writes:** `principle_registry` · **Side effect:** `filesystem_read`
 - **Does:** Runs inventory, validation, capture and registry construction in one operation
-  through the same port and functions; invokes no other action.
+  through the same port and functions, assigning every source and chunk number fresh; invokes no
+  other action.
 - **Rejects:** `PrincipleSourceUnavailable`, `InvalidPrincipleRegistry`, `Cancelled`.
 
 ## Proposals named elsewhere

@@ -35,7 +35,7 @@ The common contract makes data dependencies explicit:
   compiler; an orchestrator cannot hide a child's capability or claim a narrower effect.
 - Its internal child-only keys are not exposed outside the composition boundary.
 
-Keys are tags of the engine's one closed, unversioned `DataKey` enum, for example `workflow_definition_registry`, `reference_snapshot`, `validated_specification_unit` and `specification_publication_state`; never ad hoc strings inside actions. The value schema the operation registry registers for a key carries its type and version.
+Keys are tags of the engine's one closed, unversioned `DataKey` enum, for example `workflow_definition_registry`, `reference_snapshot`, `validated_specification_unit` and `prepared_workflow_output`; never ad hoc strings inside actions. The value schema the operation registry registers for a key carries its type and version.
 
 `PipelineEnvelope` is immutable and identical for all nodes:
 

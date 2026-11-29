@@ -434,7 +434,7 @@ For scored criteria, the percentage is:
 - `LLMProviderInterface` requires workflow request identities and authorization leases.
 - The standalone evaluator does not fabricate those to grade a supplied file: its narrow
   provider port returns only observations.
-- It has no feature publication or workflow state capability.
+- It has no feature publication capability.
 - Attempt observations are its sole usage record; no production lifecycle/ledger is
   copied.
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-25
-- **Decision authority:** User decisions, 25 October to 22 November 2026.
+- **Decision authority:** User decisions, 25 October to 30 November 2026.
 - **Amends:** §§12, 12.2, 17.3, 17.5, 21, 22, 22.3, 22.6, 23.1, 24 and 28.6;
   [text-field-composition.md](../contracts/text-field-composition.md);
   [F0100](../features/F0100-SpecWorkflow.md) §5;
@@ -36,7 +36,7 @@ it. Coverage gaps could only block.
      an empty, repeated or foreign selection rejects the unit.
    - The group stays the record's one association (`source_group_ids`), so there is no
      second binding scheme. Citations are derived natively from the named claims.
-   - Validation and stored readback require the record's claims to be an ordered
+   - Validation requires the record's claims to be an ordered
      subset of its group. A whole-group selection is valid.
    - Entities keep selecting whole groups. Repairs stay content-only and keep the
      record's claims; the records whose claims the engine sets are Decision 3's slot
@@ -102,7 +102,7 @@ it. Coverage gaps could only block.
        again, or another claim's value, is the same defect found again by the full
        validation, so the rejection is typed and retryable, and retry exhaustion fails the
        run; the rule never weakens. The rule applies only to the acceptance criterion the
-       engine binds to one claim, at admission, repair and stored readback. An edge case and
+       engine binds to one claim, at admission and repair. An edge case and
        every record whose claims the model chose keep ADR 0020's union and set equality.
    - **A criterion's Given is optional.** A criterion holds a `given` only where the sources
      state a starting situation for its requirement. The scenarios schema requires an
@@ -132,9 +132,9 @@ it. Coverage gaps could only block.
      applies, and exhaustion fails the run. No repair inserts or replaces a whole criterion,
      and no edge case is written here.
    - **Coverage is met by construction.** The session's scenario-coverage check stays on the
-     merged batch; stored readback has no coverage rule. It requires at least one criterion
-     for each such claim, so a stored specification whose one criterion names several claims
-     still reads back, and a claim it finds without a criterion is an engine defect
+     merged batch. It requires at least one criterion
+     for each such claim, so a specification whose one criterion names several claims
+     still passes, and a claim it finds without a criterion is an engine defect
      (`scenario_coverage`) that takes no repair.
    - **The acceptance-criterion family** is required of the assembled specification when
      the scenarios step completes, not of a records response.
@@ -219,7 +219,7 @@ it. Coverage gaps could only block.
      - Paraphrases are not removed, and neither are entities, since deleting an entity
        would change the entity decision.
      - Restatements are removed at admission. Assembly reruns the same-kind rule over the
-       combined records. Published-state readback runs neither.
+       combined records.
 6. **An entity is a name and its groups.** The model writes an entity's name and selects
    the groups that support it; it writes no meaning or relationship text, which restated,
    weakened or added to requirements wherever it stayed open. The engine renders a
@@ -252,7 +252,7 @@ it. Coverage gaps could only block.
      one circumstance to a scenario that states no starting situation. `WHEN` is the
      criterion's When and `THEN` its Then. The copied parts are the criterion's own
      display, exact-value spans included.
-   - **Readback** takes the own given as the text after the copied Given and the
+   - **Reading `spec.md`** takes the own given as the text after the copied Given and the
      separator. It rejects a `GIVEN` line that doesn't begin with a criterion's Given, a
      When or Then that is no criterion's own, and a line under any other label.
    - **Candidates:** the acceptance criteria of the edge case's own records batch that name
@@ -270,11 +270,12 @@ it. Coverage gaps could only block.
      engine writes a criterion for every claim a behaviour statement names (Decision 3), so
      only an edge case naming claims no behaviour statement names, a scope-only claim for
      one, reaches this block, after every generation call.
-   - **Stored form.** An edge case holds its `given` and the ID of the criterion it links
-     to. The stored link is named `outcome_of`, and the link vocabulary stays "outcome
-     link". State readback checks it against the same candidate rule: a missing, dangling
-     or non-candidate link rejects. Packet guidance has no edge outcome or `condition`
-     entry, and the required-authority contract has no slot for one.
+   - **The link.** An edge case holds its `given` and the ID of the criterion it links
+     to. The link is named `outcome_of`, and the link vocabulary stays "outcome
+     link". Candidate validation checks it against the same candidate rule before
+     publication: a missing, dangling or non-candidate link rejects. Packet guidance has no
+     edge outcome or `condition` entry, and the required-authority contract has no slot for
+     one.
 
 ## Consequences
 
@@ -319,7 +320,7 @@ it. Coverage gaps could only block.
       `competing_records` (below), though under different criteria they would print different
       scenarios.
     - An edit to a criterion's Given or When makes each linked edge case's lines differ from
-      the projection, so readback rejects them.
+      the projection, so the completed reader rejects them.
     - The Given/When/Then form of an edge case rests on one scored run. Its benefit is not
       demonstrated, and it is kept or reverted on scored repeated runs of both development
       cases (AGENTS.md "Model output, prompts and evidence").
@@ -376,6 +377,3 @@ it. Coverage gaps could only block.
     - a compound claim is one slot, so one criterion carries all its parts;
     - the correction for equal criteria can push the model to invent a difference between
       two claims that state no result of their own, an addition no check sees.
-- **Persistence.** Earlier specification and state versions reject; nothing migrates them.
-  A stored specification holding a criterion with another claim's exact copy doesn't read
-  back.

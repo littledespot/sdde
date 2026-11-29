@@ -45,7 +45,7 @@ A prohibited field keeps matching bytes as prose without exact lineage. An
 obligation-bearing field still requires valid prose composition: recognizing a
 whole value cannot turn a reference-only value into behavioral explanation.
 Generation, response admission/correction, fixed repair, canonical no-progress
-comparison, coverage and stored validation share the same owner. Repair
+comparison and coverage share the same owner. Repair
 recognition precedes canonical comparison, with unchanged old-value, revision,
 sibling, `S` and effective-evidence preconditions; a fixed repair scope cannot borrow
 eligibility outside its owning unit's fixed `S`+`E` bound.
@@ -57,7 +57,7 @@ explanations and model-facing presentation. Field and record purposes are
 workflow-owned packet guidance
 ([ADR 0016](../decisions/0016-configured-json-response-composition.md)
 packet-guidance amendment), which the native builders place. Initial authoring, protocol correction, all repair
-routes, collection coverage and stored readback consume the same policy. A field
+routes and collection coverage consume the same policy. A field
 has `required | optional` prose and a `prohibited | incidental |
 obligation_bearing` role for each insertion kind. Presence of prose is mechanical
 evidence only; its adequacy, support and actual use of an inserted value remain
@@ -108,10 +108,9 @@ remains required, and passive and source roles are as listed.
   native admission still checks that prose is nonblank, a requirement no schema can
   express. A literal the model types there is ordinary prose: it creates no occurrence,
   lineage or coverage, and display equality never supplies one.
-- **Admission and readback.** Admission, protocol correction, every repair route and
-  stored readback reject an exact-copy insertion in these fields as a prohibited
-  insertion, through the same owners as other prohibited insertions. There is no
-  compatibility reader for stored values that contain one.
+- **Admission.** Admission, protocol correction and every repair route reject an
+  exact-copy insertion in these fields as a prohibited insertion, through the same
+  owners as other prohibited insertions.
 
 Native wire-type declarations bind each returned text leaf to the registry. The
 shared schema owner projects its permitted insertion alternatives for initial
@@ -147,13 +146,12 @@ correction and repair; it is not a provider tool or additional model capability.
 Current debug descriptions retain that witness for exact diagnostic replay.
 Canonical text normalization preserves the exact bytes of these source-backed
 wire-object spans while NFC-normalizing surrounding prose through the existing
-normalization owner. Admission, repair comparison and stored revalidation use
-that same normalization; the exception cannot admit a value that later fails
-readback solely because the engine rewrote its source literal.
+normalization owner. Admission and repair comparison use that same normalization;
+the exception cannot admit a value that later fails the re-parse of `spec.md` solely
+because the engine rewrote its source literal.
 
-Rejection never converts prose into an insertion or changes its bytes. Native and
-stored-value validation enforce the same rules, with no compatibility reader, when a
-canonical value bypasses wire decoding. A prose-required value containing only insertions is a typed
+Rejection never converts prose into an insertion or changes its bytes. Native
+validation enforces the same rules when a canonical value bypasses wire decoding. A prose-required value containing only insertions is a typed
 `reference_only` composition issue, rejected and corrected
 [as a unit](#composition-defects-are-corrected-as-a-unit) at response admission.
 Recognition can make the model's own typed text one exact value, so in a field whose
@@ -234,7 +232,7 @@ admission audit, is defined in [the E2E harness](../harness/e2e.md#retained-resu
 It reruns these composition and wire owners and grants no workflow authority.
 
 Offline tests must cover the complete field inventory, legitimate in-sentence and
-identity insertions, source exceptions, wire syntax, all repair/readback paths,
+identity insertions, source exceptions, wire syntax, all repair paths,
 coverage and unchanged-repair exhaustion. Replay uses retained authentic outputs
 as untrusted input to current admission, never as current workflow authority.
 Passing proves mechanical enforcement, not semantic quality or useful completion.

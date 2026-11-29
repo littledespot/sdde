@@ -46,11 +46,6 @@ pub fn traceRequirements(allocator: std.mem.Allocator, inputs: @import("referenc
     return traces;
 }
 
-/// The completed snapshot's view of `traceRequirements`.
-pub fn traceSnapshot(allocator: std.mem.Allocator, snapshot: @import("reference_snapshot.zig").Snapshot, content: spec.IdentifiedContent) Error![]const RequirementTrace {
-    return traceRequirements(allocator, snapshot.inputs, try @import("reference_support.zig").snapshot(allocator, snapshot), content);
-}
-
 /// The record's cited lines per source file, in corpus order, each file's ranges
 /// merged (`mergeLines`). The span owner turns each citation into its lines.
 /// Caller owns an arena.

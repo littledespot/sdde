@@ -106,9 +106,9 @@ Initial readers should cover:
   source/block IDs in the same stable order, clones provisional blobs into the reference state's
   write-once namespace, materializes canonical source/decoded budget ledgers, and validates the
   total one-to-one `ReferencePreactivationIdentityMap`.
-- These identities, blobs and ledgers remain private candidates until complete workflow
-  publication or the explicit clarification persistence exception. No durable reservation
-  precedes a model call ([ADR 0009](../decisions/0009-atomic-workflow-execution.md)).
+- These identities, blobs and ledgers stay private to the execution and are never
+  published. No durable reservation precedes a model call
+  ([ADR 0009](../decisions/0009-atomic-workflow-execution.md)).
 - Only canonicalized blocks then receive chunks and source maps and may enter a model request.
 - Each extracted claim must cite one or more real source locations.
 - The citation validator resolves `(referenceStateId, sourceId, blockId, location)`, requires
@@ -118,19 +118,20 @@ Initial readers should cover:
 
 - The complete manifest, closed source/decoded budget ledgers, captured source blobs,
   decoded/accounted block bytes, identified chunks, source maps, unique `SourceCitation` ledger,
-  typed extraction/reconciliation claim ledger, and `ReferenceContextIR` are persisted as one
-  feature-scoped `ReferenceSnapshot` before `specified`.
+  and typed extraction/reconciliation claim ledger form one execution-local
+  `ReferenceSnapshot`; nothing of it is published.
 - The snapshot records only reference-derived facts: every claim has one
   retained/superseded/duplicate/conflicting reconciliation disposition, with valid
   block/chunk/related-claim joins. The one exception is the claims an applied user answer kept
   (`answer_retained`, [ADR 0025](../decisions/0025-clarification-answer-authentication.md)): each is a
-  retained model claim standing alone in a signal of its own, checked on load.
-- It never stores a mapping to the current editable specification.
+  retained model claim standing alone in a signal of its own, checked when the snapshot is
+  validated.
+- It holds no mapping to the current editable specification.
 
 - Every citation ID must resolve uniquely to the same `referenceStateId` and a manifest
   source/location; every claim, signal, token, conflict, and provenance citation join is
-  validated before commit and again on load.
-- Every rendered context item is a `ReferenceSignal<T>` carrying its `signalId`, exact claim
+  validated before publication.
+- Every context item is a `ReferenceSignal<T>` carrying its `signalId`, exact claim
   IDs, citation IDs, and typed content; open questions and preserved tokens use the same join.
 - An unresolved conflict's clarification subject names its requirement kind, slot and unit kind
   and a source selector derived from the snapshot's citations, not stored in it: the normalized
@@ -139,30 +140,15 @@ Initial readers should cover:
   lines one claim cites, and its label is that claim's quotation
   ([ADR 0025](../decisions/0025-clarification-answer-authentication.md), "The clarification
   subject" and "The answer to a conflict").
-- Thus restart validation and targeted correction never rely on a global source list, digest, or
-  prose similarity.
+- Thus targeted correction never relies on a global source list, digest, or prose similarity.
 
-- Specification attribution is a separate versioned `SpecificationProvenanceState
-  {provenanceStateId, revision, featureRequestStateId, referenceStateId, acknowledgementStateId,
-  entries, claimDispositions}` because every specification is reference-backed and editable
-  records can change without mutating the immutable snapshot.
-- `entries` bind current specification record keys and canonical content identities to their
-  origin.
-- Reference-derived origins resolve against the required snapshot and derived feature-brief
-  origins against the exact persisted `FeatureRequestState`; user-authored origins resolve an
-  authenticated `SpecificationAcknowledgement` in the bound acknowledgement-state revision whose
-  feature, record key, and canonical content identity all match.
-- `claimDispositions` is a total current-specification projection: it contains exactly one entry
-  for every claim in the referenced snapshot, and a `mapped_to_spec` entry may name only record
-  keys present in the same provenance revision.
-- A spec edit rebuilds this projection in the next provenance revision, so deleted or re-keyed
-  records cannot leave stale mappings.
-- Complete Specify and Plan outputs persist the normalized specification, reference-derived
-  feature request, ID ledger, acknowledgement state, provenance state, and relevant
-  reference/plan state together.
-- Every `ImmutableContentHandle` is a capability to a write-once, snapshot-owned blob in engine
-  state; restart validation reads that blob rather than mutable original reference files.
-- Immutability comes from owned canonical state and access control; this provenance is not
+- Specification attribution binds each current specification record key and canonical content
+  identity to its origin, and `claimDispositions` is a total projection: it contains exactly
+  one entry for every claim in the snapshot, and a `mapped_to_spec` entry may name only record
+  keys present in the same candidate.
+- Every `ImmutableContentHandle` is a capability to a write-once, snapshot-owned blob private to
+  the execution.
+- Immutability comes from owned captured bytes and access control; this provenance is not
   fingerprinting, and no content hash is stored or compared across stages.
 
 ### 16.3 Structured facts and exact tokens
@@ -218,8 +204,8 @@ Where a parser can decide mechanically, the engine extracts facts before involvi
   not appear in a literal run of a `business` or `scope_guard` claim's quoted text from the same
   chunk ([ADR 0024](../decisions/0024-native-exact-token-authority.md); ADR 0036 Decision 5).
   The comparison uses the already validated canonical quoted text, keeps byte distinctions and
-  never crosses a passive or source insertion; classification repair and stored readback
-  enforce the same predicate. A forced candidate's kind cannot remove its exact eligibility or
+  never crosses a passive or source insertion; classification repair enforces the same
+  predicate. A forced candidate's kind cannot remove its exact eligibility or
   its mandatory behavioral exact duty. The model never returns bytes, citations, token IDs or
   obligation IDs. Existing kind-specific checks remain.
 - Exact source values stay as tagged raw-source scalars.
@@ -245,7 +231,7 @@ Where a parser can decide mechanically, the engine extracts facts before involvi
   Markdown-rendered or Unicode-normalized values. Syntax identifies form, not meaning:
   a fenced block may be required exact output or illustrative `code_sample`.
 - Existing claim/citation joins revalidate extractor identity and exact source spans
-  for live assembly and persisted readback, without a separate token registry.
+  for live assembly, without a separate token registry.
 - Eligibility is not relevance, semantic approval or an operational capability.
 - The model classifies candidates whose relevance is not forced by the admitted
   chunk outcome; ADR 0022 constructs the forced cases and empty collections.
@@ -268,7 +254,7 @@ This sequence is normative; an orchestrator must require the typed evidence from
 10. Under [ADR 0022](../decisions/0022-native-reference-phase-handoffs.md), as amended by [ADR 0024](../decisions/0024-native-exact-token-authority.md), validate dispositions before requesting signals, and signals before requesting conflict explanations, which are not requested when no conflict group exists: the empty answer is the only admissible one, so the engine constructs it with no provider origin (ADR 0022 "Forced conflicts answer"). Native code supplies preserved-token retained/direct-duplicate entries by exact bytes and earliest original claim ordinal, so every distinct byte sequence is retained; source and semantic kind do not change byte equality, and every original identity, citation and obligation survives. Models dispose only extracted semantic claims. Token IDs are not model disposition subjects, relationship targets or conflict members. Each phase receives native validated prerequisite facts, bound to the exact current assignment. Models select semantic conflict groups once; native code expands reciprocal edges without transitive closure. Models explain conflicts through native group handles, without copying membership, one explanation and one conflict kind for each declared group (response admission binds the group IDs as exact members and corrects a repeat or an omission with the whole assignment; ADR 0022 "Conflict groups"). Native code adds mandatory singleton projections for every preserved-token occurrence, including duplicates. Summary semantic response order precedes native token statements in partition claim order; model local keys and token metadata are absent. Response admission binds one disposition to every assigned semantic claim and corrects an omitted or repeated one with the whole assignment ([ADR 0046](../decisions/0046-complete-dispositions-at-admission.md)); response admission also rejects a conflict group that lists a claim the response disposes other than `conflicting` and corrects it with the whole assignment (ADR 0046 Decision 7; a `conflicting` claim in no group stays a later block); full closed-proposal validation still requires authorized IDs, total dispositions, matching signal content and valid conflict joins, and a gap reaching it is an engine failure, not a repair target.
 11. Build/validate the canonical claim ledger; assign engine conflict/signal IDs; and build canonical `SourceConflict`/`ReferenceSignal` records. Before anything reads them, apply each accepted conflict answer as the answered reconciliation ([`apply-clarification-answers`](actions/13-03-references.md#applyclarificationanswersaction-apply-clarification-answers), [ADR 0025](../decisions/0025-clarification-answer-authentication.md)), then validate reconciliation completeness. Current-spec claim dispositions refer to open-question signals by `signalId`.
 12. Build the manifest from the ordered inventory and exactly one final entry variant per source; validate that every inventory entry and decoded block has a final accounting state, both budget ledgers are closed, every source map is complete, and every passive/claim/context join resolves. Assemble and fully validate the immutable `ReferenceSnapshot` candidate before deciding its next branch.
-13. If source review establishes genuine behavior-changing source conflicts that remain unresolved, deterministically create or reuse exactly one conflict-bound `SNN` for every unique clarification subject (§16.2), render each conflict as a select-one form with one option per claim, keyed by the claim's cited lines and labelled with its quotation ([13.5](actions/13-05-artifacts-rendering-traceability.md#buildrequiredauthorityclarificationneedsaction-build-required-authority-clarification-needs)), and use one `SpecificationClarificationPauseEntries` variant to validate and publish under §§23.2 and 25 the conflict-bearing snapshot, current authorities, complete clarification-set transition, complete controlled-form set, reference view, and `spec_clarification_pending` state. Snapshot-local conflict/claim/citation IDs are binding data, not clarification subject identity or option keys. No completed feature brief or specification authority is persisted; ADR 0017 additionally publishes the validated incomplete `spec.md` projection alongside the pending state. A closed authenticated response is accepted in memory, applied only to the conflict of the same subject in a fully and independently recaptured successor reconciliation (step 11, §16.5), and published only with the run's own publication (ADR 0025); full accounting, set reconciliation, and snapshot validation run again. Otherwise generate/validate the specification, rebuild the current `SpecificationProvenanceState.claimDispositions`, and persist bootstrap-authority/request/passive-literal-registry/acknowledgement/reference/provenance/spec/views/workflow state with the complete successful Specify output.
+13. If source review establishes genuine behavior-changing source conflicts that remain unresolved, deterministically create or reuse exactly one conflict-bound `SNN` for every unique clarification subject (§16.2), render each conflict as a select-one form with one option per claim, keyed by the claim's cited lines and labelled with its quotation ([13.5](actions/13-05-artifacts-rendering-traceability.md#buildrequiredauthorityclarificationneedsaction-build-required-authority-clarification-needs)), and use one `SpecificationClarificationPauseEntries` variant to validate and publish under §§23.2 and 25 the complete clarification-set transition, the complete controlled-form set and the validated incomplete `spec.md` projection (ADR 0017). Snapshot-local conflict/claim/citation IDs are binding data, not clarification subject identity or option keys. No completed feature brief or specification authority is published. A closed authenticated response is accepted in memory, applied only to the conflict of the same subject in a fully and independently recaptured successor reconciliation (step 11, §16.5), and published only with the run's own publication (ADR 0025); full accounting, set reconciliation, and snapshot validation run again. Otherwise generate/validate the specification, rebuild the current `claimDispositions` projection, and publish `spec.md`, the clarification forms and the clarification state with the complete successful Specify output.
 
 `README.md` is flagged as an organizer for presentation, but its claims remain peer authoritative. A conflict with a sibling is treated like any other authoritative conflict.
 
@@ -374,7 +360,7 @@ candidate defect; repair cannot invent source precedence or force a positive ver
 
 ### 16.5 Human correction without editing generated views
 
-`reference-context.md` remains read-only, but its semantic extraction is correctable. A user submits discriminated `ReferenceFeedback` through the API/CLI against the current `referenceStateId`; each intent admits exactly one compatible block, chunk, claim, or token target. `ValidateReferenceFeedbackTargetAction` proves the complete discriminated join before any change.
+The semantic extraction is correctable. A user submits discriminated `ReferenceFeedback` through the API/CLI against the current `referenceStateId`; each intent admits exactly one compatible block, chunk, claim, or token target. `ValidateReferenceFeedbackTargetAction` proves the complete discriminated join before any change.
 
 - `reextract_block` loads the snapshot-owned block bytes, reproduces its chunking under the recorded workflow-operation/chunker contract (or diagnoses an unavailable version), assigns the new snapshot's chunk IDs, and uses the same configured extraction composition per reproduced chunk with bounded feedback. It requires exactly one complete assembled outcome per chunk and rederives the block status; no block-shaped model call exists.
 - `add_claim` uses the existing selected-unit request/merge boundary only for the named chunk. Its output is exactly one `ReferenceClaimProposal` with chunk-bounded citations; it does not invoke whole-chunk composition or replace unrelated claims/classifications. Normal citation/claim validation, ID assignment, canonical build, reconciliation, and accounting apply. Generic feedback is never parsed into a canonical claim by an action.
@@ -426,8 +412,8 @@ contracts under §12.7.
   unprotected historical key reuses that ID, a protected user closure invokes the Section 23.2
   blocking rule, and exact absence permits a new `SNN` allocation.
 - Allocation and resolution IDs are threaded in canonical key order through one prospective
-  ledger that remains execution-private until the complete set transition, registry, views,
-  reference snapshot, and workflow revision commit.
+  ledger that remains execution-private until the complete set transition, registry and views
+  commit.
 - If any builder or validator fails first, the whole candidate and prospective ledger are
   discarded; because no ID/path/form/log/diagnostic/model/adapter boundary observed the
   candidate, the unchanged durable ledger may deterministically reselect the same next ordinal.
@@ -440,7 +426,7 @@ contracts under §12.7.
   `editableRegions: []`.
 
 - When the expected open-key set is nonempty, prepare the complete clarification registry,
-  controlled forms, current supporting reference authority and pending state under §23.2.
+  controlled forms and incomplete `spec.md` under §23.2.
 - Validate exact subject coverage and all protected-input preconditions before writing.
 - An empty open-key set exposes no submittable form; retain historical closed forms and continue
   regenerating Specify in memory.
@@ -467,18 +453,8 @@ Bootstrap changes with `earliestOwner: specify` and
 `dominantImpact: reference_ingestion` use the same flow. Retain all classified
 invalidation and logging-transition obligations; no candidate bootstrap handle
 is persisted as a continuation. A failed write may leave already-replaced files,
-but cannot establish new successful completion or bypass protection.
+but cannot leave the run reported successful or bypass protection.
 
 - Initial content grounded through the engine-held feature brief receives `origin:
   reference_derived_feature_brief`, the engine-assigned request ID, and the exact claim/citation
   union from the mandatory snapshot; it never pretends to be an independent user request.
-- A later user-authored spec record that lacks reference support requires an authenticated
-  acknowledgement event.
-- The engine assigns the acknowledgement ID and persists the actor/authentication context,
-  feature ID, fixed/allocated record key, exact `BusinessContentIdentity`, intent, and time in
-  the next `SpecificationAcknowledgementState`.
-- Only after its validator resolves that event may `BuildUserAuthoredProvenanceAction` record
-  `origin: user_authored`; a caller cannot fabricate an acknowledgement scalar, claim, or
-  citation.
-- Project policy decides whether such records are allowed or whether re-attribution to a real
-  snapshot claim/citation is mandatory.

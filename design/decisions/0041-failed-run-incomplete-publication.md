@@ -3,10 +3,9 @@
 - **Status:** Accepted, on hold since 30 October 2026. The engine builds none of its
   publication. Built already: the E2E report's incomplete-publication member, which stays
   null, and the runner's terminal-rejection classes that its publish rules read. It binds
-  nothing further until the user resumes it: until then failed and blocked runs publish nothing. It takes the
-  next `specification-state` version when it resumes.
+  nothing further until the user resumes it: until then failed and blocked runs publish nothing.
 - **Date:** 2026-10-26
-- **Decision authority:** User decisions, 26, 27, 29 and 30 October and 28 November 2026
+- **Decision authority:** User decisions, 26, 27, 29 and 30 October and 28 and 30 November 2026
 - **Amends (when resumed):**
   - [ADR 0009](0009-atomic-workflow-execution.md): "Candidate outputs remain private
     until whole-workflow validation permits publication", for the validated content of
@@ -21,7 +20,7 @@
     fatal to model work, but publishes this projection;
   - §3.3 (invariant on failed publication), §12.8.1 (the terminal-error rows), §17,
     §22.6 (uncorrectable JSON/schema rejection), §23.2 and §25 (the published set),
-    §24 (the next `specification-state` version), §27 and F0002 (the `run.incomplete_published`
+    §27 and F0002 (the `run.incomplete_published`
     event), §31.15, F0100 §5.5, the [E2E harness](../harness/e2e.md) and the §32 index;
   - §23.2 ("blocked … executions publish no new specification") and the §12.8.1
     administrative-block row, for blocked runs;
@@ -87,24 +86,23 @@ incomplete specification when a run pauses for clarification.
      them, as ADR 0017's view already does.
    - Checks over the whole specification (coverage, cross-record rules) didn't
      run. The output says so and claims no result for them.
-3. **It is marked incomplete.** Rendering is deterministic from stored state.
+3. **It is marked incomplete.** Rendering is deterministic from the run's validated
+   candidate.
    - `spec.md` carries, under its title (Decision 7.8),
      `**Status: Incomplete — the run failed.**` or
      `**Status: Incomplete — the run was blocked.**`, then one sentence naming the step
      and its diagnostic. Each section the run didn't produce
      shows that it wasn't generated.
-   - `reference-context.md` has a "Run status" section with the step, the diagnostic,
-     the units not produced and the checks that didn't run or didn't pass.
+   - The status section of `spec.md` also lists the units not produced and the checks
+     that didn't run or didn't pass.
 4. **It is logged.** After the failure or block events, the runner emits one warning
    `run.incomplete_published`, with the diagnostic code, before the publication writes.
    Its logging rejection prevents publication.
 5. **It stays a failure or a block.**
    - The workflow outcome stays `failed`, `blocked` or `invalid` (Decision 7.1), and the
      executable exits nonzero.
-   - A new `spec_incomplete` workflow-state variant, with a closed cause (`failed`,
-     `blocked` or `invalid`, Decision 7.1), is written last by the shared writer. Like
-     ADR 0017's pending state, it replaces any earlier completion authority, so Plan and
-     later stages stay blocked.
+   - The published `spec.md` is marked incomplete and the completed reader rejects it
+     (Decision 8.3), so Plan and later stages stay blocked.
    - It is never resumed. The next run starts again from `start` and revalidates
      current inputs.
    - Publication-write failures keep ADR 0009's failure rule.
@@ -142,7 +140,7 @@ incomplete specification when a run pauses for clarification.
 7. **Implementation decisions.** They settle what Decisions 1–6 left
    open and amend nothing above.
    1. **`invalid` stays `invalid`.** The engine returns the original outcome unchanged.
-      The closed `spec_incomplete` cause and the publication terminal outcomes are
+      The publication terminal outcomes are
       `failed`, `blocked` and `invalid`; an `invalid` run's status line reads like a
       failed run's.
    2. **Eligible terminals.** Any eligible terminal after the snapshot validated, except
@@ -174,15 +172,9 @@ incomplete specification when a run pauses for clarification.
       failed.**` or `**Status: Incomplete — the run was blocked.**`, followed by one
       sentence naming the authored step ID and the diagnostic code. A section the run
       didn't produce reads "Not generated." Without a produced title the H1 is the
-      feature ID. `reference-context.md` gains `## Run status`.
-   9. **State content.** `spec_incomplete` keeps the specification ID ledger and the
-      record-ID counters (as ADR 0017's pending state does), and stores the step, the
-      diagnostic, the units not produced and the checks that didn't run, so rendering
-      comes from stored state.
-   10. **The published set.** `spec.md`, `reference-context.md` and the workflow state,
-       written last; no clarification files. The CLI prints the same set.
-   11. **Pending failure subjects.** A runner rejection is one typed pending failure
-       subject, which the incomplete prepared output must carry.
+      feature ID.
+   9. **Pending failure subjects.** A runner rejection is one typed pending failure
+      subject, which the incomplete prepared output must carry.
 8. **Design details.**
    1. The failure line names the full authored step path, such as
       `generate/records/gen/request`.
@@ -209,8 +201,8 @@ incomplete specification when a run pauses for clarification.
 
 ## Consequences
 
-- **Persistence.** `specification-state` advances for the new variant. Earlier
-  states reject without migration. Workflow definitions advance to `workflow/v2`; a
+- **Persistence.** The failed run publishes `spec.md` only, with no clarification file
+  and no state. Workflow definitions advance to `workflow/v2`; a
   project holding a copied `workflow/v1` definition must replace it.
 - **Risks.**
   - The outcome-ledger policy lets publication run while failures are pending. It stays
@@ -220,8 +212,8 @@ incomplete specification when a run pauses for clarification.
 - **Evidence.** A failed or blocked run with an incomplete publication is still a failed workload
   under AGENTS.md's evidence rules. Its incomplete specification is not scored, as for
   ADR 0017's pending view, and the E2E report records the published incomplete set.
-- **Overwrites.** A failed run now replaces `spec.md` and `reference-context.md`, as a
-  clarification pause already does.
+- **Overwrites.** A failed run now replaces `spec.md`, as a clarification pause already
+  does.
 - **Tests.**
   - Each publishing failure class, and a blocked run, publishes the incomplete set with
     its status, step and diagnostic, and the run still ends `failed`, `blocked` or
@@ -241,6 +233,6 @@ incomplete specification when a run pauses for clarification.
     failure-output branch.
   - `run.incomplete_published` is logged once; a logging rejection prevents
     publication.
-  - The `spec_incomplete` state blocks Plan, replaces earlier completion authority,
-    reads back and validates, and isn't resumed.
-  - Identical state renders identical bytes.
+  - The incomplete `spec.md` is rejected by the completed reader, so Plan stays blocked,
+    and the run isn't resumed.
+  - Identical input renders identical bytes.

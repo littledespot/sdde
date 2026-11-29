@@ -12,7 +12,7 @@ pub const Adapter = Writer(files.replace);
 
 /// A recheck or open that cannot complete reports a changed output, and a write that cannot complete a failed
 /// write; a cancellation is neither. What a cancelled write leaves on disk is the failed write's: files already
-/// replaced stay, and no completion marker is written.
+/// replaced stay, and the run is not reported successful.
 fn outputChanged(err: anyerror) output.Error {
     return if (directories.isCancellation(err)) error.Cancelled else error.OutputChanged;
 }
@@ -50,14 +50,6 @@ pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
             var reader: source.Adapter = .{ .io = self.io, .project_root = self.project_root, .active_feature = self.active_feature };
             const initial = reader.captureBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
             if (!output.sameCapture(prepared.prior, initial)) return error.OutputChanged;
-            if (prepared.prior_workflow_state == .captured) {
-                const current = reader.captureWorkflowStateBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
-                if (!output.sameBytes(prepared.prior_workflow_state.captured, current)) return error.OutputChanged;
-            }
-            if (prepared.prior_actor_evidence == .captured) {
-                const current = reader.captureActorEvidenceBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
-                if (!output.sameBytes(prepared.prior_actor_evidence.captured, current)) return error.OutputChanged;
-            }
             const specs = (directories.openObserved(self.io, self.project_root, binding.paths.specs, binding.specs_observation) catch |err| return outputChanged(err)) orelse
                 (directories.ensure(self.io, self.project_root, binding.paths.specs) catch |err| return outputWriteFailed(err));
             defer specs.close(self.io);
@@ -68,8 +60,6 @@ pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
             defer feature.close(self.io);
             observed.observation = .{ .directory = directories.inspectReadable(self.io, feature) catch |err| return outputWriteFailed(err) };
             var expected = prepared.prior;
-            // The registry bytes the output expects on disk: the prior ones until the registry is written, then its own.
-            var expected_registry: ?[]const u8 = if (prepared.prior_actor_evidence == .captured) prepared.prior_actor_evidence.captured else null;
             for (prepared.files) |file| {
                 // Whole controlled-input set, not just the file being replaced.
                 const current = reader.captureBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
@@ -82,14 +72,6 @@ pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
                 // Recheck after directory preparation, immediately before replacement.
                 const fresh = reader.captureBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
                 if (!output.sameCapture(expected, fresh)) return error.OutputChanged;
-                if (prepared.prior_workflow_state == .captured) {
-                    const current_state = reader.captureWorkflowStateBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
-                    if (!output.sameBytes(prepared.prior_workflow_state.captured, current_state)) return error.OutputChanged;
-                }
-                if (prepared.prior_actor_evidence == .captured) {
-                    const current_registry = reader.captureActorEvidenceBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
-                    if (!output.sameBytes(expected_registry, current_registry)) return error.OutputChanged;
-                }
                 var condition: files.Expected = .any;
                 if (file.target == .form) {
                     condition = .absent;
@@ -102,17 +84,12 @@ pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
                     };
                 } else if (file.target.artifact == .clarification_state) {
                     condition = if (fresh.state) |bytes| .{ .exact = bytes } else .absent;
-                } else if (file.target.artifact == .workflow_state) {
-                    condition = if (prepared.prior_workflow_state.captured) |bytes| .{ .exact = bytes } else .absent;
-                } else if (file.target.artifact == .actor_evidence) {
-                    condition = if (prepared.prior_actor_evidence.captured) |bytes| .{ .exact = bytes } else .absent;
                 }
                 replace_file(self.io, a, parent, std.fs.path.basename(path.root_relative), condition, file.bytes) catch |err| return outputWriteFailed(err);
                 switch (file.target) {
                     .artifact => |kind| switch (kind) {
                         .clarification_state => expected.state = file.bytes,
-                        .actor_evidence => expected_registry = file.bytes,
-                        .specification, .reference_context, .workflow_state => {},
+                        .specification => {},
                     },
                     .form => |id| {
                         var next: std.ArrayList(c.FormCapture) = .empty;
@@ -170,7 +147,6 @@ const ActivatedFixture = struct {
         const paths = try artifacts.resolveFeaturePaths(allocator, binding.paths, selected);
         var reader: source.Adapter = .{ .io = io, .project_root = project };
         const prior = try reader.captureBound(binding, allocator, before, paths);
-        try std.testing.expect((try reader.captureWorkflowStateBound(binding, allocator, before, paths)) == null);
         const specs = try directories.ensure(io, project, specs_path);
         defer specs.close(io);
         const feature = try directories.ensure(io, specs, feature_name);
@@ -189,12 +165,10 @@ const ActivatedFixture = struct {
             .feature = self.current,
             .paths = self.paths,
             .prior = self.prior,
-            .prior_workflow_state = .{ .captured = null },
             .files = &.{
                 .{ .target = .{ .artifact = .specification }, .bytes = "# Supported specification\n" },
-                .{ .target = .{ .artifact = .reference_context }, .bytes = "# Reference context\n" },
                 .{ .target = .{ .form = .{ .stage = .spec, .ordinal = 1 } }, .bytes = "Open clarification\n" },
-                .{ .target = .{ .artifact = .workflow_state }, .bytes = "Validated state\n" },
+                .{ .target = .{ .artifact = .clarification_state }, .bytes = "Clarification state\n" },
             },
         };
     }
@@ -217,12 +191,10 @@ test "registered output and input readers consume only the activated feature ide
             const active = active_directory.capability(fixture.owner);
             var reader: source.Adapter = .{ .io = io, .project_root = project.dir, .active_feature = active };
             try std.testing.expect(output.sameCapture(fixture.prior, try reader.captureBound(fixture.binding, a, fixture.current, fixture.paths)));
-            try std.testing.expect((try reader.captureWorkflowStateBound(fixture.binding, a, fixture.current, fixture.paths)) == null);
             var writer: Adapter = .{ .io = io, .project_root = project.dir, .active_feature = active };
             var prepared = fixture.prepared();
             if (present != .both) {
                 try std.testing.expectError(error.FeatureInputUnavailable, reader.captureBound(fixture.binding, a, fixture.before, fixture.paths));
-                try std.testing.expectError(error.FeatureInputUnavailable, reader.captureWorkflowStateBound(fixture.binding, a, fixture.before, fixture.paths));
                 prepared.feature = fixture.before;
                 try std.testing.expectError(error.OutputChanged, writer.publishBound(fixture.binding, a, prepared));
                 prepared.feature = fixture.current;
@@ -271,7 +243,7 @@ test "activated publication rejects changed roots features and physical director
         var writer: Adapter = .{ .io = io, .project_root = project.dir, .active_feature = active };
         try std.testing.expectError(error.OutputChanged, writer.publishBound(binding, a, prepared));
         try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, fixture.paths.get(.specification).project_relative, .{}));
-        try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, fixture.paths.get(.workflow_state).project_relative, .{}));
+        try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, fixture.paths.get(.clarification_state).project_relative, .{}));
     }
 }
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-19
-- **Decision authority:** User decisions, 19 September 2026 to 21 November 2026. Higher
+- **Decision authority:** User decisions, 19 September 2026 to 30 November 2026. Higher
   input token counts are acceptable; existing execution-budget enforcement remains.
 - **Amends:** §§6, 12, 14, 16.4, 22 and 28 for configured response composition;
   ADRs 0012–0013 retain request, resource and compiler ownership.
@@ -368,18 +368,18 @@ A future feedback API's whole-chunk re-extraction must use this composition;
 `add_claim` remains exactly one authorized claim with citations. This decision
 does not authorize that API or a second extraction path.
 
-### Persisted contract readiness
+### Contract readiness
 
 §12.7 derives extraction-contract metadata from the existing
-compiled graph/schema/composition and native partition identity. The canonical
-snapshot writer records this comparison evidence; state readback and publication
-resolve it against the current validated registry. Exact content and identities must
+compiled graph/schema/composition and native partition identity. The run's reference
+snapshot records this comparison evidence; snapshot validation resolves it against the
+current validated registry. Exact content and identities must
 match, including part-operation parameters and composition dependencies. Missing or
 changed authority rejects with `REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE`.
 
 No separate partition configuration, schema copy used as authority, provider
-checkpoint or recovery store is introduced. Readback retains full native validation;
-a fresh invocation starts at `start`. The native-to-part feedback API remains
+checkpoint or recovery store is introduced. Snapshot validation retains full native
+checks; a fresh invocation starts at `start`. The native-to-part feedback API remains
 separately deferred.
 
 This example does not limit the mechanism. Conformance must also demonstrate
