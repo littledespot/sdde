@@ -5,17 +5,15 @@ Part of the [proposed design](../design.md#24-state-sequence-and-recovery-withou
 
 ### 24.1 Workflow state
 
-- The selected workflow execution carries current state in memory, but crash/restart authority
-  for the initial SDD suite is always persisted at the required `WorkflowCanonicalState`
+- The selected workflow execution carries current state in memory; the authority a later
+  execution of the initial SDD suite reads is always the published `WorkflowCanonicalState`
   singleton selected by the validated `WorkflowArtifactRegistry`.
 - The registry unambiguously binds `canonicalSpecsFeatureRoot` to `<paths.specs>/<featureId>`
-  for specification views/forms/logs, `canonicalEngineFeatureRoot` to
+  for specification views, forms and logs (`logs/`), `canonicalEngineFeatureRoot` to
   `<paths.workflows>/features/<featureId>` for engine-owned feature data, and
   `canonicalEngineStateRoot` to that engine root's `state/` child.
-- `WorkflowCanonicalState` resolves its state-root-relative child `workflow.json` beneath
-  `canonicalEngineStateRoot` (equivalently feature-relative `state/workflow.json`).
-- The exact result is `<paths.workflows>/features/<featureId>/state/workflow.json`; logs remain
-  beneath `<paths.specs>/<featureId>/logs/`.
+- `WorkflowCanonicalState` is `workflow.json` beneath `canonicalEngineStateRoot`:
+  `<paths.workflows>/features/<featureId>/state/workflow.json`.
 - The clarification state and the actor-evidence registry
   ([ADR 0025](../decisions/0025-clarification-answer-authentication.md)) are its siblings,
   `state/clarifications.json` and `state/actor-evidence.json`. A run that writes the registry writes it
@@ -31,24 +29,36 @@ Readback resolves current compiled authority and rejects missing or changed bind
 before model calls; it never executes persisted contract bytes.
 
 Completed and clarification-pending specification state share one versioned
-`specification-state` contract (currently v30,
+`specification-state` contract (currently v30;
 [ADR 0015](../decisions/0015-specification-principle-review.md),
 [ADR 0023](../decisions/0023-advisory-post-generation-review.md),
+[ADR 0025](../decisions/0025-clarification-answer-authentication.md),
 [ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decisions 3 and 7,
-[ADR 0048](../decisions/0048-engine-derived-specification-title.md) and
-[ADR 0025](../decisions/0025-clarification-answer-authentication.md), whose `clarification-state/v4` joins each
-response to the actor-evidence registry and whose answered reconciliation records the claims it kept in the
-reference snapshot) over canonical `specification/v8` content, in which
-an acceptance criterion holds a `given` only where its sources state a starting situation
-(ADR 0038 Decision 3), an edge case holds its own `given` and the ID of the acceptance criterion it links to, and
-readback checks the link against the candidate rule of ADR 0038 Decision 7, and the display name is native text
-that readback derives again from the captured sources (ADR 0048);
-stage discriminators distinguish the variants. Earlier versions reject without
-migration, aliases or a compatibility reader. The completed variant keeps the captured
-principle registry identity as its own `principle_registry` field, which the next
-run's capture reads as its prior registry. The pending variant retains reference and
-clarification data without claiming completed attributed content. Changed authority
-invalidates affected descendants through the stage rules below.
+[ADR 0048](../decisions/0048-engine-derived-specification-title.md)) over canonical
+`specification/v8` content. Stage discriminators distinguish the `specified` and
+`spec_clarification_pending` variants. Earlier versions reject without migration, aliases or a
+compatibility reader. Changed authority invalidates affected descendants through the stage
+rules below.
+
+- The specified variant holds the feature key, revision, `specified` stage, captured reference
+  sources, chunks, claims and citations, the exact compiled extraction-contract comparison
+  evidence (each part is the `request-model` step that makes its request, with that step's own
+  parameters), reconciliation and passive-literal records, the claims an applied answer kept,
+  the accepted brief, content and provenance, coverage, record-ID counters, the clarification
+  state and revision, and the captured principle registry identity as its own
+  `principle_registry` field, which the next run's capture reads as its prior registry.
+- The pending variant holds the current reference snapshot, the clarification binding and open
+  IDs and the prior ID ledger; it cannot supply completed attributed content.
+- Neither variant holds review evidence, a raw model response, a filesystem handle, runner state
+  or a saved continuation.
+
+- `clarification-state/v4` (ADR 0025) joins each response to the actor-evidence registry, and
+  the answered reconciliation records the claims it kept in the reference snapshot.
+- An acceptance criterion holds a `given` only where its sources state a starting situation
+  (ADR 0038 Decision 3). An edge case holds its own `given` and the ID of the acceptance
+  criterion it links to; readback checks the link against ADR 0038 Decision 7's candidate rule.
+- The display name is native text that readback derives again from the captured sources
+  (ADR 0048).
 
 - **Associations.** State stores required `source_group_ids` inside attributed
   values and shared-provenance records, with no persisted presentation roles and
@@ -81,7 +91,8 @@ It contains no content hashes or fingerprints. Preset IDs/versions and artifact 
 
 [View the Stage transition state machine sample](../code.md#stage-transition-state-machine).
 
-- Each in-progress execution can terminate as `blocked`, `failed`, or `cancelled`.
+- Each in-progress execution can terminate as `invalid`, `blocked`, `failed` or `cancelled`,
+  each distinct from completion; `needs_user` ends it in a clarification pause (below).
 - Generated definition state is committed before entering its review-pending state.
 - `planned` and `tasked` are entered only after approval tied to the exact current plan or
   task-definition ID.

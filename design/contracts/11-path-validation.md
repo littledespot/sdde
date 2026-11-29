@@ -111,8 +111,8 @@ Every generation unit follows the same pre-write loop:
 5. Invoke the bounded repair operation selected explicitly by the workflow, validate authorization/revision/scope, merge only that atomic replacement, and rerun the impacted validators followed by the complete unit validator set.
 6. Repeat only through the workflow-selected repair operation and within that
    exact operation instance's explicit compiler-validated `retry-limit`.
-   Exhaustion blocks with the last exact diagnostics; it never writes a
-   best-effort value or broadens scope.
+   Exhaustion is terminal under [§22.7](22-repair.md#227-repair-retry-limit-and-escalation)
+   with the last exact diagnostics; it never writes a best-effort value or broadens scope.
 7. Only a fully valid canonical unit may be merged. Only a fully valid canonical stage may be rendered, fully validated, and published.
 
 - A repair in specify cannot introduce a plan path; a task repair cannot rename a file; and an

@@ -16,15 +16,9 @@ Model and reference content are untrusted data:
 
 ### 26.2 Filesystem safety
 
-- reject absolute, drive, UNC, URI, traversal, NUL, and control-character paths;
-- use real-path containment and segment-aware root matching;
-- reject symlink escapes for reads and writes, then repeat target/ancestor identity checks at commit with descriptor-relative/no-follow operations or the supported platform equivalent;
-- deny VCS/engine/cache/generated roots by default;
-- separate create/update/replace/copy/delete semantics and validate expected target state;
+- every path-like value passes [§11](11-path-validation.md)'s ordered algorithm before any read or write: lexical rejection, real-path and segment-aware containment, symlink-escape rejection with commit-time no-follow identity rechecks, denied engine/VCS/cache/generated roots, and distinct create/update/replace/copy/delete intents with validated target state;
 - require explicit delete policy and task authorization;
-- reruns MUST overwrite their existing registered output files under Section
-  23.2 and MUST NOT overwrite user-closed clarification files or files outside
-  the selected workflow's authorized path set;
+- reruns follow [§23.2](23-rendering.md#232-workflow-reruns-and-protected-clarification-files);
 - enforce the whole-workflow output boundary in Section 25 without introducing transaction/recovery machinery.
 
 ### 26.3 Command safety
@@ -83,13 +77,14 @@ Model and reference content are untrusted data:
 | `TRACE` | `trace` / 10 | Debug capture plus the most verbose step/branch/scheduling, typed-key/ID, rule-ID, and bounded count detail. Credential redaction remains mandatory. |
 
 - An event is emitted iff the registry marks it ADR-required (`always`) or
-  `rank(event) >= rank(configured threshold)`. **ADR-required emission amendment
-  (user-approved, 28 October 2026):** an event an ADR requires to be logged
-  (`model.response_normalized`, `model.provider_stopped` and `model.runaway_resent`) is
-  emitted at every configured level, so no runaway is re-sent without its record.
-- The closed proof-of-concept `LogEventDefinitionRegistry` is exactly the table in F0002 Section
-  6.2 and owns every event's canonical level, `<event_type>/v1` template, field types, required
-  fields, and sensitivity classification.
+  `rank(event) >= rank(configured threshold)`. The ADR-required events,
+  `model.response_normalized`, `model.provider_stopped` and `model.runaway_resent`, are
+  therefore emitted at every configured level, so no runaway is re-sent without its record
+  (user decision, 28 October 2026).
+- The closed proof-of-concept event registry is exactly the table in F0002 Section 6.2: every
+  event's canonical level, `<event_type>/v1` template, fields and sensitivity. F0002 Section 3.3
+  names each one's owner (`LogEventDefinitionRegistry` for level, emission, template and
+  sensitivity; the `TelemetryFact` variants for fields).
 - Producers return typed facts without a level or message, so they cannot relabel an event or
   mark secret-bearing text public.
 - An event or field absent from that table is rejected; no caller, plugin, model, or
@@ -106,22 +101,24 @@ Every activated run writes beneath the spec being run, never into the editable s
 - They use a separate append-only workflow access class and are excluded from `spec.md`,
   generated views, workflow output-set membership, repository/reference discovery, model
   context, unexpected-project-change detection, and default artifact export.
-- A new run buffers bounded metadata during deterministic reference preactivation; only after a
-  new target's feature root is activated is that buffer flushed into its feature log.
-- A **new-target** preactivation failure has no feature/spec directory and therefore uses only
-  the process/emergency engine sink.
+- The feature stream starts at activation, after deterministic reference preflight
+  ([ADR 0018](../decisions/0018-debug-model-exchange-logging.md#production-activation-and-finalization));
+  a step that ends before activation is not logged. A **new-target** preactivation failure has
+  no feature/spec directory and therefore uses only the terminal result and the
+  process/emergency engine sink.
 - Under ADRs 0009 and 0018, an existing-target rerun also receives a fresh run/binding
   after preflight. Prior logs remain observations; a preactivation failure never
   revives a previous execution or reuses its logging authority. No model dispatch
   occurs before the current logging activation succeeds.
 
-- The event stream is metadata-only.
+- The event stream is metadata-only at every level, including `trace`.
 - It may contain only the registered IDs, enums, counts, durations, diagnostic codes, workflow
   model-operation/model-slot identities and token counts, command IDs/exit codes, and outcomes
   in F0002 Section 6.2.
-- It never contains diagnostic `message`/`actual`/`expected`, environment-variable values,
-  credentials, raw prompts, reference bodies, source code, patches, command output, or arbitrary
-  maps.
+- It never contains diagnostic `message`/`actual`/`expected` or other free text,
+  environment-variable values, credentials, raw paths, raw prompts or responses, reference
+  bodies, source code, file content, patches, command output, arbitrary caller text, or
+  arbitrary maps.
 - [ADR 0018](../decisions/0018-debug-model-exchange-logging.md) enables full request and
   response capture at `debug`/`trace`, including reference and code bodies.
   Higher thresholds emit metadata only; there is no direction/class configuration.
@@ -129,8 +126,12 @@ Every activated run writes beneath the spec being run, never into the editable s
   before dispatch and every available raw returned body before response parsing or disposal.
   Include failed/malformed attempts and separate retry attribution; a no-body failure retains
   a typed `transport_outcome` diagnostic distinct from actual `provider_body` bytes.
-  Preserve interrupted response prefixes as `partial_provider_body`, redacting them
-  before capture and retaining the original failure/cancellation semantics.
+  Preserve interrupted response prefixes, including those of cancellation and deadline
+  failures, as `partial_provider_body`, redacting them before capture and retaining the
+  original failure/cancellation semantics. Neither a diagnostic nor a partial prefix claims a
+  complete response.
+- Each exchange keeps its feature, run, workflow, request ID (derived from the current request
+  ledger), model operation, slot, direction and attempt.
 - Internal fragment classes retain body provenance. The `complete_body` class permits complete
   serialized model-facing bodies without parsing their semantic shape. Capture never converts
   these bytes into business authority.
@@ -142,16 +143,15 @@ Every activated run writes beneath the spec being run, never into the editable s
   contract; configured detectors remain unsupported under the compiler-owned policy.
 - Split sanitized content at UTF-8 boundaries into bounded fragments; never truncate or
   summarize it. Stable engine-owned fragment identities and ordering permit complete
-  reconstruction after redaction, including credentials spanning would-be chunk boundaries.
-  Invalid UTF-8 bodies use base64 with an encoding-tagged fragment ID rather than losing bytes.
-- Selected sanitized fragments are sorted by `promptBodyFragmentId` and each becomes one
-  scalar-only prompt pipe-delimited row; metadata and evidence vectors are not packed into
-  composite cells. Existing record/segment limits remain enforced and fail closed instead of
-  silently dropping any fragment.
+  reconstruction after redaction, including credentials spanning would-be chunk boundaries;
+  an invalid UTF-8 body loses no bytes. F0002 Section 6.3 owns each fragment's row: one scalar
+  prompt row per fragment in fragment-ID order, the tagged base64 form, and no row when no
+  fragment is selected.
+- Existing record/segment limits remain enforced and fail closed instead of silently dropping
+  any fragment.
 - Prompt rows retain their registry-owned `debug` severity and the ordinary level threshold.
   A response-capture failure still permits provider decoding
   and actual-usage accounting before blocking, never candidate release or further work.
-- Zero selected fragments produce zero prompt rows.
 - Every transient fragment handle is destroyed whether its row is emitted or filtered out.
 
 - `feature-log/v2` is the only feature-file format.
@@ -184,13 +184,8 @@ Every activated run writes beneath the spec being run, never into the editable s
   compatibility reader, dual writer, or historical conversion.
 - After release acceptance, adding or reordering a column requires a new contract version.
 
-- The exact PoC constants are F0002 Section 6.4: timestamp enabled; pipe-delimited file and
-  optional console output; 65,536-byte records; 8,388,608-byte segments; 16 segments per
-  feature/run/stream; 14-day retention; lower-level flush after 32 records or 1,000 monotonic
-  ms; 5,000-byte sanitized prompt chunks without an exchange truncation ceiling;
-  compiler-owned redaction with no configured additions; `error`
-  forced-flush threshold; and `block_new_work`.
-- These are compiler-owned constants rather than configurable values or defaults.
+- F0002 Section 6.4 owns the policy constants; they are compiler-owned constants rather than
+  configurable values or defaults.
 
 - The canonical dialect is UTF-8 without BOM, ASCII `|` delimiter, no quoting, and one LF after
   every heading, control, event, or prompt row.
@@ -211,8 +206,8 @@ Every activated run writes beneath the spec being run, never into the editable s
   ([ADR 0026, log-folder entries amendment](../decisions/0026-header-identity-log-retention.md#log-folder-entries-amendment--21-october-2026)).
 - One validated exclusive lock capability exists per `(featureId, runId, stream)` while a writer
   is inspecting, recovering, rotating, appending, pruning, or flushing.
-- Each acquisition makes one attempt with the compiler-fixed 2,000 ms deadline and no retry or
-  backoff.
+- Each acquisition makes one attempt within F0002 Section 6.4's fixed lock deadline, with no
+  retry or backoff.
 - Sequence is assigned after threshold/redaction and is ordering authority; a fresh run begins
   at one.
 - Timestamps are informational.
@@ -223,7 +218,7 @@ Every activated run writes beneath the spec being run, never into the editable s
   row before accepting an event/prompt row.
 - Before overflow the adapter fsyncs/closes the current segment with its `segment_trailer` row
   and creates the next zero-padded binding-local ordinal only while the total number of segments
-  for `(featureId, runId, stream)` remains within `rotation.maxSegments`.
+  for `(featureId, runId, stream)` remains within `maxSegments` (F0002 Section 6.4).
 - Thus retention cannot make room and identities/ordinals are never reused within a binding.
 - If the active segment cannot fit the record at the cap, the persist routine's rotation decision
   stops with `LOG_SEGMENT_LIMIT_EXHAUSTED`; no segment identity or rotation authorization is
@@ -241,18 +236,17 @@ Every activated run writes beneath the spec being run, never into the editable s
 - A missing, duplicate, malformed, or schema-mismatched heading/control row; misplaced or
   duplicate trailer; an interior malformed pipe-delimited row; wrong column count, run, stream,
   or workflow shortcode; sequence regression; alias; or permission failure is never skipped.
-- Retention runs after recovery and rotation; a single-use authorization selects closed segments
-  oldest-first by `(closedAtUtc, runId, ordinal)`, never the current segment. For prior runs,
-  ADR 0026 amends this order (below).
+- Retention runs after the current run's recovery and rotation and prunes only prior runs'
+  closed segments, each under a single-use authorization, in the order below; the current
+  run's sink has no prune facet.
 - This is the only authorized log deletion; recovery's tail truncation, and the one trailer that
   prior-run crash finalization writes after truncating a crashed run's tail, are the only other
-  destructive writes.
+  destructive writes. [13.9](actions/13-09-logging.md#prior-run-finalization-routine) owns the
+  finalization steps.
 - [ADR 0026](../decisions/0026-header-identity-log-retention.md) sets how a fresh run
-  finalizes and retains prior runs:
+  identifies and retains prior runs:
   - identity comes from each binding's first segment header;
   - every prior segment is validated, and a failure blocks rather than being skipped;
-  - each prior tail with a complete header row is closed under its run's own lock before
-    retention, and a tail torn before its header row was complete keeps its run whole;
   - a run with an active tail in either stream is kept whole until finalized;
   - groups are pruned one at a time under each run's own lock, in
     `(runId, bindingId, stream rank)` order;

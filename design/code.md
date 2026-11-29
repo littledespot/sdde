@@ -1,22 +1,8 @@
 # Deterministic SDD Engine contract and data-shape samples
 
 Illustrative companion to the [proposed engine design](design.md). Samples do
-not establish implemented behavior or override governing contracts.
-
-- **Identity:** the supplied feature directory identifies the feature
-  ([ADR 0010](decisions/0010-explicit-feature-directory.md)).
-- **Execution:** candidates are execution-local; each invocation starts at
-  `start`. No sample authorizes independent task commits, transaction storage,
-  checkpoints or restart recovery
-  ([ADR 0009](decisions/0009-atomic-workflow-execution.md)).
-- **Clarifications:** persistent identities and answers require current
-  applicability checks. Reruns replace registered outputs and unresolved forms;
-  user-closed forms remain byte-for-byte unchanged
-  ([§23.2](design.md#232-workflow-reruns-and-protected-clarification-files)).
-  Outstanding S/P/T clarifications prevent implementation.
-- **Model limits:** providers own per-call size limits; execution accounting uses
-  actual API-reported tokens ([ADR 0011](decisions/0011-provider-owned-request-limits.md)).
-  Samples add no local size ceilings or size-fit evidence.
+not establish implemented behavior or override governing contracts, accepted ADRs or the
+[§3.3 invariants](design.md#33-non-negotiable-invariants).
 
 **Notation:** `text` fences contain language-neutral SDDE contracts.
 
@@ -133,9 +119,7 @@ AppliedChildOutcome {
 ## 2. Capability-free node runtime
 
 Implemented as `NodeRuntime` in [pipeline.zig](../src/domain/pipeline.zig): one
-`status()` reporting `active` or `cancelled`, which carries the sample's
-cancellation token. Kept here, flagged: the native type
-has no `correlationContext` or `traceContext`.
+`status()` reporting `active` or `cancelled`.
 
 - The runtime carries no operation capabilities.
 - Orchestrators receive runner-owned child bindings; actions receive narrow ports.
@@ -297,7 +281,7 @@ Current native types and their governing documentation:
 
 | Contract | Native owner | Design owner |
 | --- | --- | --- |
-| Configuration | [config.zig](../src/domain/config.zig) | [F0001](features/F0001-SDDToolKitConfigService.md) |
+| Configuration | [config.zig](../src/domain/config.zig) | [§9](contracts/09-configuration.md) |
 | Configured path validation | [configured_path_policy.zig](../src/domain/configured_path_policy.zig) | [F0004](features/F0004-BootstrapRootRegistryService.md) |
 | Workflow definitions | [workflow_definition.zig](../src/domain/workflow_definition.zig) | [F0005](features/F0005-WorkflowDefinitionRegistryService.md) |
 | Compiled workflow registry | [workflow_registry.zig](../src/domain/workflow_registry.zig) | [ADR 0003](decisions/0003-generic-workflow-engine.md) |
@@ -306,9 +290,9 @@ Current native types and their governing documentation:
 | Request identity and handoff | [model_request_identity.zig](../src/domain/model_request_identity.zig), [model_request_handoff.zig](../src/domain/model_request_handoff.zig) | [ADR 0012](decisions/0012-workflow-owned-model-request.md) |
 | Feature directory and artifact paths | [feature_directory.zig](../src/domain/feature_directory.zig), [workflow_artifact_registry.zig](../src/domain/workflow_artifact_registry.zig) | [ADR 0010](decisions/0010-explicit-feature-directory.md) |
 | Log policy, columns and events | [log_policy.zig](../src/domain/log_policy.zig), [feature_log_format.zig](../src/domain/feature_log_format.zig), [log_event_registry.zig](../src/domain/log_event_registry.zig) | [F0002 §6](features/F0002-LogService.md#6-levels-and-content-safety) |
-| Typed text and exact values | [typed_text.zig](../src/domain/typed_text.zig), [structured_tokens.zig](../src/domain/structured_tokens.zig) | [F0100 §3.8](features/F0100-SpecWorkflow.md#38-exact-value-preservation) |
+| Typed text and exact values | [typed_text.zig](../src/domain/typed_text.zig), [structured_tokens.zig](../src/domain/structured_tokens.zig) | [§16.3](contracts/16-reference-ingestion.md#163-structured-facts-and-exact-tokens) |
 | Source identities and evidence | [reference_identity.zig](../src/domain/reference_identity.zig), [reference_evidence.zig](../src/domain/reference_evidence.zig) | [Design §16](design.md#16-reference-ingestion-and-normalization) |
-| Reconciliation | [reference_reconciliation.zig](../src/domain/reference_reconciliation.zig) | [F0100 §3.9](features/F0100-SpecWorkflow.md#39-reference-reconciliation-boundary) |
+| Reconciliation | [reference_reconciliation.zig](../src/domain/reference_reconciliation.zig) | [§16.4](contracts/16-reference-ingestion.md#164-semantic-extraction-flow) |
 | Specification and provenance | [specification_state.zig](../src/domain/specification_state.zig), [specification_provenance.zig](../src/domain/specification_provenance.zig) | [F0100 §5](features/F0100-SpecWorkflow.md#5-specmd-projection-contract) |
 | Clarification input and refresh | [clarification_inputs.zig](../src/domain/clarification_inputs.zig), [clarification_refresh.zig](../src/domain/clarification_refresh.zig) | [Design §23.2](design.md#232-workflow-reruns-and-protected-clarification-files) |
 | Publication | [workflow_output.zig](../src/domain/workflow_output.zig) | [Design §25](design.md#25-atomic-workflow-execution-and-output) |
@@ -577,23 +561,13 @@ ReferenceContextIR {
   openQuestions: ReferenceSignal<ReferenceSemanticText>[]
 }
 
+// subject and option keys derive from citationIds; an applied answer drops the conflict (ADR 0025)
 SourceConflict {
   conflictId,
-  subjectCoordinate: ReferenceConflictSubjectCoordinate,
   claimIds[],
   citationIds[],
-  optionContinuityKeys: {
-    claimId,
-    continuityKey: ReferenceConflictOptionContinuityKey
-  }[],
   kind: mutually_exclusive | precedence_missing | value_mismatch | scope_mismatch,
-  summary: ReferenceSemanticText,
-  resolution:
-    | { status: unresolved }
-    | { status: resolved, basis: user_decision, decisionId,
-        selectedClaimIds[], rationale: ReferenceSemanticText }
-    | { status: resolved, basis: source_precedence, precedenceRuleId,
-        selectedClaimIds[], rationale: ReferenceSemanticText }
+  summary: ReferenceSemanticText
 }
 ```
 
@@ -1258,15 +1232,13 @@ Diagnostic {
 
 ## 14. Engine configuration
 
-[F0001](features/F0001-SDDToolKitConfigService.md) and the
-[configuration schema](schemas/sddtoolkit-config.schema.json) own the single
-unversioned contract; [examples/.sddtoolkit.json](examples/.sddtoolkit.json) is a
-complete example. Implemented as `SDDToolKitConfig` in
-[config.zig](../src/domain/config.zig). [§9](contracts/09-configuration.md) owns
-its rules: closed immutable decoding, consumer-owned semantic validation, the exact
-invocation-directory file with no search or fallback, and slots without an
-output-token allowance. F0001's 1 MiB configuration-read guard is unrelated to
-provider-owned call limits.
+[§9](contracts/09-configuration.md) owns the single unversioned contract, which the
+[configuration schema](schemas/sddtoolkit-config.schema.json) documents;
+[examples/.sddtoolkit.json](examples/.sddtoolkit.json) is a complete example. Implemented
+as `SDDToolKitConfig` in [config.zig](../src/domain/config.zig). Its rules: closed
+immutable decoding, consumer-owned semantic validation, the exact invocation-directory
+file with no search or fallback, and slots without an output-token allowance. §9's
+1 MiB reader limit is unrelated to provider-owned call limits.
 
 See [§9.1](contracts/09-configuration.md#91-required-configuration-shape) for
 configured roots and engine-derived children,
@@ -1282,7 +1254,7 @@ Templates remain inert; `init` is outside the initial suite.
 
 Samples 15–20 illustrate proposed compiled policy concepts, not the current
 authored preset YAML. [F0003 §3](features/F0003-Toolchain.md#3-closed-loading-and-publication-contract)
-owns the accepted project/preset document shape, composition and safety gate.
+owns the implemented project/preset document shape, composition and safety gate.
 These examples do not add runtime fields or imply environment/parser/command
 features are implemented.
 
@@ -1784,15 +1756,13 @@ PipelineRunner
 │   └── Selected CompiledWorkflowGraph
 │       ├── YAML-named invocation operation through a runner-owned binding
 │       │   └── parser/validator child bindings when that contract composes them
-│       ├── selected-graph target-context setup binding when required
-│       │   ├── toolchain-preset registry/compilation actions
-│       │   ├── explicit feature-directory and selected-state validation
-│       │   ├── free-text principles ingestion/indexing actions
+│       ├── selected-graph setup steps when required (for example the
+│       │   `prepare-toolchain` and `prepare-inputs` stage actions)
 │       │   └── repository discovery actions
 │       └── follow typed transitions; each YAML-selected operation uses a runner-owned binding
-└── runtime logging lifecycle (runner observer; instrumentation-internal; ADR 0032)
+└── runtime logging lifecycle (runner observer; ADR 0032)
     ├── persist routine (validate, threshold/capture, sequence/serialize/rotate/append)
-    ├── prepare, close and retention routines
+    ├── prepare, close, prior-run finalization and retention routines
     └── failure routine (one bounded emergency record)
 
 Project workflow graphs are not registered in source. The compiler constructs
@@ -2236,9 +2206,8 @@ Lifecycle:
 
 The current Specify state format is owned by
 [specification_state.zig](../src/domain/specification_state.zig) and documented
-in [F0100 §3.12](features/F0100-SpecWorkflow.md#312-clarification-refresh-and-registered-publication).
-It must not be confused with the proposed multi-stage state in
-[Design §24.1](design.md#241-workflow-state).
+in [§24.1](contracts/24-workflow-state.md#241-workflow-state), beside the proposed
+multi-stage state it must not be confused with.
 
 Published state identifies the accepted content and its supporting source,
 claim, citation, clarification and provenance records. Reads revalidate current
@@ -2286,8 +2255,7 @@ level, emission, fields and sensitivity, is the
 [F0002 §6.2](features/F0002-LogService.md#62-levels-and-content-safety) table;
 F0002 §4 limits what a producer's fact may carry and §6.4 fixes the emergency line.
 It is implemented as `EventType` in [telemetry.zig](../src/domain/telemetry.zig)
-and [log_event_registry.zig](../src/domain/log_event_registry.zig), which don't meet that
-registry yet (SPEC01 "F0002 event registry").
+and [log_event_registry.zig](../src/domain/log_event_registry.zig).
 
 ---
 

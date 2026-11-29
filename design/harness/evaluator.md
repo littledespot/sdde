@@ -4,9 +4,8 @@ The evaluator sends captured requirements, a supplied specification and its rubr
 to the permitted Bedrock GPT-OSS-20B target, validates the returned judgments, and
 writes JSON/Markdown reports. The retained OpenAI adapter is tested offline only.
 It does **not** run Specify or require a deterministic definition of good prose.
-The [live E2E harness](e2e.md) does not call this evaluator: the `/evaluate-e2e`
-skill adjudicates a published E2E run ([R8](acceptance.md)), starting only as
-[AGENTS.md](../../AGENTS.md#testing-expectations) "Testing expectations" allows.
+The [live E2E harness](e2e.md) does not call this evaluator; a published E2E run is
+adjudicated under [R8](acceptance.md).
 
 ## Run
 
@@ -67,10 +66,10 @@ The internal test environment supplies the evaluation selection:
   `aws-bedrock` / `openai.gpt-oss-20b-1:0` for judging
   ([ADR 0029](../decisions/0029-bedrock-model-families.md#live-test-cost-policy)).
   Environment selection checks it before credentials are read, and shared live
-  composition checks it before constructing a provider adapter. Sonnet, Sol,
-  Haiku, Luna, direct OpenAI and other model IDs or aliases cannot reach a live request.
-  This development restriction supplies no default and does not restrict the
-  production engine's independent model catalogue.
+  composition checks it before constructing a provider adapter, so no other model ID,
+  alias or direct OpenAI selection reaches a live request. This development
+  restriction supplies no default and does not restrict the production engine's
+  independent model catalogue.
 
 ### Judge configuration
 
@@ -181,26 +180,27 @@ The internal test environment supplies the evaluation selection:
 - See OpenAI's [phase
   guidance](https://developers.openai.com/api/docs/guides/latest-model#phase-parameter).
 
-See [R8 development acceptance](acceptance.md) for critical vetoes, grader
-qualification, adjudication and the diagnostic run gate. Supplied-spec
-calibration retains raw scores while acceptance remains unresolved.
-
 ## Contracts and scoring
 
 - [contracts.zig](../../test/harness/contracts.zig),
   [configuration.zig](../../test/harness/configuration.zig),
   [openai.zig](../../test/harness/openai.zig) and
   [judgment.zig](../../test/harness/judgment.zig) own the closed native contracts.
-- Cases, rubrics and configuration use distinct `/v2` identifiers.
-  Reports use `evaluation-report/v8` with typed judgment and acceptance evidence.
+- The closed formats are `evaluation-case/v2`, `evaluation-rubric/v2`,
+  `evaluation-config/v2` and `evaluation-report/v8`. The report carries the raw
+  assessment, line-locator evidence, each attempt's purpose and diagnostic, the
+  resolved judge configuration with its Bedrock family, and explicit grader and
+  acceptance evidence with an always-unresolved decision
+  ([R8](acceptance.md#deterministic-mechanics)).
 - Unknown keys, duplicate keys/IDs, unsupported versions and invalid values reject;
   there are no compatibility readers.
-- A case declares its ID, source IDs/paths, rubric and grader-qualification paths.
+- A case declares its ID, source IDs/paths, rubric and required grader-qualification
+  paths.
 - One invocation selects one case; there is no case registry.
 
 - The rubric is the sole source of criteria, evidence guidance, integer score range,
   per-score anchors, positive integer weights, applicability permissions and optional
-  percentage threshold and nullable per-criterion critical minimum.
+  percentage threshold and a required, nullable per-criterion critical minimum.
 - No criterion wording is copied into code or the shared judge instruction.
 - The API's judgment schema is derived from the native result type rather than
   maintained as a second schema.
@@ -225,7 +225,8 @@ Every criterion must receive exactly one of:
     correction envelope through fixed probe diagnostics.
   - Evidence is `{document_id, first_line, last_line}`, inclusive and 1-based. The
     judge cites lines instead of copying text, because verbatim quotes from the
-    small judge drifted into paraphrase and could not be matched.
+    small judge drifted into paraphrase and could not be matched. An editor may show
+    an empty last line after a final newline; citing it is out of range.
 - All results need reasons and evidence linked to captured document IDs.
 - Source evidence is required.
 - Candidate evidence is also required unless the judge explicitly reports
@@ -251,28 +252,29 @@ For scored criteria, the percentage is:
 - Explicitly permitted non-applicable criteria are excluded from both sums.
 - Any uncertainty leaves the overall score unresolved; excluding every criterion also
   produces no score.
-- The stored score is not rounded before threshold comparison; the Markdown view
-  displays two decimal places.
-- A null rubric threshold means no pass/fail decision.
+- The stored score is unrounded; the Markdown view displays two decimal places.
+- R8 owns the [threshold and critical-minimum rules](acceptance.md#deterministic-mechanics)
+  and [grader qualification](acceptance.md#review-and-qualify-the-grader). The evaluator
+  retains raw scores and model failures as advisory facts; its acceptance decision
+  stays unresolved.
 - Neither a low score nor a missed threshold is an API failure.
 
 ### Initial rubric and calibration
 
 - The initial [Hello World
   rubric](../../test/e2e/wf-001-hello-world/node-vitest/rubric/spec.json) is an
-  **uncalibrated draft**: 0–4 integer anchors, equal weights, 80% threshold, critical minima 3/4 and no
-  non-applicable criteria.
-- These are visible rubric-author choices, not engine defaults or approved release
-  policy.
+  **uncalibrated draft**: 0–4 integer anchors, equal weights and no non-applicable
+  criteria. Its 80% threshold and 3/4 critical minima state
+  [R8](acceptance.md#accepted-policy)'s accepted development policy explicitly in the
+  rubric; none of these is an engine default or release policy.
 - Its seven criteria address startup, exact greeting, UTC date/time, grounding,
   clarity/testability, organization and proportionate business scope.
 - It does not demand Node/Vitest implementation details, invented entities or filler for
   empty sections.
 
-- The calibration panels (`test/integration/fixtures/*/calibration/panel.json`;
+- The calibration panels (`test/integration/fixtures/**/calibration/panel.json`;
   [R8](acceptance.md#review-and-qualify-the-grader)) use this same evaluator and
-  rubric; reviewer expectations are not included in judge inputs. Human review and
-  live calibration are tracked in SPEC01 H3.
+  rubric; reviewer expectations are not included in judge inputs.
 
 ## Attempts and failures
 
@@ -396,14 +398,14 @@ For scored criteria, the percentage is:
 - It never claims to have generated that file.
 - A capture's provenance is `supplied` (`not_run`, no execution or models) or
   `live_generation` (`completed`, with an execution identity and each configured
-  slot/provider/model in `generation.models`). No other origin or status has a
-  producer, and both reject.
+  slot/provider/model in `generation.models`). Any other origin, or any other status
+  for an origin, rejects.
 - The E2E harness records live identity in its captured adjudication inputs; it does
   not grade them.
 - Full workflow execution and its failure reports are not implemented by this entry
   point.
 
-- To regrade, explicitly supply the retained candidate and corresponding source/ rubric
+- To regrade, explicitly supply the retained candidate and corresponding source/rubric
   copies as a new invocation.
 - There is no automatic latest-file selection, generation rerun or
   report-as-workflow-authority import.

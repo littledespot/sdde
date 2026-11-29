@@ -146,7 +146,7 @@ ADR 0047 has reached source review. `specification_authority.projectRecords` no 
 story; the story's required-authority policy, slot, clarification question and packet-guidance
 purpose are deleted. Defect: `2026-11-02T09-15-31Z` ended `workflow_invalid` when readiness
 filed the story purpose as a `candidate_omission`. **Q12 closed 7 November 2026.** Not
-recommended: a typed obligation-strength field (07-domain-representations.md:158 forbids a
+recommended: a typed obligation-strength field (07-domain-representations.md:142 forbids a
 duplicate modality field; making it matter needs a word check or engine-rendered modal text).
 
 ## Q8 D8.3. One piece of evidence is one claim
@@ -184,7 +184,7 @@ beyond those named.
 - **Alias:** `parseOutcome` (`validate_workflow_definition_schema.zig`) matches a closed
   spelling table, so `needs_user` and `end.needs_user` reject as
   `WorkflowDefinitionSchemaInvalid`; fixtures author `needs-user`. `end.more` is rejected by the
-  compiler, which `smoke.zig` pins (14-orchestration.md:100).
+  compiler, which `smoke.zig` pins (14-orchestration.md:93-94).
 - **String kind:** a `[]const u8` member never decodes from an array of byte values. The engine
   decoders use `strict_json`: `decodeAuthored` for a document a user writes (a member with a
   default may be omitted, a present member keeps its wire kind, a defaulted optional is absent
@@ -243,8 +243,8 @@ that every exemption at the wire is a validator delete.
   **It stands** (decided 20 November 2026, user: "update the documentations with the above
   recommendations"):
   - the first record under a skill version counts and no later one under that version is applied
-    (design/harness/acceptance.md:88-91);
-  - the run directory is gone, and only the build that made it reads its v14 report (e2e.md:618-620);
+    (design/harness/acceptance.md:87-90);
+  - the run directory is gone, and only the build that made it reads its v14 report (e2e.md:583-585);
   - the run fails either way, and it is in no reference set.
 - **v15, implemented 7 November 2026** (user: "implement items 1 and 2"): `spec-e2e-report/v15`
   and `baseline-acquisition/v12` carry ADR 0047's source-catalogue reasons and `issue`, the
@@ -299,7 +299,7 @@ trigger fired:** scored under `fece255e…`, both 22 November hello-world runs w
 and 85.71% became 82.14% each), and the committed-build run `2026-11-28T22-20-38Z` had filed the same two (75.0%,
 `threshold_failed`). Under `8bfc3cd3…` all three score 89.29% and pass, with lost 0 and two story-only `ambiguity` each (the
 evening run also keeps its wording `ambiguity`, the "typing" echo). The evening run's new adjudication,
-`evaluations/adjudications/adjudication-ed604f7e…`, supersedes the one under `8b7e48b1…` (acceptance.md:96-97); the earlier
+`evaluations/adjudications/adjudication-ed604f7e…`, supersedes the one under `8b7e48b1…` (acceptance.md:95-96); the earlier
 directory is kept as evidence. The other eight runs of the evening set filed no `lost_source_requirement`; they were not
 re-scored and keep their `8b7e48b1…` scores. The reference's records are `adjudication-record.8bfc3cd3-unapplied.json`
 (their run directories are gone), beside `adjudication-record.fece255e-unapplied.json`, which keeps the pre-ruling scores as
@@ -1618,7 +1618,7 @@ moved.
   2. ADR 0033's choices 2-3 are confirmed: the 13 owners, source omission's merges split in two. `owner` is
      checked against native facts, at compilation where the variant's required keys prove it, otherwise by a
      terminal runner rejection with a closed diagnostic. It selects no policy, scope or defect identity.
-  3. Choices 4-5 are confirmed (already in 22-repair.md:15-19 and :709-712): a "compiled operation" is the
+  3. Choices 4-5 are confirmed (already in 22-repair.md:15-18 and :713-716): a "compiled operation" is the
      compiled step instance; §22.1's "distinct" means authorization categories and owners, not operation IDs.
   4. Choices 7-8 are confirmed: all Specify owners convert in one change on offline evidence; one live set
      follows landing only on the user's go-ahead (ADR 0033 choice 6 is moot).
@@ -2074,7 +2074,7 @@ publishes nothing.
   no code"; an unsupported assertion is a typed clarification admitted under §12.8.1 or a failure
   (AGENTS.md "LLM boundary"). 22-repair.md's principle-citation diagnostics sentence belonged to Spec's
   removed principle review, so it went with its "source-line bounds" and "invalid model-proposed citation"
-  clauses (user: "only spec for now", "yes trim the clauses"); 09-configuration.md:339 and 18-plan.md:174
+  clauses (user: "only spec for now", "yes trim the clauses"); 09-configuration.md:349 and 18-plan.md:174
   keep the exact-citation rule.
 - **Mid-run logging transition** (user, applying the four recommendations): the successor is
   execution-local, with no committed bootstrap authority, durable lineage or pointer commit before the
@@ -2194,7 +2194,7 @@ scope qualified (records call only, guards only). Open parts: SPEC01 Q17, Q14 an
 ## Q7 D7.5. A plain string where a field offers no inserted reference (built, not kept, 15 November 2026)
 
 **Decided** 3 November 2026 (yes, a conformance fix with no contract amendment: 07-domain-representations.md
-"Model-facing text", ADR 0006:302-316, 12-model-boundary.md:199-203, text-field-composition.md:21-22); built,
+"Model-facing text", ADR 0006:302-316, 12-model-boundary.md:183-187, text-field-composition.md:22-23); built,
 measured and **reverted** 15 November (user: "apply recommendations", on the recommendation to revert).
 **Defect class:** none scored; rendering artefact C (joined fragments) has not been published since ADR 0047
 composes the story, so it was conformance only.
@@ -2246,7 +2246,7 @@ claim IDs" removed, since `support.schema.json` has no such property. Kept on pu
 sentences, the `claim_ids` definition and the "at most one record" sentence (ADR 0038 Decision 5). Of 1,900
 scripted requests, 756 are identical and 1,144 differ only by these texts; `zig build verify` 147 steps, 2,225
 tests; a test now keeps engine vocabulary out of the rule texts and the summary rule's expected text derives from
-its owner. An independent review found no blocker; ADR 0016:159-160 and 12-model-boundary.md:375-376 now say Q4
+its owner. An independent review found no blocker; ADR 0016:159-160 and 12-model-boundary.md:24-25 now say Q4
 removed them.
 
 **Screens** (`zig-out/e2e-call/2026-11-15T20-20-*` and `20-23-*`, 10 replays per case and call kind): 120 of 120

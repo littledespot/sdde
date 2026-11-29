@@ -10,8 +10,9 @@ Part of the [proposed design](../design.md#25-atomic-workflow-execution-and-outp
 - The selected workflow runs from its compiled `start` to its terminal outcome.
 - Model results, repairs, implementation tasks, candidate files, evidence and state updates
   belong to that execution.
-- Whole-workflow validation precedes publication; success requires the complete output to be
-  written.
+- Whole-workflow validation of the complete output set precedes the first write; success
+  requires every required output to be written, and successful completion state is written
+  only after them.
 - No model step or implementation task publishes independently.
 
 - There is no project-, feature-, task- or provider-level transaction subsystem: no WAL,
@@ -25,7 +26,6 @@ Candidate preparation still enforces path authorization, ownership,
 write-set checks, approvals, rendering and validation. These rules do not
 create intermediate publication or restart checkpoints.
 
-- Validate the complete output set before the first write.
 - Publication may replace files sequentially across configured roots.
 - If a write fails or execution is interrupted, already-replaced files may remain; report
   failure when possible and never record new successful completion.
@@ -40,10 +40,8 @@ create intermediate publication or restart checkpoints.
   [ADR 0025](../decisions/0025-clarification-answer-authentication.md)); the
   publisher returns it only after all writes succeed. A
   blocked clarification refresh is rejected before writing. Pure progress checks also precede publication.
-- Write successful completion state only after all required outputs have been written.
 - Existing files alone do not prove the current run succeeded.
-- This explicit failure rule does not relax protected clarification checks or authorize
-  rollback/recovery machinery.
+- A partial publication failure never relaxes protected clarification checks.
 
 ### 25.2 Abandonment and reruns
 
@@ -72,8 +70,9 @@ create intermediate publication or restart checkpoints.
   replay-approval gate.
 - Within one execution, retries remain explicit YAML transitions with the owning operation's
   declared `retry-limit` ([§22.7](22-repair.md#227-repair-retry-limit-and-escalation), which
-  also states the ADR 0030 change).
-
-Logs are observations, never completion or continuation authority. This does not
-authorize additional external effects or weaken command
-safety, path authorization, candidate-only model output or secret handling.
+  also states the ADR 0030 change). The one engine-owned re-send after a provider
+  `OUTPUT_LIMIT` stop is outside any `retry-limit`
+  ([ADR 0039](../decisions/0039-configured-temperatures-and-runaway-resend.md)).
+- None of this authorizes additional external effects or weakens command safety, path
+  authorization, candidate-only model output or secret handling. Logs are observations, never
+  completion or continuation authority ([§26.5](26-security.md#265-secrets-and-logging)).

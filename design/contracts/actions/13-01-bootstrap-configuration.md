@@ -6,8 +6,7 @@ whole-workflow publication; [§25](../25-publication.md) and the clarification e
 
 One entry per registered operation or engine-routine step. A registered operation's **Reads**,
 **Writes** and **Side effect** are its `NodeContract`; a routine step states what it takes and
-returns as typed values, and its **Side effect**. Entries marked "Proposed, no code" name a
-responsibility no code registers.
+returns as typed values, and its **Side effect**.
 [F0003](../../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract)
 owns the current toolchain shapes.
 
@@ -50,6 +49,9 @@ owns the current toolchain shapes.
 - **Rejects:** `EngineConfigParseError` (`ENGINE_CONFIG_PARSE_ERROR`) for malformed JSON,
   trailing content, unknown fields and wrong wire kinds; reports step `decode_config`.
 
+The startup routine's next steps, `canonicalize_log_level` and `validate_logging_policy`,
+compile the logging policy ([13.9](13-09-logging.md#policy)).
+
 ## Bootstrap roots
 
 [F0004](../../features/F0004-BootstrapRootRegistryService.md) owns the root registry.
@@ -58,7 +60,8 @@ owns the current toolchain shapes.
 
 - **Owner:** [`src/application/startup_routine.zig`](../../../src/application/startup_routine.zig); logic in [`src/domain/bootstrap_root_derivation.zig`](../../../src/domain/bootstrap_root_derivation.zig)
 - **Takes:** the configured paths and the platform path policy · **Returns:** the seven normalized configured paths · **Side effect:** `none`
-- **Does:** Normalizes each configured directory path under the portable path rules.
+- **Does:** Normalizes each configured directory path under the portable path rules, dropping
+  one trailing `/`.
 - **Rejects:** `BootstrapRootResolutionError` (`BOOTSTRAP_ROOT_RESOLUTION_ERROR`) for an empty,
   absolute, drive, empty-segment, `..`, backslash, encoded-separator, reserved-name, non-ASCII or
   over-limit path; reports step `validate_root_paths`.
@@ -67,8 +70,8 @@ owns the current toolchain shapes.
 
 - **Owner:** [`src/application/startup_routine.zig`](../../../src/application/startup_routine.zig); logic in [`src/domain/bootstrap_root_derivation.zig`](../../../src/domain/bootstrap_root_derivation.zig)
 - **Takes:** the configured provider-document path and the platform path policy · **Returns:** the normalized provider-document path · **Side effect:** `none`
-- **Does:** Normalizes the provider-document path under the same rules and requires the exact
-  basename `.sddproviders.json`.
+- **Does:** Normalizes the provider-document path under the same rules, with no trailing `/`, and
+  requires the exact basename `.sddproviders.json`.
 - **Rejects:** `BootstrapRootResolutionError`; reports step `validate_provider_path`.
 
 ## `resolveRoots` (startup step `resolve_roots`)
@@ -90,8 +93,9 @@ owns the current toolchain shapes.
 
 - **Owner:** [`src/application/startup_routine.zig`](../../../src/application/startup_routine.zig)
 - **Takes:** the root-inspector port and the configured root candidates · **Returns:** the validated configured roots (root capabilities) · **Side effect:** `filesystem_read`
-- **Does:** Inspects each candidate through the root-inspector port and proves containment,
-  access class and permitted existence and type before granting a root capability.
+- **Does:** Inspects each candidate through the root-inspector port without following links and
+  proves containment, access class and permitted existence and type before granting a root
+  capability.
 - **Rejects:** `BootstrapRootResolutionError`; `Cancelled`; reports step `validate_roots`.
 
 ## `buildRegistryId` (startup step `build_registry_id`)
@@ -119,65 +123,6 @@ owns the current toolchain shapes.
 - **Rejects:** `BootstrapRootRegistryInvalid` for a missing, unknown, duplicate, escaping or
   illegally overlapping location, with only the declared archive nesting exception; reports step
   `validate_root_registry`.
-
-## Provider configuration
-
-[F0006](../../features/F0006-LLMProviderInterface.md) and
-[F0008](../../features/F0008-LLMProviderConfigService.md) own the provider catalogue. These are
-the steps of the provider-bootstrap routine.
-
-## `locateConfig` (provider routine step `locate_config`)
-
-- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig)
-- **Takes:** the provider-config locator port and the root registry's provider-document path capability · **Returns:** the exact provider-config file · **Side effect:** `filesystem_read`
-- **Does:** Opens only the configured no-follow regular `.sddproviders.json`; reads no bytes and
-  searches for no other file.
-- **Rejects:** `LLMProviderConfigReadError` (`LLM_PROVIDER_CONFIG_READ_ERROR`); `Cancelled`;
-  reports step `locate_config`.
-
-## `readConfig` (provider routine step `read_config`)
-
-- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig)
-- **Takes:** the exact provider-config file · **Returns:** the raw provider-config bytes · **Side effect:** `filesystem_read`
-- **Does:** Captures the opened file once under F0008's 1,048,576-byte limit.
-- **Rejects:** `LLMProviderConfigReadError`; `Cancelled`; reports step `read_config`.
-
-## `decodeConfig` (provider routine step `decode_config`)
-
-- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/llm_provider_document_decode.zig`](../../../src/domain/llm_provider_document_decode.zig)
-- **Takes:** the raw provider-config bytes · **Returns:** the owned raw provider document · **Side effect:** `none`
-- **Does:** Enforces strict UTF-8 JSON, the closed catalogue object, integer-only numbers,
-  nesting and collection limits, and provider/model identity syntax; leaves each `config`
-  untrusted.
-- **Rejects:** `LLMProviderConfigParseError` (`LLM_PROVIDER_CONFIG_PARSE_ERROR`); reports step
-  `decode_config`.
-
-## `buildRegistry` (provider routine step `build_registry`)
-
-- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/llm_provider_registry_build.zig`](../../../src/domain/llm_provider_registry_build.zig)
-- **Takes:** the raw provider document and the registered provider contracts · **Returns:** the provider registry candidate · **Side effect:** `none`
-- **Does:** Joins every entry to one compiled contract (an exact model, or a Bedrock entry's
-  family) and decodes its closed configuration variant.
-- **Rejects:** `LLMProviderRegistryInvalid` (`LLM_PROVIDER_REGISTRY_INVALID`) for an unsupported,
-  duplicate, partial or inconsistent entry; no partial registry; reports step `build_registry`.
-
-## `validateRegistry` (provider routine step `validate_registry`)
-
-- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/llm_provider_registry.zig`](../../../src/domain/llm_provider_registry.zig)
-- **Takes:** the provider registry candidate and the registered provider contracts · **Returns:** the validated provider registry owner · **Side effect:** `none`
-- **Does:** Rejoins every entry and proves bounds, unique identities, configuration variants,
-  contract facts and deterministic order for the whole catalogue.
-- **Rejects:** `LLMProviderRegistryInvalid`; reports step `validate_registry`.
-
-## `validateAllowlist` (provider routine step `validate_allowlist`)
-
-- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/repository_model_allowlist.zig`](../../../src/domain/repository_model_allowlist.zig)
-- **Takes:** the configured `models` section, the configured temperatures and the validated provider registry · **Returns:** the repository model allowlist owner · **Side effect:** `none`
-- **Does:** Resolves every `models.slots` tuple and option exactly, keeping slot identity, entry
-  identity and validated options; several slots may share an entry, and unused entries gain no
-  authority.
-- **Rejects:** `LLMProviderModelBindingInvalid` (`LLM_PROVIDER_MODEL_BINDING_INVALID`); reports
-  step `validate_allowlist`.
 
 ## Workflow authority and registry
 
@@ -325,7 +270,15 @@ the steps of the provider-bootstrap routine.
   particular workflow name or count.
 - **Rejects:** `WorkflowRegistryInvalid`; reports step `validate_workflow_registry`.
 
-## Workflow selection and execution
+## Workflow selection
+
+## `ValidateWorkflowOperationRegistryAction` (`validate-workflow-operation-registry`)
+
+- **Owner:** [`src/actions/workflow/validate_workflow_operation_registry.zig`](../../../src/actions/workflow/validate_workflow_operation_registry.zig)
+- **Reads:** `workflow_operation_registry` · **Writes:** `workflow_operation_registry_evidence` · **Side effect:** `none`
+- **Does:** Validates the operation registry before the invocation is parsed
+  ([§14.0](../14-orchestration.md#140-workflowengineorchestrator)).
+- **Rejects:** `WorkflowOperationRegistryInvalid`.
 
 ## `ParseWorkflowInvocationAction` (`parse-workflow-invocation`)
 
@@ -343,6 +296,12 @@ the steps of the provider-bootstrap routine.
   branch.
 - **Rejects:** `UnknownWorkflowId`.
 
+## Provider bootstrap
+
+[F0006](../../features/F0006-LLMProviderInterface.md) and
+[F0008](../../features/F0008-LLMProviderConfigService.md) own the provider catalogue. These are
+the steps of the provider-bootstrap routine, in order; on `not_required` only the first runs.
+
 ## `deriveRequirement` (provider routine step `derive_requirement`)
 
 - **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/provider_requirement_derivation.zig`](../../../src/domain/provider_requirement_derivation.zig)
@@ -352,6 +311,61 @@ the steps of the provider-bootstrap routine.
   ([ADR 0004](../../decisions/0004-model-provider-bootstrap.md)); infers nothing from names,
   parameters or configuration.
 - **Rejects:** none.
+
+## `locateConfig` (provider routine step `locate_config`)
+
+- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig)
+- **Takes:** the provider-config locator port and the root registry's provider-document path capability · **Returns:** the exact provider-config file · **Side effect:** `filesystem_read`
+- **Does:** Opens only the configured no-follow regular `.sddproviders.json`; reads no bytes and
+  searches for no other file.
+- **Rejects:** `LLMProviderConfigReadError` (`LLM_PROVIDER_CONFIG_READ_ERROR`); `Cancelled`;
+  reports step `locate_config`.
+
+## `readConfig` (provider routine step `read_config`)
+
+- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig)
+- **Takes:** the exact provider-config file · **Returns:** the raw provider-config bytes · **Side effect:** `filesystem_read`
+- **Does:** Captures the opened file once under F0008's 1,048,576-byte limit.
+- **Rejects:** `LLMProviderConfigReadError`; `Cancelled`; reports step `read_config`.
+
+## `decodeConfig` (provider routine step `decode_config`)
+
+- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/llm_provider_document_decode.zig`](../../../src/domain/llm_provider_document_decode.zig)
+- **Takes:** the raw provider-config bytes · **Returns:** the owned raw provider document · **Side effect:** `none`
+- **Does:** Enforces strict UTF-8 JSON, the closed catalogue object, integer-only numbers,
+  nesting and collection limits, and provider/model identity syntax; leaves each `config`
+  untrusted.
+- **Rejects:** `LLMProviderConfigParseError` (`LLM_PROVIDER_CONFIG_PARSE_ERROR`); reports step
+  `decode_config`.
+
+## `buildRegistry` (provider routine step `build_registry`)
+
+- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/llm_provider_registry_build.zig`](../../../src/domain/llm_provider_registry_build.zig)
+- **Takes:** the raw provider document and the registered provider contracts · **Returns:** the provider registry candidate · **Side effect:** `none`
+- **Does:** Joins every entry to one compiled contract (an exact model, or a Bedrock entry's
+  family) and decodes its closed configuration variant.
+- **Rejects:** `LLMProviderRegistryInvalid` (`LLM_PROVIDER_REGISTRY_INVALID`) for an unsupported,
+  duplicate, partial or inconsistent entry; no partial registry; reports step `build_registry`.
+
+## `validateRegistry` (provider routine step `validate_registry`)
+
+- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/llm_provider_registry.zig`](../../../src/domain/llm_provider_registry.zig)
+- **Takes:** the provider registry candidate and the registered provider contracts · **Returns:** the validated provider registry owner · **Side effect:** `none`
+- **Does:** Rejoins every entry and proves bounds, unique identities, configuration variants,
+  contract facts and deterministic order for the whole catalogue.
+- **Rejects:** `LLMProviderRegistryInvalid`; reports step `validate_registry`.
+
+## `validateAllowlist` (provider routine step `validate_allowlist`)
+
+- **Owner:** [`src/application/model_provider_bootstrap_routine.zig`](../../../src/application/model_provider_bootstrap_routine.zig); logic in [`src/domain/repository_model_allowlist.zig`](../../../src/domain/repository_model_allowlist.zig)
+- **Takes:** the configured `models` section, the configured temperatures and the validated provider registry · **Returns:** the repository model allowlist owner · **Side effect:** `none`
+- **Does:** Resolves every `models.slots` tuple and option exactly, keeping slot identity, entry
+  identity and validated options; several slots may share an entry, and unused entries gain no
+  authority.
+- **Rejects:** `LLMProviderModelBindingInvalid` (`LLM_PROVIDER_MODEL_BINDING_INVALID`); reports
+  step `validate_allowlist`.
+
+## Workflow execution
 
 ## `ResolveProviderModelBindingAction` (`resolve-provider-model-binding`)
 
@@ -372,11 +386,12 @@ the steps of the provider-bootstrap routine.
 
 ## Toolchain
 
-[F0003](../../features/F0003-Toolchain.md#workflow-bindings) owns the order and keys.
-[ADR 0031](../../decisions/0031-stage-actions.md) made the nine former operations the internal
-steps of one `prepare-toolchain` stage action; `compile-naming-policy` stays separate.
+[F0003](../../features/F0003-Toolchain.md) owns the `ValidToolchain` contract these two
+operations produce and consume.
 
 ## `PrepareToolchainAction` (`prepare-toolchain`)
+
+One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with nine internal steps.
 
 - **Owner:** [`src/actions/toolchain/prepare_toolchain.zig`](../../../src/actions/toolchain/prepare_toolchain.zig)
 - **Reads:** none · **Writes:** `valid_toolchain` · **Side effect:** `filesystem_read`
@@ -389,9 +404,10 @@ steps of one `prepare-toolchain` stage action; `compile-naming-policy` stays sep
   the runner records it as `step_id` in the failed action's event ([§27](../27-observability.md)).
   It checks the runtime between steps, so a cancelled run stops before the next step and the
   runner reports the runtime's own stop, or the cancellation the stage returned.
-- **Does:** Runs these functions in order. Each keeps its former action's responsibility, input,
-  output and rejection rules; intermediates are function-local values, and only the last step
-  constructs `ValidToolchain`.
+- **Does:** Runs these single-responsibility functions in order, each with its own tests
+  ([ADR 0031](../../decisions/0031-stage-actions.md)); the sequence hides no routed choice.
+  Intermediates are private, distinctly typed function-local values, only the last step
+  constructs `ValidToolchain`, and the stage cleans up what it owns on every path.
   1. `captureProject`: captures the exact `<paths.principles>/toolchain.yaml` through the toolchain
      source port. Rejects `InvalidToolchain`.
   2. `inventoryPresets`: inventories the preset documents. Rejects `InvalidToolchain`.
@@ -505,8 +521,3 @@ budgets, package and asset records; [§10](../10-toolchain-presets.md)), the per
 authority state with its compiled engine policy and change routing
 ([§9](../09-configuration.md); the mid-run logging transition's successor is execution-local,
 [ADR 0032](../../decisions/0032-engine-routines.md)).
-The earlier feature state-ID ledger is superseded: no project state-ID ledger exists, and
-identities are execution-local and published with the output
-([§7.3](../07-domain-representations.md#73-canonical-state-and-model-request-identity)). The earlier preset tie-break `(layerRank, presetId,
-version)` has no owner; the code orders the registry by layer, then package
-(`validateRegistry` in the `prepare-toolchain` entry above), and Plan design decides any further rule.

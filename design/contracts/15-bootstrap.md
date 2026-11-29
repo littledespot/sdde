@@ -9,9 +9,11 @@ Bootstrap has a fixed engine-startup portion, conditional provider bootstrap
 [View the Bootstrap flow sample](../code.md#bootstrap-flow).
 
 - The composition-root-owned startup routine runs before project workflow selection.
-- It validates the seven configured directory roots and the provider-document location, totally
-  accounts the workflow root, compiles every discovered definition from registered operation
-  contracts, and validates the variable-size workflow registry.
+- It reads and decodes the exact `.sddtoolkit.json` ([§9](09-configuration.md)), compiles the
+  logging policy, validates the seven configured directory roots and the provider-document
+  location, totally accounts the workflow root, compiles every discovered definition from
+  registered operation contracts, and validates the variable-size workflow registry
+  ([13.1](actions/13-01-bootstrap-configuration.md) lists its steps).
 - It acquires no feature transaction lock, is not registered as a project workflow, and cannot
   be changed beneath `paths.workflows`.
 - Under [ADR 0032](../decisions/0032-engine-routines.md), it is a typed engine routine
@@ -25,20 +27,18 @@ Bootstrap has a fixed engine-startup portion, conditional provider bootstrap
   binding.
 - The YAML-named registered invocation operation then produces the workflow's typed run
   context.
-- Only the selected graph decides whether to invoke registered target-context setup nodes.
-- The Spec graph does so after its workflow arguments validate, in the order its definition
-  declares (`spec.workflow.yaml`): it parses the exact project `toolchain.yaml`, resolves its
-  complete preset inheritance closure from `paths.toolchainPreset`, and composes and validates
-  the toolchain; resolves the exact feature target and validates the selected feature's
-  existing published state; and captures semantic Markdown principles, excluding
-  `toolchain.yaml`.
-- No project-level transaction storage is required.
+- Only the selected graph decides whether to invoke registered target-context setup nodes. The
+  Spec graph, after its workflow arguments validate, runs them in its definition's order
+  (`spec.workflow.yaml`): `prepare-toolchain` (§10), `prepare-inputs` (the exact feature target
+  and its existing published state) and `capture-principle-registry` (semantic Markdown
+  principles, excluding `toolchain.yaml`; §9.4).
 - An unrelated workflow does not inherit that feature/toolchain setup unless its validated graph
   references the same registered contracts.
 - No model or project-changing node runs before the setup required by its compiled graph
-  succeeds.
+  succeeds, and no project-level transaction storage is required.
 - `paths.templates` is reserved but no initial SDD workflow receives a read capability for it.
 - A config, workflow-definition, toolchain-layer, preset, reader, parser, project, or command
   ambiguity is an engine/environment problem and does not consume a repair attempt.
 
-The new engine uses typed filesystem and process adapters. It does not evaluate shell-produced paths, hard-code `specs/`, or delegate state construction to a shell script.
+Bootstrap uses typed filesystem and process adapters. It evaluates no shell-produced path,
+hard-codes no `specs/`, and delegates no state construction to a shell script.

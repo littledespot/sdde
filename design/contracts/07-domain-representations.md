@@ -80,7 +80,8 @@ arrays reject.
 
 The shared candidate codec converts these two declared wire shapes into the same
 native segment/node arrays. Encoding a single prose node emits a string; explicit
-composition preserves node order and reference identity. No separator is inserted,
+composition preserves node order, whitespace, and reference and exact-occurrence
+identity. No separator is inserted,
 and the codec never infers an occurrence ID from display text. Initial output,
 correction and authorized repair share this conversion. Canonical persistence,
 text validation, provenance, renderer bytes and editable readback retain their
@@ -88,34 +89,17 @@ existing contracts. Other arrays and undeclared fields are unaffected.
 
 #### Composition admission
 
-The [field-composition contract](text-field-composition.md) defines a closed
-per-field prose/insertion policy, source-aware rejection of encoded insertion
-syntax inside prose, coverage eligibility and shared no-progress exhaustion.
-Insertion-only values in prose-required fields reject, and exact-copy coverage
-counts only obligation-bearing fields. The same owners enforce initial output,
-correction, every repair and stored readback. Prose infers neither semantic quality
-nor operational authority.
+The [field-composition contract](text-field-composition.md) owns per-field prose and
+insertion policy, insertion-syntax rejection, coverage eligibility and no-progress
+exhaustion, for initial output, correction, every repair and stored readback.
 
 #### Native exact values
 
-The [native exact-value policy](text-field-composition.md#native-exact-values) and
-[ADR 0020](../decisions/0020-derived-exact-reference-lineage.md#native-exact-value-recognition)
-own recognition: derived lineage `E` beyond fixed selected support `S`, raw-byte
-matching, delimiters, whole-field rejection, and the removal of code delimiters around
-a recognised exact value in generated text
-([ADR 0036](../decisions/0036-source-quoted-claims.md) Decision 6;
-[field inventory](text-field-composition.md#field-inventory-and-insertion-roles)). No
-model-facing codec or schema admits `exact_copy`. Eligibility proves current occurrence
-authority, not semantic support or correct use, so model prose, source-group selection
-and canonical exact lineage remain distinct typed states.
+The [native exact-value policy](text-field-composition.md#native-exact-values) owns
+exact-value recognition, its delimiters and its separation from model prose and
+source-group selection.
 
 ### 7.2 Stage IRs
-
-Execution-local information occurrences use the common envelope contract in
-[§6](06-pipeline-nodes.md#execution-local-information-stack): native scope and
-producer occurrence plus a registered typed key, retaining the canonical immutable
-value and origin. These are neither persisted artifact IDs nor new domain authority.
-Historical information cannot satisfy current authority by its presence alone.
 
 #### Specification IR
 
@@ -242,22 +226,19 @@ After graph validation, the engine topologically assigns `T001...`, calculates s
 - Logical model requests follow [ADR 0012](../decisions/0012-workflow-owned-model-request.md): one
   process-local execution identity, originating compiled YAML step and request ordinal identify
   a generic request without inventing SDD ownership.
-- `BuildInitialModelRequestIdentityLedgerAction` creates the fresh epoch and sole run-local
-  ledger.
-- `AssignModelRequestIdAction` returns the next ordinal and immutable successor.
-- The originating step selects slot, controls and resources once; separate validation,
-  preparation and consumer steps retain the exact request association through typed pipeline
-  data rather than rebinding to their own step.
+- `build-initial-model-request-identity-ledger` creates the fresh epoch and sole run-local
+  ledger; request preparation assigns the next ordinal and replaces the ledger with its
+  immutable successor ([13.4](actions/13-04-model.md)).
+- Under [ADR 0030](../decisions/0030-engine-owned-model-request.md), the `request-model` step
+  is the originating step: it selects slot, controls and resources once, and preparation and
+  protocol correction run inside it. The steps that stay separate (ADR 0030 "What stays in
+  YAML", including consumers and release) retain the exact request association through typed
+  pipeline data rather than rebinding to their own step.
 - `BuildImmutableUnitOwnerIdAction` still validates the required canonical SDD owner tuple for
   SDD-specific work; generic ownership grants no repair, semantic-review or clarification
   authority.
-- Protocol-format retries retain the same logical request ID and advance its attempt count only
-  through that retry operation instance's explicit limit.
-- Under [ADR 0030](../decisions/0030-engine-owned-model-request.md), the
-  `request-model` step is the originating step: preparation and protocol correction run inside
-  it, and its `retry-limit` is the explicit limit. ADR 0030's "What stays in YAML" list names
-  the steps that remain separate, including consumers and release.
+- Protocol correction retains the same logical request ID and advances its attempt count only
+  within the step's declared `retry-limit`.
 - A new repair, semantic review, clarification resolution, or context follow-up receives a
-  distinct purpose-bound request ID.
-- It cannot reset either an operation instance's local retry counter or the workflow execution's
-  total-token ledger.
+  distinct purpose-bound request ID. It cannot reset either an operation instance's local retry
+  counter or the workflow execution's total-token ledger.

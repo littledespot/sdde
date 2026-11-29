@@ -16,7 +16,7 @@ This catalogue is normative for the first engine version. A project may add vali
 | Artifact presence | Engine artifact registry and filesystem | Required artifact absent/unreadable | User/workflow |
 | Predecessor validity | Reparse editable spec; load canonical generated state; compare deterministic views; run stage validators | Current predecessor no longer passes | Prior-stage repair |
 | Path containment | Canonical path and symlink resolution | Escape/absolute/forbidden path | Usually not model-repairable; path field may be repaired only when otherwise safe |
-| Model protocol | Exact runner-bound call association, then closed compact result schema | Unbound/stale observation or malformed result | Invalid association fails closed; malformed bound content follows only explicit YAML protocol retry/repair ([§22.7](22-repair.md#227-repair-retry-limit-and-escalation) states the ADR 0030 change). |
+| Model protocol | Exact runner-bound call association, then closed compact result schema | Unbound/stale observation or malformed result | Invalid association fails closed; malformed bound content takes only the bounded protocol correction inside its `request-model` step ([§22.6](22-repair.md#226-unparseable-output)), and exhaustion fails |
 | Authority reconciliation | Closed required-slot ledger, current evidence, admitted gap and candidate-defect classification under §12.8.1 | Unresolved required authority or candidate/review defect | Shared §12.8.1 precedence: authorized candidate repair, terminal rejection, admitted earliest-owner clarification, upstream rework or administrative block |
 | Publication boundary | Staged-set path and membership checks | Missing/extra/outside write | Engine/workflow |
 
@@ -28,7 +28,7 @@ emits no placeholder, and readback accepts only its closed grammar.
 | Validator | Deterministic rule | Semantic remainder |
 | --- | --- | --- |
 | Argument contract | Required non-empty `--feature` and `--reference`; reject duplicate, unknown and positional inputs | None |
-| Feature directory | Exact supplied target; shared normalization, containment, archive exclusion and no-follow validation; no ownership lookup | Display title quality |
+| Feature directory | Exact supplied target; shared normalization, containment, archive exclusion and no-follow validation; no ownership lookup | None |
 | Reference root | Configured-root containment, readable directory, no symlink escape | None |
 | Reference accounting | Stable inventory equals processed-status inventory | Relevance of content |
 | Reader support | MIME sniff plus installed reader | Meaning of decoded content |
@@ -38,21 +38,19 @@ emits no placeholder, and readback accepts only its closed grammar.
 | Acceptance form | Exactly one nonempty typed `when` and `then` value and at most one nonempty typed `given`, omitted where the sources state no starting situation (ADR 0038 Decision 3); `spec.md` uses only the canonical compact `Given`/`When`/`Then` labels in that order, without `Given` for a criterion that holds none | Whether scenario is truly testable |
 | Clarification state | Only admitted needs reach forms; no unresolved typed clarification at success | Whether a proposed decision is genuinely absent and every ambiguity was discovered |
 | Exact-copy propagation | Byte-for-byte value from source ledger | Whether source copy is actually required |
-| Field composition | Shared field policy requires nonblank prose, permits insertion kinds and restricts exact-copy coverage; encoded insertion syntax in prose rejects unless its exact bytes occur in original captured sources | Whether admitted prose expresses the correct meaning and uses its insertions correctly |
+| Field composition | Shared [field policy](text-field-composition.md) requires nonblank prose, permits insertion kinds and restricts exact-copy coverage; encoded insertion syntax in prose rejects unless its exact bytes occur in original captured sources | Whether admitted prose expresses the correct meaning and uses its insertions correctly |
 | Visual-token propagation | Every required token ID/value rendered in sidecar | Semantic classification of required token |
 | Reference conflict gate | Every candidate conflict has current subject-bound assessment; only admitted source conflicts reach questions | Whether the source meanings are incompatible; discovery of all semantic conflicts |
 | Source omission handoff | Source `candidate_omission` requires a nonblank explicit obligation and authorized source evidence; comparison, correction and repair bind it unchanged under §22.1; other findings forbid it | Whether the stated obligation is faithful to its sources and each complete comparison collection preserves it |
 
-[§17.5](17-specify.md#175-deterministic-specification-validation) also lists the
-duplicate check, which [ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 5 extends
-to covered restatements of the story
-([F0100 §5.7](../features/F0100-SpecWorkflow.md#57-generation-coverage-and-repair)), and
-claim and scenario coverage ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)).
+[§17.5](17-specify.md#175-deterministic-specification-validation) also owns the duplicate
+check, which [ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 5
+extends to covered restatements of the story
+([F0100 §5.7](../features/F0100-SpecWorkflow.md#57-generation-coverage-and-repair)), and claim
+and scenario coverage (ADR 0038).
 
-There is no business-only keyword lint (user decision, 28 October 2026): lexical shape
-alone is not a semantic rejection, so business/technical classification is judged by the
-human who reviews and edits the published `spec.md`
-([§17.5](17-specify.md#175-deterministic-specification-validation)); no native check owns it.
+There is no business/technical keyword lint (user decision, 28 October 2026);
+[§17.5](17-specify.md#175-deterministic-specification-validation) owns the rule.
 
 ### 21.3 Plan validators
 

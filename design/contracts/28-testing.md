@@ -22,11 +22,10 @@ Required cases include:
 
 - schema rejection of unknown keys, missing required fields, and unresolved `<!-- IMPLEMENT -->` placeholders;
 - **Configuration paths:**
-  - Resolve the exact current-working-directory `.sddtoolkit.json` without parent/child search.
-  - Fail terminally for a missing file; reject aliases.
+  - The reader cases in [§9.2](09-configuration.md#92-configuration-validation), plus alias
+    rejection.
   - Require the exact eight-key `paths` set, all configured locations and the fixed
     `<paths.workflows>/features/` child.
-  - Reject `design/examples/` and packaged-source fallbacks.
 - only the root `features/` directory is engine-reserved; every other directory
   follows ordinary definition/resource traversal, including unrelated names;
 - **Activation:**
@@ -51,9 +50,13 @@ Required cases include:
     including unselected package-declared references.
   - Reject legacy/source preset fallback.
 - **Project toolchain:**
-  - Validate exact `<paths.principles>/toolchain.yaml` capture, schema, direct
-    inheritance and typed overrides without claiming pre-merge safety.
-  - Reject a schema-valid override when its effective merged result weakens a compiler lock.
+  - Validate exact `<paths.principles>/toolchain.yaml` capture, schema, exact direct bindings
+    and policy-union entries
+    ([F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract))
+    without claiming pre-merge safety; reject an unregistered or non-selectable policy.
+  - Proposed with [§10](10-toolchain-presets.md)'s typed overrides: validate typed override
+    declarations, and reject a schema-valid override whose effective merged result weakens a
+    compiler lock.
 - **Principle inventory:**
   - Account for the complete principles root.
   - Give exact `toolchain.yaml` one `mechanical_toolchain_layer_excluded` account
@@ -189,12 +192,14 @@ Required cases include:
   and reference-dominant bootstrap mutation form one complete validated output
   set under §25.
 - **Prior-run logging** ([ADR 0026](../decisions/0026-header-identity-log-retention.md)):
-  - Retention runs after the current activation's recovery and rotation and before
-    `run.started`; the current run is never pruned.
+  - Crash finalization, then retention, run after the current activation's recovery
+    and rotation and before `run.started`; the current run is never finalized or pruned.
   - Validate every prior segment by its segment-header identity; an invalid one blocks
     the run and is never skipped, while stray regular files are left alone.
-  - Keep a run with an active tail in either stream whole; prior-tail finalization
-    (§14.10) is not yet implemented.
+  - Keep a crashed run whole, in both streams, until its tails are finalized; a tail
+    torn before its header row was complete is never finalized, so its run stays whole.
+  - Finalize a crashed tail under that run's stream lock: recover it to its last
+    complete row, write one trailer and prove the group closed.
   - Prune only each group's expired ordinal prefix, under that run's lock, after
     revalidating the group under the lock.
 - transient unauthorized command writes that are restored before exit, which must still terminate the command and invalidate its evidence;
@@ -227,7 +232,7 @@ Generate large path/task/requirement spaces to prove invariants:
 - atomic repair never changes immutable sibling pointers;
 - every generated required-authority ledger is exhaustively partitioned one-to-one into closed outcomes, and no non-success outcome can satisfy a stage gate;
 - adding arbitrary registered requirement kinds cannot change reconciliation cardinality, earliest-owner routing, or the prohibition on default/approximate/local continuation;
-- stable inputs plus the same accepted model payload render identical bytes.
+- stable inputs plus the same accepted model payload render identical bytes;
 - every schema-valid workflow definition compiles to one closed graph that:
   - contains only YAML-referenced registered operation contracts;
   - handles every declared outcome;
@@ -243,10 +248,9 @@ Generate large path/task/requirement spaces to prove invariants:
 
 Use spy child nodes; no real filesystem/model ports are available to the orchestrator.
 
-[ADR 0032](../decisions/0032-engine-routines.md) (implemented for startup, provider
-bootstrap and feature logging) replaces the spy-binding
-tests below with routine tests. This covers the bootstrap, provider-bootstrap and
-feature-logging cases. Each engine routine is tested with fake
+[ADR 0032](../decisions/0032-engine-routines.md) engine routines (startup, provider
+bootstrap and feature logging) replace spy-binding tests for the bootstrap,
+provider-bootstrap and feature-logging cases below. Each routine is tested with fake
 ports for:
 
 - step order and every branch;
@@ -310,7 +314,7 @@ survive. The `specify` invocation cases become ADR 0031 stage-action tests.
 - one invalid filename creates one repair request for one pointer;
 - valid sibling units are retained across repairs;
 - a repair outside scope is rejected;
-- retry exhaustion returns blocked/failed, not success;
+- retry exhaustion fails, not success;
 - stage commit occurs only after full validation;
 - a failed task blocks dependents and cannot mark `[X]`;
 - independent parallel failures aggregate correctly;
@@ -419,7 +423,7 @@ Tests verify schema validity, detection ambiguity, roots, extensions, naming, pl
 - correct engine-derived checklist/progress state;
 - no `tasks.md` during plan;
 - editable `spec.md` parse/render round trip and provenance rejoin/invalidation after edits;
-- exact generated-view equality, tamper detection, and regeneration without importing edits.
+- exact generated-view equality, tamper detection, and regeneration without importing edits;
 - open clarification views permit only the two registered regions;
 - closed views permit no edits;
 - plan/task views reject every direct edit;

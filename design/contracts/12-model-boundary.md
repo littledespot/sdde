@@ -5,47 +5,38 @@ Part of the [proposed design](../design.md#12-llm-interaction-boundary), as amen
 
 ### 12.1 Discrete LLM components
 
-LLM interaction is deliberately split across actions:
+LLM interaction is deliberately split across the single-responsibility actions of
+[§13.4](actions/13-04-model.md):
 
-1. `SelectContextAction` chooses relevant typed facts and bounded source excerpts.
-2. `BuildInitialGuidanceAction` converts compiled policy into a concise instruction packet.
-3. `BuildModelRequestAction` constructs the internally identified provider-neutral request and compact result schema; it does not serialize engine-only identities into model content.
+1. `SelectContextAction` (proposed) chooses relevant typed facts and bounded source excerpts.
+2. `BuildInitialGuidanceAction` (proposed) converts compiled policy into a concise instruction packet.
+3. `PrepareModelRequestAction` assigns, validates and constructs the internally identified provider-neutral request and compact result schema; it does not serialize engine-only identities into model content.
 4. `InvokeModelAction` performs exactly one provider call and returns raw provider output plus usage metadata.
 5. `ValidateProviderInvocationObservationAction` proves the exact runner-bound call association and complete-candidate eligibility before decoding.
-6. `DecodeModelEnvelopeAction` parses the compact JSON result, retaining the trusted association; `ValidateModelPayloadSchemaAction` checks the bound closed result schema.
+6. `AdmitModelResponseAction` parses the compact JSON result, retaining the trusted association, and checks the bound closed result schema.
 7. Stage-specific validation actions validate the candidate.
-8. `BuildAtomicRepairGuidanceAction` builds a single-diagnostic repair request when required.
-9. `MergeAtomicRepairAction` merges only the authorized replacement into the in-memory candidate.
+8. `build-repair-input` builds a single-diagnostic repair request when required ([ADR 0033](../decisions/0033-generic-repair-operations.md)).
+9. `merge-repair` merges only the authorized replacement into the in-memory candidate.
 
 No one action both invokes and interprets the model. No model action reads or writes the workspace directly.
 
-Under [ADR 0030](../decisions/0030-engine-owned-model-request.md), the request-lifecycle
-actions run as fixed stages of one `request-model` step. A capability-free kernel orchestrator
-coordinates them through runner-owned child bindings. The split above is unchanged: each stage
-is still a separate action with its own narrow ports.
+Under [ADR 0030](../decisions/0030-engine-owned-model-request.md), items 3–6 run, with the
+other request stages, as the fixed stages ADR 0030 lists for one `request-model` step: a
+capability-free kernel orchestrator coordinates them through runner-owned child bindings, and
+each stage stays a separate action with its own narrow ports. The [operation catalogue](model-request-operations.md) owns each
+stage's inputs, outcomes and ownership rules.
 
 Independently valid usage survives invalid answer content through the shared
 provider observation contract, including missing final text. Only complete content
 reaches decoding. The envelope retains declared observation history for reporting;
 storage does not change retry eligibility or the execution-wide token ledger.
 
-Step 5 is the observation-validation stage (`validate-provider-invocation-observation`); step 6
-is the response-admission stage (`admit-model-response`), which decodes and schema-validates in
-one binding. The [operation catalogue](model-request-operations.md) owns their inputs, outcomes
-and ownership rules.
-
 - The sole approved prefix-normalization exception to strict decoding and its logging
   are defined in [§22.6](22-repair.md#226-unparseable-output).
-- The [composition contract](text-field-composition.md#composition-defects-are-corrected-as-a-unit)
-  also checks each native-bound text field at this shared admission boundary.
-  A rejection retains every violating field's concrete pointer and typed reason
-  for the existing bounded protocol correction. Pure syntax parsing stays separate
-  for diagnostic inspection. These checks prove syntax and mechanical field
-  composition; they perform no semantic assessment, provider call, accounting or
-  payload-schema check. In a records response the composition check omits a defect in
-  a statement that ADR 0038 Decision 5 deletes natively. It reads the response's claim
-  lists and the exact values recognized in the text, which is bookkeeping on IDs and
-  exact bytes, and the payload-schema check still judges the whole response.
+- The [composition contract](text-field-composition.md#composition-defects-are-corrected-as-a-unit)'s
+  checks run at this shared admission boundary. They prove syntax and mechanical field
+  composition only, with no semantic assessment, provider call, accounting or
+  payload-schema check. Pure syntax parsing stays separate for diagnostic inspection.
 
 ### 12.2 Initial guidance packet
 
@@ -87,16 +78,9 @@ Each generation request contains only what the current unit needs:
 - Source-document names remain citation metadata. Only captured source-body occurrences
   make filenames available as passive content choices; semantic relevance still requires review.
 - Native availability facts may exclude unavailable tagged alternatives from the selected
-  compiled schema. The existing schema owner derives a narrower
-  view; it never adds fields, values or semantic decisions. Initial reference/specification
-  requests and their repairs omit `passive` when their evidence permits no passive references.
-  Under [ADR 0020](../decisions/0020-derived-exact-reference-lineage.md#native-exact-value-recognition),
-  all model-response wire contracts and schemas omit `exact_copy`. The model types required
-  values verbatim; the native packet retains current snapshot-bound eligible
-  occurrences and exact bytes separately from model-visible guidance. Fixed repair
-  scopes cannot borrow eligibility outside their fixed owning-unit `S+E` bound. That scope and the
-  native field-role metadata govern raw-byte recognition before normalization;
-  matching text or a projected catalogue cannot create the scope.
+  compiled schema: the existing schema owner derives a narrower view and never adds fields,
+  values or semantic decisions. Initial reference/specification requests and their repairs
+  omit `passive` when their evidence permits no passive references. Exact values follow §12.3.
 - Integer-choice restriction narrows scalar and collection ID selectors to their native owner's eligible set. Typed atoms use their declared
   tag/field; other selectors use an exact property/items path bound to a compiled
   response definition. Request preparation validates locations, definition/part
@@ -118,7 +102,7 @@ Each generation request contains only what the current unit needs:
   cardinality unless the native owner declares a unique-subset selector: its maximum
   is the smaller of the canonical maximum and eligible-ID count. This fact applies
   only to integer collections, never scalar choices, and introduces no token limit.
-  A unique-subset selector on an array's item list may also declare an `agree` property
+- A unique-subset selector on an array's item list may also declare an `agree` property
   ([ADR 0036](../decisions/0036-source-quoted-claims.md) Decision 7): items that list a
   common value return the same value for it, or admission rejects the first item that a
   later one disagrees with as `disagreeing_items`, located at that item with scope `parent`
@@ -131,15 +115,15 @@ Each generation request contains only what the current unit needs:
   - a part whose schema lacks the array leaves the selector unused and records nothing,
     while a selector that no schema holds rejects;
   - the request description records the applied rule (`agreements`), so replay applies it.
-  A reconciliation response that holds `conflict_groups` and `claim_dispositions` also declares a group agreement
-  ([ADR 0046](../decisions/0046-complete-dispositions-at-admission.md) Decision 7, 28 November 2026): every claim ID
+- A reconciliation response that holds `conflict_groups` and `claim_dispositions` also declares a group agreement
+  ([ADR 0046](../decisions/0046-complete-dispositions-at-admission.md) Decision 7): every claim ID
   in `conflict_groups[].claim_ids` that the response disposes is the `claim_id` of an item whose disposition kind is
   `conflicting`, or admission rejects the first group item that lists such a claim as `group_member_not_conflicting`,
   located at that item. It reads claim IDs and disposition tags only, so no prose is judged, and the request
   description records it (`listings`), so replay applies it. A listed claim the response does not dispose, and a claim
   disposed `conflicting` that is in no group, are not rejected here (ADR 0022 "Conflict groups"). It applies to the
   dispositions request and the conflict-group repair request.
-  An `exact_members` selector instead names an integer property of array items:
+- An `exact_members` selector names an integer property of array items:
   - the array must contain exactly one item for each allowed value;
   - its item count is fixed to the member count, which the guidance schema states
     (a provider structural projection may keep only its own array floor), unless the
@@ -166,7 +150,7 @@ Each generation request contains only what the current unit needs:
     parent or another definition;
   - after every choice applies, the key must still enumerate exactly the member
     set, so no later choice, path or tagged, may narrow it.
-  Duplicate-target detection for every integer choice treats a choice naming the
+- Duplicate-target detection for every integer choice treats a choice naming the
   selected definition as the same target as one naming none.
   Sets above ADR 0006's 1,024-choice bound reject before invocation.
   Source review and its selection repairs use actual source IDs; reference
@@ -175,7 +159,7 @@ Each generation request contains only what the current unit needs:
   other owners' restrictions. Membership enums do not prove correlation,
   provenance, uniqueness, source support or semantic correctness; native admission
   and canonical readback remain mandatory.
-  The closed schema profile does not support `uniqueItems`; subset cardinality does
+- The closed schema profile does not support `uniqueItems`; subset cardinality does
   not enforce uniqueness. The complete guidance and local schema retain the bound;
   provider structural projections retain their existing supported-keyword profile.
 - Packet context/repair projections retain these facts out of band. Request preparation binds
@@ -218,8 +202,8 @@ Raw whole-repository listings and earlier model prose are not sent. Stable ident
 
 - Native structured output uses a registered structural projection of that same compiled schema
   (ADR 0006).
-- The complete schema remains model guidance and the sole acceptance contract;
-  provider-unsupported bounds are still enforced by the engine.
+- The complete schema is sent once as model guidance and remains the sole acceptance
+  contract; provider-unsupported bounds are still enforced by the engine.
 - Provider projections retain closed fields, types and disjoint alternatives and cannot be
   supplied by workflows or models.
 - The engine validates trusted call association separately from model-data decoding and
@@ -228,29 +212,27 @@ Raw whole-repository listings and earlier model prose are not sent. Stable ident
 
 - ADR 0006 permits nested alternatives proven disjoint by JSON type. Same-type object alternatives retain distinct `kind` tags;
   repeated primitive types and overlapping alternatives reject before invocation.
-- The shared candidate codec implements the §7.1 typed-text wire contract: declared
-  ordinal wrappers become integers, ordinary prose is a string, and explicit typed
-  composition is a closed `{"fragments":[text, typed-reference, ...]}` object. Explicit
-  passive/source references remain typed candidates. Native conversion preserves
-  declared fragments, whitespace and exact occurrence identity. A selected
-  scalar/array repair stays inside a closed `value` object envelope. This one lossless
-  conversion is shared by initial input/output, evidence, protocol correction and
-  authorized repairs; canonical arrays and segment storage remain native data,
-  separate from the model-facing codec, and bare model arrays reject.
-- Exact-copy occurrences are derived natively under ADR 0020, never accepted as
-  model-authored selections. The same model-wire conversion applies to generation,
-  clarification and repair, and `exact_copy` is absent from both codec directions and
-  every selected response schema. Explicit native-evidence encoding may retain sealed
-  identities as read-only facts, never response alternatives. Current native
-  `exact_scope` metadata binds the reference snapshot and eligible occurrence bytes,
-  while field bindings retain their canonical roles. Protocol correction retains these
-  exact facts and its original schema; it cannot acquire a fresh occurrence scope from
-  its rejected body. Admission recognizes raw prose before NFC and validates the
-  derived composition through the shared owner. Ambiguous eligible spans reject the
-  complete field through existing bounded correction, not a new retry route.
-  `model-request-debug/v23` retains native scope for diagnostic replay; request logs
-  never become workflow or persistence authority. Missing historical native scope
-  stays unavailable rather than reconstructed from a visible token catalogue.
+- The shared candidate codec follows the [§7.1 model-facing text](07-domain-representations.md#model-facing-text)
+  wire contract, and adds: declared ordinal wrappers become integers; a selected
+  scalar/array repair stays inside a closed `value` object envelope; and the same lossless
+  conversion encodes initial input and evidence.
+- Exact-copy occurrences are derived natively under the
+  [native exact-value policy](text-field-composition.md#native-exact-values), never accepted
+  as model-authored selections: `exact_copy` is absent from both codec directions and every
+  model-response wire contract and schema. The same model-wire conversion applies to
+  generation, clarification and repair. Explicit native-evidence encoding may retain sealed
+  identities as read-only facts, never response alternatives.
+- Current native `exact_scope` metadata, held separately from model-visible guidance, binds
+  the reference snapshot and eligible occurrence bytes, while field bindings retain their
+  canonical roles; with the field-role metadata it governs recognition under the native
+  exact-value policy. Matching text or a projected catalogue cannot create the scope.
+  Protocol correction retains these exact facts and its original schema; it cannot acquire
+  a fresh occurrence scope from its rejected body. A field rejected for ambiguous eligible
+  spans takes the existing bounded correction, not a new retry route. The current request
+  description ([ADR 0019](../decisions/0019-single-request-debugger.md)) retains native
+  scope for diagnostic replay; request logs never become workflow or persistence authority.
+  Missing historical native scope stays unavailable rather than reconstructed from a
+  visible token catalogue.
 
 - Allowed variants come from the workflow-declared result schema and selected generic operation.
 - A generation operation cannot return a patch; a repair operation cannot return a whole
@@ -261,15 +243,13 @@ Raw whole-repository listings and earlier model prose are not sent. Stable ident
 
 #### 12.3.1 Bedrock Converse
 
-All Bedrock consumers use one canonical
+All Bedrock consumers (production invocation, diagnostic replay and the development harness)
+use one canonical
 [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
-request/response codec, including production invocation, diagnostic replay and the
-development harness. Common `system`, `messages`, `inferenceConfig` and
+request/response codec. Common `system`, `messages`, `inferenceConfig` and
 `outputConfig` fields replace provider-specific chat envelopes. Native structured
-output projects the existing compiled schema into `outputConfig.textFormat`;
-`structure.jsonSchema.schema` is a JSON string. Native output is the only response
-mode (user decision, 25 November 2026); every registered contract supports it, so a model
-without it cannot be registered. The exact closed schema is also sent once as guidance.
+output (§12.7) projects the compiled schema into `outputConfig.textFormat`, with
+`structure.jsonSchema.schema` as a JSON string.
 
 The compiled Bedrock family named by the catalogue entry owns the typed additional-control
 policy; [ADR 0029](../decisions/0029-bedrock-model-families.md) owns the families, Regions
@@ -277,25 +257,24 @@ and model-ID rules (any model ID is accepted and never interpreted; a wrong one 
 provider failure, never retried with another family or model). Unknown Regions, families,
 controls and unsupported schema modes reject at the existing binding boundary.
 
-Only an `end_turn` response with valid assistant text is candidate-eligible. Join
-text fragments in order without inserting characters. Provider-supplied reasoning
-is retained as owned, ordered typed diagnostic data on complete, stopped and
-rejected raw provider results, including optional signatures and opaque redacted
-blocks, and is available in debugger extraction. The existing observation owner
-controls its lifetime and cleanup independently of final answer content. It is excluded
-from answer content and has no semantic-validation or workflow authority.
-Absent reasoning stays absent; encrypted/redacted data is not invented as prose.
-Stopped or missing-answer responses can expose supplied reasoning without
-becoming candidates. Tool-use, truncation, filtering, guardrail and other
-noncandidate stops preserve their typed outcomes and independently valid usage.
-Normalize cached token usage under
+Only an `end_turn` response with valid assistant text is candidate-eligible; its text
+fragments join in order without inserted characters. Tool-use, truncation, filtering,
+guardrail and other noncandidate stops preserve their typed outcomes and independently
+valid usage. Cached token usage is normalized under
 [ADR 0011](../decisions/0011-provider-owned-request-limits.md#workflow-token-accounting).
 
+Provider-supplied reasoning is owned, ordered typed diagnostic data on complete, stopped
+and rejected raw provider results, including optional signatures and opaque redacted
+blocks, and is available in debugger extraction. The existing observation owner controls
+its lifetime and cleanup independently of answer content. It is excluded from answer
+content and has no semantic-validation or workflow authority; stopped or missing-answer
+responses can expose it without becoming candidates. Absent reasoning stays absent, and
+encrypted or redacted data is never invented as prose.
+
 Live tests use the user-selected bindings named by the development-only
-[cost policy](../decisions/0029-bedrock-model-families.md#live-test-cost-policy). That
-is mechanical support, not a live compatibility or semantic-quality claim, and it
-cannot change production authority. Historical captures follow the immutable
-inspection/replay boundary in
+[cost policy](../decisions/0029-bedrock-model-families.md#live-test-cost-policy): mechanical
+support, not a live compatibility or semantic-quality claim, with no production authority.
+Historical captures follow the immutable inspection/replay boundary in
 [ADR 0019](../decisions/0019-single-request-debugger.md#replay).
 
 #### 12.3.2 Anthropic Messages
@@ -314,6 +293,9 @@ section: `temperature` is never sent, so §12.5's configured temperatures are om
 `max_tokens` stop is `output_limit`, so ADR 0039's one re-send applies.
 
 ### 12.4 Context requests
+
+Not built: only the `context_followup` request purpose exists; no step or (closed, ADR 0030)
+`request-model` parameter declares the round limit below, so its owner needs a decision.
 
 If the current unit cannot be completed with supplied facts, a workflow model operation may declare one typed context request:
 
@@ -349,8 +331,9 @@ If the current unit cannot be completed with supplied facts, a workflow model op
 - no unrestricted tool use;
 - no invention of an absent business fact; admit a typed clarification only under §12.8.1;
 - no full-document retry for a local validation failure;
-- one complete schema-valid result and explicit operation-local retry limits;
-- an optional YAML-declared fallback operation only after deterministic retry exhaustion, never as hidden behavior.
+- one complete schema-valid result and explicit operation-local retry limits, whose
+  exhaustion is a terminal runner rejection, never a YAML outcome a fallback could follow
+  ([ADR 0030](../decisions/0030-engine-owned-model-request.md)).
 
 ### 12.6 Semantic review
 
@@ -363,27 +346,18 @@ If the current unit cannot be completed with supplied facts, a workflow model op
 - Under [ADR 0023](../decisions/0023-advisory-post-generation-review.md), Spec runs
   semantic review only before generation: required source readiness and the optional
   source-preservation comparison. No semantic review runs after generation; the human
-  who reviews and edits the published `spec.md` judges its meaning, and H1
-  adjudication does for E2E acceptance.
+  who reviews and edits the published `spec.md` judges its meaning, and R8
+  adjudication ([acceptance.md](../harness/acceptance.md)) does for E2E acceptance.
 
 ### 12.7 Workflow-defined model operations
 
-> **[ADR 0030](../decisions/0030-engine-owned-model-request.md) is implemented.** One
-> `request-model` step replaces the preparation step
-> and every explicit request-lifecycle step of this section and the
-> [operation catalogue](model-request-operations.md). A fixed kernel orchestrator runs
-> them as the stages ADR 0030 lists, through runner-owned child bindings. Where a rule
-> says a step is "explicit", "separate YAML work" or "YAML-selected", read it as that
-> stage of the one step. Each stage's rules are otherwise unchanged. `retry-limit` moves
-> to the `request-model` step, and retry counting keeps its scopes with that step as the
-> compiled operation. ADR 0030's "What stays in YAML" list names the steps that remain.
-
 - The engine ships no model-route registry.
-- The originating model-request step calls a registered generic operation and declares its model
-  slot, prompt/guidance resources, result schema, allowed context behavior,
-  and outcome transitions in the workflow definition.
+- The originating `request-model` step (§12.1) declares its model slot, prompt/guidance
+  resources, result schema and outcome transitions in the workflow
+  definition; ADR 0030's "What stays in YAML" list names the steps that stay outside it.
 - Native JSON-schema output is the only response mode (user decision, 25 November 2026;
-  ADR 0012). The catalogue has no `json` member and no binding or request records a mode.
+  ADR 0012): every registered contract supports it, so a model without it cannot be
+  registered. The catalogue has no `json` member and no binding or request records a mode.
   Workflow response-mode overrides reject; schemas remain workflow-owned.
 - Large resources are declared once and referenced by concise local IDs.
 - Request preparation may select an optional `context` prompt resource, including
@@ -398,21 +372,16 @@ If the current unit cannot be completed with supplied facts, a workflow model op
   [ADR 0016](../decisions/0016-configured-json-response-composition.md) packet-guidance
   amendment owns its keys, validation, placement and repair-tail composition. Native
   code keeps rules, mechanical diagnostics and composition frames, including
-  clarification question frames that embed a subject's task. SPEC01 Q4 removed the
-  engine vocabulary and one schema-stated rule from the moved entries. Retained evidence holds no
+  clarification question frames that embed a subject's task. Retained evidence holds no
   guidance text: a retained evidence type whose request form shows guidance, such as a
   source-omission comparison, requires presentation, and model input encodes only its
-  presented form. No native copy of an entry remains, so editing the resource entry
+  presented form. No native copy of an entry exists, so editing the resource entry
   changes the request.
 - The compiler captures and validates every declared resource before execution; there is no
   packaged route descriptor, prompt, schema, slot assignment, or fallback.
 - Under ADR 0012, later YAML operations consume the same immutable request through their typed
-  data dependencies.
-- Preparation is the `request-model` step's first stage, which reuses the identity,
-  binding and construction owners and publishes their typed values together through
-  runner validation.
-- They retain its slot, resources, controls and identity; they do not declare replacement
-  selections for their own step.
+  data dependencies. They retain its slot, resources, controls and identity and declare no
+  replacement selections for their own step.
 - The internal `model-request/v1` content contract is not a YAML resource; the workflow supplies
   prompt content and its closed result-schema resource.
 
@@ -437,19 +406,21 @@ findings. Only complete native collection validation permits authority advanceme
   repository slot remains unauthorized.
 - Missing operations, resources, slots, outcome mappings, or unsupported controls fail
   compilation or run preparation before provider I/O.
-- Provider APIs own request, response and context-size limits under ADR 0011.
-- The engine, operation, slot and model contract add no engine-enforced byte/token
-  capacity ceilings, intersections or size-fit gates, and no request carries an
-  output allowance below the model's own maximum: every inference request, for every
-  provider, sends the catalogue's documented maximum (Bedrock `inferenceConfig.maxTokens`,
-  Anthropic `max_tokens`; [ADR 0028](../decisions/0028-anthropic-messages-provider.md)).
-  A provider-applied stop is logged with its reason
-  under [ADR 0011](../decisions/0011-provider-owned-request-limits.md#model-maximum-output).
+- Provider APIs own request, response and context-size limits under ADR 0011. The engine,
+  operation, slot and model contract add no engine-enforced byte/token capacity ceilings,
+  intersections, size-fit gates, size estimate, token count or static-capacity preflight;
+  the provider reports its own size errors or stops, and a provider-applied stop is logged
+  with its reason under
+  [ADR 0011](../decisions/0011-provider-owned-request-limits.md#model-maximum-output).
+- No request carries an output allowance below the model's own maximum: every inference
+  request, for every provider, sends the catalogue's documented maximum (Bedrock
+  `inferenceConfig.maxTokens`, Anthropic `max_tokens`;
+  [ADR 0028](../decisions/0028-anthropic-messages-provider.md)).
 - A runaway, a provider `output_limit` stop, never yields a candidate (at `debug` its
   partial text is logged in full, §27).
   [ADR 0039](../decisions/0039-configured-temperatures-and-runaway-resend.md) owns its one
-  re-send, and the [operation catalogue](model-request-operations.md) owns runaway admission
-  and routing. Each re-send is logged as `model.runaway_resent` (§27).
+  re-send and its route, and the [operation catalogue](model-request-operations.md) owns
+  runaway admission. Each re-send is logged as `model.runaway_resent` (§27).
 
 - Model-operation identity is the compiled `(workflowId, workflowVersion,
   originatingWorkflowStepId)` tuple retained across consumer steps.
@@ -459,19 +430,11 @@ findings. Only complete native collection validation permits authority advanceme
 - ADR 0005 governs the concise YAML representation and prohibits any hidden workflow-specific
   behavior.
 
-- Inference requires no size estimate, token count or static-capacity preflight; the provider
-  reports its own size errors or stops.
-- The runner accounts API-reported input plus output usage exactly once against
-  the execution's single configured `workflowTokenBudget` ([ADR 0011](../decisions/0011-provider-owned-request-limits.md)), across
-  all inference calls (ADR 0011). Global exhaustion, overshoot or unavailable usage
-  prohibits later model calls, and a global budget rejection is fatal.
-
-- The [operation catalogue](model-request-operations.md) owns the rules of each
-  request-lifecycle operation: attempt accounting and `retry-limit`, provider-operation
-  assignment, authorization preparation and its `requestTimeoutMs` deadline, request and
-  provider-operation invocation state, inference, observation validation, decoding,
-  payload-schema validation, response admission, operation completion and pre-call
-  termination, and request closure.
+- The runner accounts the API-reported input plus output usage of every inference call
+  exactly once against the execution's single configured `workflowTokenBudget`
+  ([ADR 0011](../decisions/0011-provider-owned-request-limits.md)). Global exhaustion,
+  overshoot or unavailable usage prohibits later model calls, and a global budget rejection
+  is fatal.
 
 - Each workflow-declared result schema defines the entire compact response; there is no generic
   open payload or repeated engine metadata.
@@ -485,7 +448,7 @@ findings. Only complete native collection validation permits authority advanceme
   candidate, and a closed claims/positive-`no_feature_claim` outcome.
 - [ADR 0016](../decisions/0016-configured-json-response-composition.md) permits this
   complete candidate to be assembled from separately admitted configured responses;
-  it is no longer required to originate in one model call. Initial extraction uses
+  it need not originate in one model call. Initial extraction uses
   that path. Assembly retains every contributing origin and does not invent provider
   evidence.
 - A preserve classification deterministically creates a canonical token and preserved-token
@@ -577,20 +540,19 @@ they cannot both hold and the precise choice the answer must resolve. A conflict
 an unresolved status, copied rejection prose or an answer byte limit does not supply
 that decision. Correct malformed/incomplete review data through existing bounded
 review handling; substantive uncertainty remains a clarification only when an
-actual user decision is identified. Formatting must not perform a second semantic
-review. Source-review findings and canonical review evidence carry an optional
-`question`. It is required for genuine negative source
-findings and absent for supported/applicability/candidate-defect findings. Existing
-`detail` carries the facts/reason. Initial admission, insertion and selected detail
-correction share this contract; detail correction retains the verdict/provenance. Its selected schema requires both `detail` and `question`
-for a retained negative finding, and permits only `detail` otherwise. Diagnostics
-identify missing, invalid or forbidden questions separately from invalid detail;
-they retain one repair unit and retry family. Initial reviews and insertion use
-closed `kind`-discriminated source findings:
+actual user decision is identified.
+
+Source-review findings and canonical review evidence carry `detail` (the facts and
+reason) and an optional `question`. Initial reviews and insertion use closed
+`kind`-discriminated source findings, `kind` being the sole source decision field:
 `ambiguous`, `conflicting` and `unsupported` require `detail` and `question`;
-`supported`, `not_applicable`, `candidate_omission` and `inconclusive` forbid
-`question`. Shared fields remain schema references; `kind` is the sole source
-decision field.
+`supported`, `not_applicable`, `candidate_omission`, `inconclusive` and a top-level
+`candidate_invalid` ([below](#source-invalid-content-finding)) forbid `question`. Shared
+fields remain schema references. Initial admission, insertion and selected detail
+correction share this contract; detail correction retains the verdict/provenance, and its
+selected schema requires both `detail` and `question` for a retained negative finding and
+permits only `detail` otherwise. Diagnostics identify missing, invalid or forbidden
+questions separately from invalid detail; they retain one repair unit and retry family.
 The existing codec decodes source candidates with `kind`; native candidates retain
 optional question data for diagnostics and the same decision-dependent checks.
 Native review evidence retains its existing finding/resolution representation;
@@ -623,7 +585,7 @@ Illustrative genuine gap, not a prompt example or hard-coded fixture:
 - **User answer:** empty until supplied by the user.
 
 If the source already states the payment rule, asking this question fails semantic
-conformance. A byte limit alone does not say what the answer must decide. No additional form field,
+conformance. No additional form field,
 summary call, answer-sharing rule or renderer-owned semantic check is introduced.
 Generation's reason enum remains a reason code; a generic enum description alone
 does not explain its missing decision. Do not parse free text into a second set of
@@ -763,10 +725,10 @@ This contract is deliberately domain-neutral. Adding a new requirement kind requ
   §3.10](../features/F0100-SpecWorkflow.md#310-shared-required-authority-boundary).
 - The runner checks both direct authority generations and their source lineage; replacing a
   source requires rebuilding its affected projection and gate.
-- Only a directly consumed prior revision is a replacement's self-input. Reusing
-  an output key cannot turn an inherited stale dependency into that exception. So is the prior revision
-  of another key the same step replaced with it, but only while that key still holds what the step wrote: a later change to
-  it is a change to a dependency. A step that replaces two keys (the acceptance of clarification responses replaces the
+- A replacement's self-inputs are only its directly consumed prior revision and the prior
+  revision of another key the same step replaced with it, the latter only while that key still
+  holds what the step wrote: a later change to it is a change to a dependency. Reusing an output
+  key cannot turn an inherited stale dependency into that exception. A step that replaces two keys (the acceptance of clarification responses replaces the
   clarification inputs and the actor-evidence registry) therefore leaves neither stale through the other's superseded
   revision. Iteration bookkeeping (the authentication progress) is `execution_control`, not authority.
 - Native data schemas distinguish current authorities from captured immutable evidence.
@@ -818,11 +780,11 @@ record it as model-assisted. Do not add keyword heuristics, a second reviewer by
 default, or a parallel gap certificate/store. A known inconclusive review cannot
 enter clarification just because the wire shape has no uncertainty alternative:
 its owner must expose a closed rejection through the existing invalid-result path.
-Source-review decisions and native findings include `inconclusive`: nonempty `detail`, no `question`, no localized loss or repair
-authority. Specification generation has a corresponding `inconclusive` result with
-`detail`. Existing invalid-result handling retains diagnostics and terminates if no
-eligible producer repair can cause a dependent reassessment. Source schema variants
-follow §12.7; verdict reassessment is not approved.
+Source-review decisions and native findings include `inconclusive` (nonempty `detail`,
+no `question`, no localized loss or repair authority), and specification generation has
+a corresponding `inconclusive` result (§12.7). Existing invalid-result handling retains
+diagnostics and terminates if no eligible producer repair can cause a dependent
+reassessment.
 
 **Pre-generation diagnostic evidence:** the existing evidence owner must admit source-backed loss
 against the selected producer even when its claims are ineligible for positive
@@ -933,10 +895,37 @@ preserve prior artifacts/protected forms and retain diagnostics/logs. Pending fo
 remain questions/answers, not semantic proof: readback checks current bindings and
 fresh invocations rebuild the review/gate rather than trusting stored question prose.
 
-This contract closes the specified unsafe transitions. It cannot
-guarantee that every model judgment is true. False-gap recognition requires the
-offline and separately approved live evidence in §28.9; documentation alone is not
-an implementation or a reliability result.
+This contract closes the specified unsafe transitions; it cannot guarantee that every
+model judgment is true. False-gap recognition requires the offline and separately
+approved live evidence in §28.9.
+
+#### Source invalid-content finding
+
+One source-only `candidate_invalid` finding covers invented additions and
+contradictions that retain the original obligation. Its closed response contains `source_ids`,
+`detail` and required nullable `authority_gap`. A non-null gap retains the existing
+`unsupported`, `ambiguous` or `conflicting` kind, its own source IDs, explanation
+and actionable question. Native admission validates both evidence selections
+against the same current subject; neither part supplies authority for the other.
+The top-level finding carries no question, `missing_obligation`, localized loss
+or preservation comparison. A contradiction that removes original meaning still
+uses `candidate_omission`. Per-source preservation permits only a null gap.
+
+A signal or conflict subject is a candidate reconciliation record, and the producer repairs one the source review
+dismisses: a conflict group is replaced through
+[§16.4](16-reference-ingestion.md#false-conflict-repair-boundary), and a signal's content is replaced through the
+reconciliation repair's signal-content unit. Its selected schema view therefore holds every finding but `candidate_invalid`, with no
+gap and no gap question, and admission rejects one (`invalid_finding`). The dismissal is `candidate_omission`.
+Every other subject keeps its view.
+
+The shared authority owner retains an `invalid_content` candidate defect without
+omission-repair support, and evaluates a nested gap through its existing gap
+rules. Candidate failure continues to prevent clarification and completion.
+Structural detail, source-selection and question correction preserves both verdict
+kinds. It cannot erase the defect, invent an omission or reassess the finding,
+and grants no new semantic repair permission.
+The finding, explanation, original evidence and native repair denial together
+describe an actionable failure; structural admission is not semantic proof.
 
 ### 12.9 Configured JSON response composition
 
@@ -974,31 +963,3 @@ phase handoffs rather than composition to establish semantic prerequisites.
 Their current-phase assignment projections follow ADR 0022: complete evidence
 remains available, while semantic authoring receives only eligible claim IDs.
 Protocol corrections retain the same projection and acceptance rules.
-
-### Source invalid-content finding
-
-One source-only `candidate_invalid` finding covers invented additions and
-contradictions that retain the original obligation. Its closed response contains `source_ids`,
-`detail` and required nullable `authority_gap`. A non-null gap retains the existing
-`unsupported`, `ambiguous` or `conflicting` kind, its own source IDs, explanation
-and actionable question. Native admission validates both evidence selections
-against the same current subject; neither part supplies authority for the other.
-The top-level finding carries no question, `missing_obligation`, localized loss
-or preservation comparison. A contradiction that removes original meaning still
-uses `candidate_omission`. Per-source preservation permits only a null gap.
-
-A signal or conflict subject is a candidate reconciliation record, and the producer repairs one the source review
-dismisses: a conflict group is replaced through
-[§16.4](16-reference-ingestion.md#false-conflict-repair-boundary), and a signal's content is replaced through the
-reconciliation repair's signal-content unit. Its selected schema view therefore holds every finding but `candidate_invalid`, with no
-gap and no gap question, and admission rejects one (`invalid_finding`). The dismissal is `candidate_omission`.
-Every other subject keeps its view.
-
-The shared authority owner retains an `invalid_content` candidate defect without
-omission-repair support, and evaluates a nested gap through its existing gap
-rules. Candidate failure continues to prevent clarification and completion.
-Structural detail, source-selection and question correction preserves both verdict
-kinds. It cannot erase the defect, invent an omission or reassess the finding.
-It grants no new semantic repair or verdict-reassessment permission.
-The finding, explanation, original evidence and native repair denial together
-describe an actionable failure; structural admission is not semantic proof.

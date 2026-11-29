@@ -4,7 +4,8 @@ User-approved amendments to §§7.1, 17.3, 22 and ADR 0020 (field composition; n
 exact values), as amended by [ADR 0036](../decisions/0036-source-quoted-claims.md)
 (source-quoted claims and exact-value code delimiters),
 [ADR 0047](../decisions/0047-engine-composed-primary-story.md) (the engine-composed
-primary story) and the
+primary story), [ADR 0048](../decisions/0048-engine-derived-specification-title.md) (the
+title is plain text outside this inventory) and the
 [ADR 0016](../decisions/0016-configured-json-response-composition.md) packet-guidance
 amendment (workflow-owned purposes). ADR 0019 records the debug-description/replay
 serialization that retains their native witnesses.
@@ -36,17 +37,18 @@ independent of token kind. Opaque run edges beside passive/source references are
 not field edges; internal whitespace may still delimit an occurrence. The shared
 [boundary owner](../../src/domain/exact_value_boundary.zig) holds the closed
 wrapper and terminal policy. Terminal punctuation and negation can remain
-semantically ambiguous; matching proves no correct use or fulfillment.
+semantically ambiguous; matching proves no correct use or fulfillment. Eligibility
+proves current occurrence authority, not semantic support, so model prose,
+source-group selection and canonical exact lineage remain distinct typed states.
 
 A prohibited field keeps matching bytes as prose without exact lineage. An
-incidental occurrence, in an entity name or the composed story, cannot satisfy
-behavioral coverage. An
 obligation-bearing field still requires valid prose composition: recognizing a
 whole value cannot turn a reference-only value into behavioral explanation.
 Generation, response admission/correction, fixed repair, canonical no-progress
 comparison, coverage and stored validation share the same owner. Repair
 recognition precedes canonical comparison, with unchanged old-value, revision,
-sibling, `S` and effective-evidence preconditions.
+sibling, `S` and effective-evidence preconditions; a fixed repair scope cannot borrow
+eligibility outside its owning unit's fixed `S`+`E` bound.
 
 ## Field inventory and insertion roles
 
@@ -84,35 +86,32 @@ value; if it would change the recognised values, every delimiter in that text st
 else in the text changes ([ADR 0036](../decisions/0036-source-quoted-claims.md)
 Decision 6).
 
-An incidental occurrence retains its exact lineage and rendering but cannot
-satisfy behavioral exact-copy coverage. Coverage credits only an occurrence in
-an obligation-bearing field whose composition validated. Display equality never
-creates an occurrence outside the current native exact-occurrence scope and
-recognition policy. Entity names are the sole field allowed to omit prose; no
-workflow, filename, provider, model or fixture creates another exception. This is
-not a fragment-count restriction: several legitimate identity components retain
-their normal lineage and semantic checks, without satisfying behavioral coverage.
+An incidental occurrence (in an entity name or the composed story) retains its exact
+lineage and rendering but cannot satisfy behavioral exact-copy coverage. Coverage credits
+only an occurrence in an obligation-bearing field whose composition validated. Display
+equality never creates an occurrence outside the current native exact-occurrence scope and
+recognition policy. Entity names are the sole field allowed to omit prose, and they and the
+story are the only fields with an incidental exact-copy role; no workflow, filename,
+provider, model or fixture creates another exception. This is not a fragment-count
+restriction: several legitimate identity components retain their normal lineage and
+semantic checks, without satisfying behavioral coverage.
 
 ## Exact copies only where they can carry an obligation
 
-- **Prohibited role.** The descriptive fields of the inventory's second row prohibit
-  exact-copy insertions. Prose remains required; passive and source roles are as
-  listed.
+The descriptive fields of the inventory's second row prohibit exact-copy insertions; prose
+remains required, and passive and source roles are as listed.
+
 - **Presentation follows the role.** These fields' projected schemas, guidance and
   offered choices contain no exact-copy insertion. Passive references remain
   permitted, so the native prose-presence check still applies. Where the selected
   contract permits no insertion kind, its schema offers only literal text forms;
-  native admission still checks that prose is nonblank. A literal the model types
-  there is ordinary prose: it creates no occurrence, lineage or coverage, and display
-  equality never supplies one.
+  native admission still checks that prose is nonblank, a requirement no schema can
+  express. A literal the model types there is ordinary prose: it creates no occurrence,
+  lineage or coverage, and display equality never supplies one.
 - **Admission and readback.** Admission, protocol correction, every repair route and
   stored readback reject an exact-copy insertion in these fields as a prohibited
   insertion, through the same owners as other prohibited insertions. There is no
   compatibility reader for stored values that contain one.
-- **Coverage.** Obligation-bearing fields keep exact-copy insertions together with
-  the native prose requirement, which schemas cannot express.
-- **Entity names** keep the identity-label exception. They and the engine-composed
-  primary story are the only fields with an incidental exact-copy role.
 
 Native wire-type declarations bind each returned text leaf to the registry. The
 shared schema owner projects its permitted insertion alternatives for initial
@@ -153,8 +152,8 @@ that same normalization; the exception cannot admit a value that later fails
 readback solely because the engine rewrote its source literal.
 
 Rejection never converts prose into an insertion or changes its bytes. Native and
-stored-value validation enforce the same rule if a canonical value bypasses wire
-decoding. A prose-required value containing only insertions is a typed
+stored-value validation enforce the same rules, with no compatibility reader, when a
+canonical value bypasses wire decoding. A prose-required value containing only insertions is a typed
 `reference_only` composition issue, rejected and corrected
 [as a unit](#composition-defects-are-corrected-as-a-unit) at response admission.
 Recognition can make the model's own typed text one exact value, so in a field whose
@@ -176,19 +175,20 @@ User answers retain their separate input contract.
   (required prose, prohibited insertion kinds and wire syntax) are checked when a
   model response is admitted, using the native wire-field bindings that map each
   returned text leaf to its registry field. One rejection reports every violating
-  field of that response, each with its typed reason (`reference_only`, prohibited
-  insertion or embedded insertion syntax).
+  field of that response, each with its concrete pointer and typed reason
+  (`reference_only`, prohibited insertion or embedded insertion syntax).
 - **A statement the owner deletes is not judged.** In a records response, a defect in the
   text of a statement record that
   [ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 5 deletes
   natively (every claim taken, every exact value held by another record) is not
   reported, whatever its reason: the record never publishes, so no correction is spent
   on it. Admission and the records validator apply one rule, `statement_ownership`, to
-  the response's claim lists and the exact values recognized in its text. A requirement,
-  a record holding the batch's only copy of an exact value, and a record whose text holds
-  a value that can't be identified (ambiguous, unrecognizable, not a valid scalar in a
-  field that can hold an exact copy, or, at admission, an explicit insertion) are judged
-  as before.
+  the response's claim lists and the exact values recognized in its text (bookkeeping on
+  IDs and exact bytes). A requirement, a record holding the batch's only copy of an exact
+  value, a record whose text holds a value that can't be identified (ambiguous,
+  unrecognizable, not a valid scalar in a field that can hold an exact copy, or, at
+  admission, an explicit insertion), and every defect outside a deleted record's text are
+  judged as before; the payload-schema check still judges the whole response.
 - **Correction uses the existing protocol-correction owner.** The rejected response
   goes through the same bounded protocol correction as other admission failures. It
   retains the active assignment, schema, eligible catalogue and retry allowance, and
@@ -204,8 +204,6 @@ User answers retain their separate input contract.
   defect can still arrive when a statement admission exempted (above) loses the holder of
   its exact value to a repair that rewrites that record's text; unit repair refuses it as
   `InvalidSpecificationRepair`.
-- Native and stored-value validation still enforce the same rules for values that
-  bypass wire decoding, with no compatibility reader.
 
 ## Repair and reporting
 
@@ -227,9 +225,9 @@ authorization cannot borrow an earlier authorization's admitted attempt. The run
 discards the tentative delta before application: no new candidate revision,
 invalidation, semantic review, resolved authority or publication follows. It
 preserves charged sends/tokens and makes exhaustion terminal for the current key.
-A new target or foreign permit cannot borrow that decision. Changed repairs retain
-impacted and full validation, normal limits and all existing publication gates; no
-new allowance is granted.
+A new target or foreign permit cannot borrow that decision. A changed repair takes
+[§22.5](22-repair.md#225-merge-and-revalidation)'s impacted and full validation under its
+normal limits and publication gates; no new allowance is granted.
 
 Harness admission-escape reporting, including `first_native_rejection` and the
 admission audit, is defined in [the E2E harness](../harness/e2e.md#retained-results).

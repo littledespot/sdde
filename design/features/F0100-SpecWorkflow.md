@@ -2,33 +2,32 @@
 
 **Status:** Proposed feature design
 
-**Amended by:** [ADR 0015](../decisions/0015-specification-principle-review.md)
-(principle capture and shared question preparation; Spec runs no principle
-assessment); [ADR 0016](../decisions/0016-configured-json-response-composition.md)
-(prompt-free native assembly of configured extraction and reconciliation response
-parts; packet purpose text is a workflow resource);
-[ADR 0020](../decisions/0020-derived-exact-reference-lineage.md),
+**Amended by:** [ADR 0011](../decisions/0011-provider-owned-request-limits.md) (one
+configured token budget covers all model work);
+[ADR 0015](../decisions/0015-specification-principle-review.md) (principle capture and
+shared question preparation; Spec runs no principle assessment);
+[ADR 0016](../decisions/0016-configured-json-response-composition.md) (prompt-free native
+assembly of configured extraction and reconciliation response parts; packet purpose text
+is a workflow resource); [ADR 0020](../decisions/0020-derived-exact-reference-lineage.md),
 [ADR 0022](../decisions/0022-native-reference-phase-handoffs.md) and
 [ADR 0024](../decisions/0024-native-exact-token-authority.md) (exact lineage,
 reconciliation phases and token authority);
 [ADR 0023](../decisions/0023-advisory-post-generation-review.md) (source review runs only
-before generation); [ADR 0011](../decisions/0011-provider-owned-request-limits.md) (one configured token
-budget covers all model work);
+before generation); [ADR 0030](../decisions/0030-engine-owned-model-request.md) (the
+engine-owned `request-model` step); [ADR 0033](../decisions/0033-generic-repair-operations.md)
+(four generic repair operations);
 [ADR 0047](../decisions/0047-engine-composed-primary-story.md) (the engine composes the
 primary story); and ADRs [0013](../decisions/0013-workflow-input-reuse.md),
 [0017](../decisions/0017-incomplete-specification-publication.md),
+[0025](../decisions/0025-clarification-answer-authentication.md),
 [0036](../decisions/0036-source-quoted-claims.md),
 [0038](../decisions/0038-record-claims-and-scenario-coverage.md),
 [0039](../decisions/0039-configured-temperatures-and-runaway-resend.md),
 [0043](../decisions/0043-model-facing-exact-text-names.md),
-[0046](../decisions/0046-complete-dispositions-at-admission.md) and [0048](../decisions/0048-engine-derived-specification-title.md), and the engine-owned `request-model` step of
-[ADR 0030](../decisions/0030-engine-owned-model-request.md) and the four generic repair
-operations of [ADR 0033](../decisions/0033-generic-repair-operations.md) are implemented, and so is
-[ADR 0025](../decisions/0025-clarification-answer-authentication.md) except generation's use of every answer but a
-reference conflict's and the response-owned passive literals. Not yet implemented: those two parts. The
+[0046](../decisions/0046-complete-dispositions-at-admission.md) and
+[0048](../decisions/0048-engine-derived-specification-title.md). The
 [§32 index](../design.md#32-accepted-and-deferred-implementation-choices) lists every
-decision. [Implementation status](#implementation-status) and
-[SPEC01](../../fixes/SPEC01.md) record what is built and what remains.
+decision; [Implementation status](#implementation-status) records what is built.
 
 **Transport:** `spec.workflow.yaml` uses F0005's generic YAML 1.2
 workflow-definition boundary; F0100 adds no reader or Specify-specific media
@@ -70,30 +69,11 @@ F0005 owns YAML discovery, decoding, schema validation, and compilation.
 
 ## 2. Closed YAML shape
 
-The definition uses [F0005's closed root, step and subgraph contracts](F0005-WorkflowDefinitionRegistryService.md#32-root-shape):
+The definition uses [F0005's closed root, step and subgraph contracts](F0005-WorkflowDefinitionRegistryService.md#32-root-shape)
+(§§3.2–3.4: root fields, `use`/`call`, `with` scalars, outcome keys and terminals, and `more`
+targeting another step). Its content-owned `id` is `spec-generation` in the supplied
+implementation; the complete initial-suite proposal names it `specify`.
 
-| Field | Meaning |
-| --- | --- |
-| `schema` | Closed `workflow/v1` schema identity. |
-| `id` | Content-owned identity: the supplied implementation uses `spec-generation`; the complete initial-suite proposal names it `specify`. |
-| `version` | Positive workflow-definition version. |
-| `shortcode` | Validated unique four-character logging shortcode. |
-| `invoke` | Exact registered Specify invocation operation. |
-| `policy` | Exact registered workflow policy profile. |
-| `start` | Definition-local entry-step ID. |
-| `resources` | Optional aliases for bounded workflow-owned prompts, schemas, and examples. |
-| `steps` | Local step map selecting registered operations with `use` or definition-local subgraphs with `call`. |
-| `subgraphs` | Optional reusable graphs with `start` and `steps`; nested calls expand through the same compiler and recursion rejects. |
-
-- Each step contains exactly one of `use` or `call`, optional `with`, and `on`.
-- `with` uses native YAML scalars whose types and allowed values come from the selected
-  operation contract after explicit subgraph parameter substitution; it does not repeat tagged parameter wrappers.
-- `on` explicitly maps every declared outcome to another local step or a matching
-  `end.*` terminal.
-
-- Each YAML transition uses one of `ok`, `more`, `needs-user`, `invalid`, `blocked`, `failed`,
-  or `cancelled`, and targets either another local step or the matching `end.*`
-  terminal. `more` is non-terminal and must target another step.
 - [F0005 §7](F0005-WorkflowDefinitionRegistryService.md#compilation-checks) owns the
   compiler's graph rejections, and
   [§6.3](../contracts/06-pipeline-nodes.md#63-reordering-and-composition-rules) owns the
@@ -109,49 +89,26 @@ pre-generation source review, generation, repair, clarification and registered
 publication.
 
 Sections 3.1–3.13 describe those boundaries; [§4](#4-required-logical-coverage)
-retains the complete proposed scope. Published output from the implemented path
-does not establish every [acceptance criterion](#6-acceptance-criteria), including
-authenticated answer application.
+retains the complete proposed scope.
 
 ### 3.1 Explicit feature directory and reference preflight
 
-[ADR 0010](../decisions/0010-explicit-feature-directory.md) replaces generated
-feature names and ownership registration with the exact supplied directory, and owns
-the `--feature`/`--reference` and API argument meaning, path validation and
-same-directory identity:
+[§17.1](../contracts/17-specify.md#171-inputs) owns the CLI and API inputs, the
+[ADR 0010](../decisions/0010-explicit-feature-directory.md) feature-directory identity and the
+reference-selector policy, and [§17.2](../contracts/17-specify.md#172-deterministic-preflight)
+owns preflight. The registered invocation is `specify-invocation`
+([13.2](../contracts/actions/13-02-invocation-stage-gates.md#specify_invocation_runnerinvocation-specify-invocation)).
 
-```text
-sdde <workflow-id> --feature <feature-directory> --reference <relative-selector>
-```
+The [ADR 0031](../decisions/0031-stage-actions.md) stage action `prepare-inputs`
+([13.2](../contracts/actions/13-02-invocation-stage-gates.md#prepareinputsaction-prepare-inputs)
+owns its internal steps) runs after `prepare-toolchain` and before
+`capture-principle-registry`.
 
-- The definition's `id` selects the workflow; the supplied [Spec
-  definition](../workflows/spec.workflow.yaml) uses `spec-generation`.
-- The registered invocation requires `featureDirectory` and `referenceSelector`.
-  Missing, duplicate, empty, unknown and positional inputs fail.
-- Resolve the target's registered artifact paths directly.
-- No slug, `max-length`, identity seed, owner registry, active/archive ownership scan,
-  or registration write is required.
-- An existing directory is not a collision requiring approval.
-
-[ADR 0031](../decisions/0031-stage-actions.md) makes input preparation one stage action,
-`prepare-inputs` ([13.2](../contracts/actions/13-02-invocation-stage-gates.md#prepareinputsaction-prepare-inputs)).
-Its internal steps, in order, are the feature directory's normalization, validation and
-inspection; the reference selector's normalization (validated input → normalized
-candidate), validation (normalized candidate → relative selector) and inspection (relative
-selector → read-only directory observation); artifact-path resolution; the prior
-workflow-state capture and parse; and the clarification state and forms' capture, parse and
-validation. None is registered or placed in YAML.
-
-- The shared ADR 0007 adapter owns NFC.
-- Reference policy retains its 4,096-byte raw/normalized limit, 255-byte segment limit,
-  separator/dot normalization, and rejection of traversal, absolute paths, encoded
-  separators, controls and invalid portable names.
 - Inspection alone carries `reference-read`; it rechecks root identity, follows no
   symlinks, requires a readable directory, and grants no write capability.
 - Reference inspection does not read or reconcile the corpus.
 
-`specify-invocation` requires both inputs. The feature steps reuse shared path
-policy and the runner/value envelope. Feature inspection carries only `feature-read`;
+The feature steps reuse shared path policy and the runner/value envelope. Feature inspection carries only `feature-read`;
 `core.directory-read@1` permits feature/reference inspection. Absent targets are
 accepted without creation; archive targets, aliases and symlinks reject.
 
@@ -163,11 +120,9 @@ Reruns replace outputs and protect user-closed forms under
 
 ### 3.2 Read-only artifact and clarification inputs
 
-The shared artifact-path owner resolves the selected feature's `spec.md`,
-`reference-context.md`, `clarify/` and log paths under `paths.specs`, plus
-`state/workflow.json`, `state/clarifications.json` and `state/actor-evidence.json` under
-`<paths.workflows>/features/<feature-directory>/`. These are derived paths,
-not configurable filenames, an ownership registry or write permission.
+The shared artifact-path owner resolves the selected feature's registered paths under
+[§24.1](../contracts/24-workflow-state.md#241-workflow-state); a derived path grants no write
+permission.
 
 The `prepare-inputs` stage resolves the paths and captures and validates the clarification
 inputs. Its binding carries `feature-input-read`; `core.feature-input-read@1` explicitly
@@ -190,11 +145,11 @@ not the complete Specify workflow.
 - The [canonical form renderer](../../src/domain/clarification_form.zig) owns all
   Markdown except `requestedStatus` and the answer region.
 
-- Capture reads only this state file and the registered `SNN.md`, `PNN.md` and `TNN.md`
-  forms: at most 297 forms of 16 KiB each and 8 MiB of state. The registry is a separate capture of one file
-  of at most 2 MiB.
-- It does not create directories or read generated views, unrelated features or
-  `workflow.json`.
+- Clarification capture reads only this state file and the registered `SNN.md`, `PNN.md`
+  and `TNN.md` forms: at most 297 forms of 16 KiB each and 8 MiB of state. The
+  actor-evidence registry is a separate capture of one file of at most 2 MiB.
+- Clarification capture does not create directories or read generated views, unrelated
+  features or `workflow.json` (which `captureState` reads, §3.12).
 - Missing state with no forms represents fresh inputs.
 - A regular file in `clarify/` whose name is not form-shaped is not read and does not fail the
   run ([§23.2](../contracts/23-rendering.md)).
@@ -214,68 +169,36 @@ write-time protection; no stage completion is inferred.
 Accepting submitted answers requires the trusted authentication mechanism that
 [ADR 0025](../decisions/0025-clarification-answer-authentication.md) selects: the
 operating-system account that runs the engine, with the run that reads valid closed
-forms as the act of acceptance. It is implemented, as is generation's use of the answer to a
-reference conflict (ADR 0025 Decision 7); generation's use of every other answer is not
-([SPEC01 E7](../../fixes/SPEC01.md#e7-clarification-answer-recovery-r2-adr-0025)).
-Merely editing a form or loading an actor/evidence ID is not authentication. This does not affect user-close file
-protection, which applies even when acceptance is blocked.
+forms as the act of acceptance. Merely editing a form or loading an actor/evidence ID is
+not authentication. User-close file protection applies even when acceptance is blocked.
 
 ### 3.3 Read-only Markdown ingestion
 
-- The physical source boundary is the first five steps of the `prepare-reference-evidence`
-  stage action: inventory, inventory validation, capture, Markdown decoding and accounting
-  validation ([13.3](../contracts/actions/13-03-references.md) owns the stages and their
-  order). None of the steps is registered or placed in YAML.
-- They use the configured `paths.references` root and independent selector.
-- Every encountered entry, including hidden files, directories and non-followed
-  symlinks, is accounted; unsupported, unreadable, changed, malformed or over-limit
-  inputs fail without output writes.
-
-- The native `markdown_source_v1` reader retains lossless UTF-8 source ranges, not a
-  semantic Markdown AST.
-- Inventory/capture/decoding enforce 1,024 entries, depth 16, 1 MiB per source, 8 MiB
-  source/decoded corpus budgets, 1,024 blocks per file, 16 KiB blocks and 5-second phase
-  checks.
-- Blocks normally break at 64 lines; they never split a Unicode scalar, CRLF or eligible
-  exact-value span (§3.8).
-- A span may defer the line break but cannot exceed the byte ceiling.
-- These are source-reader limits, not model request-size estimates.
-- Decoding never reopens captured source bodies.
-
-Additional formats and the full multi-reader probe/rank registry remain future
-work; this initial reader does not claim support for arbitrary reference bytes.
+The physical source boundary is the first five steps of the `prepare-reference-evidence`
+stage action ([13.3](../contracts/actions/13-03-references.md#preparereferenceevidenceaction-prepare-reference-evidence)
+owns the steps and their order; none is registered or placed in YAML).
+[§16.1](../contracts/16-reference-ingestion.md#161-reader-contract) owns entry accounting, the
+built `markdown_source_v1` reader and its limits.
 
 ### 3.4 Citable reference inputs
 
-The evidence stage's last three steps extend that boundary:
-
-| Step or operation | Contract |
-| --- | --- |
-| `assignIdentities` | Validated reference inputs and selected feature → identified corpus and total provisional-to-canonical mappings. |
-| `buildChunks` | Identified corpus → state-bound chunks; `source_blocks_v1` uses one chunk per existing source block. |
-| `validateChunks` | Original inputs, feature, corpus and chunks → validated citable inputs; reject omissions, duplicates, changed bytes, wrong mappings or foreign state/feature bindings. |
+The evidence stage's last three steps, `assignIdentities`, `buildChunks` and
+`validateChunks` ([13.3](../contracts/actions/13-03-references.md#preparereferenceevidenceaction-prepare-reference-evidence)
+steps 6–8), extend that boundary; [§16.2](../contracts/16-reference-ingestion.md#162-stable-ordering-and-provenance)
+owns the ordering, execution-local identities and citation joins.
 
 - The [reference identity owner](../../src/domain/reference_identity.zig) supplies the
   same state/chunk types used by model-request owners.
-- Each corpus receives a fresh 128-bit system-random namespace, formatted as
-  `reference-<hex>`; entropy failure fails the operation.
-- Only the evidence stage has `reference-identity`, explicitly allowed by
-  `core.reference-ingestion@1`, and only its `assignIdentities` step draws on it.
+- Only the evidence stage has `reference-identity`, explicitly allowed by the selected
+  policy (`core.specification-output@1` for Specify, `core.reference-ingestion@1` for the
+  fixture), and only its `assignIdentities` step draws on it.
 - There is no persisted ID counter, reservation, hash or journal.
-- Files keep normalized source order; source, state-global block and chunk ordinals are
-  deterministic within the state.
-- These values remain execution candidates until later complete publication.
-
 - Chunks reference captured source ranges instead of owning a second body.
 - Locations use zero-based byte offsets, one-based Unicode-scalar line/column
   coordinates, exclusive ends and CRLF as one newline.
-- The citation validator checks the engine-supplied state/chunk scope, exact
-  source/block joins and nonempty in-chunk locations.
-- Models supply no quotation ([ADR 0036](../decisions/0036-source-quoted-claims.md);
-  §3.5). Any exact scalar, such as an extractor-owned token citation's value, is copied
-  by the engine from the entire cited range byte-for-byte, without NFC normalization.
-- This proves location/quotation integrity, not semantic support.
-- Models cannot choose the call scope or assign citation IDs.
+- [§16.3](../contracts/16-reference-ingestion.md#163-structured-facts-and-exact-tokens) owns
+  quotation: models supply no quotation or coordinate, and the engine derives exact bytes from
+  the cited range ([ADR 0036](../decisions/0036-source-quoted-claims.md)).
 
 The test fixture [`reference-ingestion.workflow.yaml`](../../src/test_fixtures/reference-ingestion.workflow.yaml)
 ends at validated chunk preparation; the Specify YAML composes the same operations.
@@ -298,21 +221,11 @@ explicit in the selected YAML:
   claims, claims: [...], token_classifications: [...]}` or `{kind: no_feature_claim,
   reason: ReferenceSemanticText, token_classifications: [...]}`.
 - These are shape descriptions, not literal JSON examples.
-- Each claim has only a `category` and a `citations` set of source-line IDs
-  ([ADR 0036](../decisions/0036-source-quoted-claims.md)). Admission restricts the IDs to
-  the chunk's citable (non-blank) lines, and rejects two claims that cite a common line
-  under different categories (ADR 0036 Decision 7): the existing bounded protocol
-  correction names the lines and both claims, so the model files a line under one category.
-- The model supplies no wording. The engine quotes each claim's cited lines as written,
-  Markdown included, trimming each run only at its ends (never inside fenced code) and
-  joining separate runs with an ellipsis line. A claim spanning several top-level list
-  items becomes one claim per item, with the same category; cited lines outside the
-  items become their own claims
-  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)).
-- The engine reconstructs exact bytes and coordinates; no quotation or coordinate echo
-  is accepted.
-- Categories are `business`, `design`, `technical`, `validation`,
-  `implementation_assumption`, `open_question` and `scope_guard`.
+- [§16.3](../contracts/16-reference-ingestion.md#163-structured-facts-and-exact-tokens) owns
+  the claim shape (a `category` and a `citations` set of source-line IDs), citable-line
+  admission, the `disagreeing_items` correction, quotation from the cited lines, the
+  list-item split and the categories ([ADR 0036](../decisions/0036-source-quoted-claims.md),
+  [ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)).
 - `business` and `scope_guard` claims are quoted as `BusinessText`; other categories as
   `ReferenceSemanticText`.
 - Text validation establishes syntax and permitted references, **not accepted meaning or
@@ -337,9 +250,9 @@ explicit in the selected YAML:
 
 - These candidates require the later reconciliation and required-authority validation; the
   extraction validator alone does not establish semantic support.
-- Markdown inline-code, fenced-body and inline-link-destination candidates are implemented; other format extractors remain future
-  work.
-- Model/resource/gate integration is described in §3.11.
+- [§16.3](../contracts/16-reference-ingestion.md#163-structured-facts-and-exact-tokens) lists
+  the registered exact-value extractors; §3.11 describes model/resource/gate
+  integration.
 - Native values own their data and retain only execution-local predecessors; they impose
   no model-call byte ceiling.
 
@@ -350,13 +263,13 @@ contracts follow Design §7.1. Source discovery uses §11's `SupersetPathTokenGr
 compiled from resolved naming/extension rules, reserved/manifest names and reference
 basenames. It does not classify ordinary prose as an operational reference.
 
-The initial native boundary is implemented through one pure registered operation and one
-step of the token stage; the passive-literal extraction scans each source block with the grammar:
-
-| Operation or step | Required inputs → output |
-| --- | --- |
-| `compile-naming-policy` | `valid_toolchain` → `compiled_naming_policy` |
-| `buildGrammar` (`prepare-reference-tokens`) | Compiled naming policy, current toolchain and citable reference inputs → `path_token_grammar` |
+The registered operation `compile-naming-policy`
+([13.1](../contracts/actions/13-01-bootstrap-configuration.md#compilenamingpolicyaction-compile-naming-policy))
+compiles the naming policy, and
+the `buildGrammar` step of `prepare-reference-tokens`
+([13.3](../contracts/actions/13-03-references.md#preparereferencetokensaction-prepare-reference-tokens))
+builds the grammar from it; the passive-literal extraction scans each source block with the
+grammar.
 
 - [F0003 §3.5](F0003-Toolchain.md#35-registered-lexical-naming-rules) owns the
   registered rule contract.
@@ -389,17 +302,11 @@ step of the token stage; the passive-literal extraction scans each source block 
 
 ### 3.7 Typed reference text and source-backed display literals
 
-Three pure steps of the `prepare-reference-tokens` stage prepare the execution-local literal
-registry:
+The `scanLiterals`, `assignLiterals` and `validateLiterals` steps of the
+`prepare-reference-tokens` stage
+([13.3](../contracts/actions/13-03-references.md#preparereferencetokensaction-prepare-reference-tokens)
+steps 2–4) prepare the execution-local literal registry, `reference_passive_literals`.
 
-| Step | Required inputs → output |
-| --- | --- |
-| `scanLiterals` | Current grammar/toolchain and citable inputs → ordered source-name/block-span candidates |
-| `assignLiterals` | Candidates → source-ordered IDs, deduplicated by `(kind, NFC bytes)` |
-| `validateLiterals` | Assigned candidates and current inputs → `reference_passive_literals` |
-
-- Validation reuses the shared detector to prove complete exact origins, values and
-  allocations.
 - Models and workflow data resources cannot register literals.
 - The initial registry is an immutable in-memory reference candidate, not a persisted
   `PassiveLiteralRegistryState`; authenticated edits/answers and append-only persisted
@@ -432,77 +339,29 @@ file/network access, output write, clarification change or completion transition
 
 ### 3.8 Exact-value preservation
 
-- Design §16.3 registers inline-code, fenced-body and explicit inline-link-destination
-  extractors. Prose and quotation marks alone do not create exact candidates.
-- Source form is captured evidence; classification determines whether a block is
-  illustrative `code_sample`, required exact output, another permitted kind or irrelevant.
-- Equal-length backtick runs identify the exact interior source bytes; escaped/unmatched
-  delimiters do not create invented spans.
-- Code-block/HTML regions are not inline code.
-- Candidate values keep source whitespace, line endings and Unicode scalar sequences,
-  without Markdown-rendering transformations or NFC normalization.
-- The source reader and fact extractor share this parser; reader boundaries do not split
-  a value, and an over-limit value fails explicitly.
+[§16.3](../contracts/16-reference-ingestion.md#163-structured-facts-and-exact-tokens) owns the
+registered extractors, candidate form, the classification rules and
+[ADR 0024](../decisions/0024-native-exact-token-authority.md)'s forced preservation. The
+`extractFacts` and `assignCandidates` steps of `prepare-reference-tokens`
+([13.3](../contracts/actions/13-03-references.md#preparereferencetokensaction-prepare-reference-tokens)
+steps 5–6) produce transient `(source_id, extractor_id, ordinal)` candidates, with
+source/extractor-local ordinals.
 
-| Step or operation | Contract |
+| Operation | Contract |
 | --- | --- |
-| `extractFacts` (`prepare-reference-tokens`) | Current captured sources → source-ordered, citation-validated exact facts from registered extractors. |
-| `assignCandidates` (`prepare-reference-tokens`) | Current sources and verified complete facts → transient `(source_id, extractor_id, ordinal)` candidates. Ordinals are source/extractor-local. |
 | `validate-token-classifications` | Current candidates and text-validated responses → complete chunk-local token classifications, or typed rejection. Engine-blocked chunks retain blocked candidate dispositions. |
 | `assign-preserved-token-identities` | Validated decisions → state-local token ordinals in source order; irrelevant/blocked candidates allocate none. |
 | `build-preserved-token-claims` | Token assignments → prepared deterministic claims alongside unchanged model claims, before common citation validation, claim-ID assignment and ledger construction. |
 
-The closed model classifications are:
-
-```json
-{"kind":"preserve","preserve":{"token_candidate_id":{"source_id":1,"extractor_id":"markdown_inline_code_v1","ordinal":1},"kind":"business_exact_string"}}
-```
-
-- or
-  `{"kind":"irrelevant","source_id":1,"extractor_id":"markdown_inline_code_v1","ordinal":1}`.
-- The discriminator follows ADR 0006; the preserved token's classification remains a
-  separate domain field.
-- The model never supplies scalar bytes, citations, canonical token IDs or obligation
-  IDs.
+- The closed model classification is a `preserve` (its `token_candidate_id` and kind) or an
+  `irrelevant` candidate ID, under ADR 0006 and the workflow's
+  [extraction schema](../workflows/spec/extraction.schema.json); the preserved token's
+  classification remains a separate domain field.
 - Unknown, duplicate, omitted, stale and cross-chunk candidates fail.
 - An empty classification collection is valid only for a response whose chunk has no
-  candidates.
-- `no_feature_claim` may classify candidates irrelevant, but cannot preserve any.
-- Under [ADR 0024](../decisions/0024-native-exact-token-authority.md), complete
-  original token bytes appearing in a literal run of canonical business or
-  scope-constraint prose from the same chunk force preservation. Matching uses
-  already validated canonical prose, preserves byte distinctions and cannot
-  cross passive/source insertions. The model still chooses kind; a native duty
-  remains mandatory independently of that kind. Unmatched candidates retain
-  their existing relevance/kind rules. Classification repair and stored
-  validation enforce this same native predicate.
-
-Specify uses the release subgraph and compact outcome maps for its repair routes
-within the compiler's 1,024-step ceiling
-([§14.1](../contracts/14-orchestration.md#141-model-operation-composition),
-[§22.7](../contracts/22-repair.md#227-repair-retry-limit-and-escalation)).
-Pre-generation source review has its own request/repair call sites, and no call site
-shares a retry counter with another.
-
-Under [ADR 0030](../decisions/0030-engine-owned-model-request.md) each model request is
-one `request-model` step, followed by its consumers, any `retain-json-part` step and its
-`release-model-request` or `release-model-transport` step; each call site keeps its own
-retry counter. The engine runs the request's stages (preparation, attempt accounting,
-authorization, inference, observation, completion, admission, correction and closure) in
-a fixed order; the workflow sees only the step's outcome and the request keys the
-release step retires.
-
-No call site declares a deadline: the body's authorization step takes no parameter, and
-each model's catalogue entry carries `requestTimeoutMs`
-([ADR 0030](../decisions/0030-engine-owned-model-request.md#request-deadline)).
-
-Extraction parts derive from one complete extraction schema; a reconciliation summary
-is a plain request over the reconciliation schema's `summary` definition. Under
-[ADR 0022](../decisions/0022-native-reference-phase-handoffs.md) each global phase is a
-separate request, a conflicts phase with no group excepted; dependent phases receive natively validated phase facts, not JSON
-prerequisites (§3.9). Part schemas validate before retention. Complete assembly undergoes relationship, signal, conflict and coverage validation.
-Native repair revalidates the complete candidate without reassembling provider JSON.
-Composition adds no retry allowance or token budget.
+  candidates, and `no_feature_claim` may classify candidates irrelevant but cannot preserve
+  any; [13.3](../contracts/actions/13-03-references.md#constructforcedtokenclassificationsaction-construct-forced-token-classifications)
+  constructs those forced cases.
 
 - The reference-ingestion policy permits a distinct `invalid` terminal outcome.
 - The validator publishes `invalid` with the chunk scope, candidate revision,
@@ -533,20 +392,9 @@ Composition adds no retry allowance or token budget.
 
 ### 3.9 Reference-reconciliation boundary
 
-Design §16.4's approved input contract retains existing typed claims, canonical
-citations, source/block/chunk identities and preserved-token references. It adds
-no inferred modality or subject/object IDs. The selected reference directory is
-the complete related-document set; filenames confer no precedence.
-
-- The explicit YAML parameter `group-size` is an integer of at least two.
-- The engine partitions claims within each source in source/claim order, groups those
-  summaries across sources, then recursively groups global summaries until one global
-  partition remains.
-- The bound counts immediate members, not request bytes or tokens.
-- Every partition keeps its complete original-claim map and provenance; its input
-  includes unchanged original payloads and accepted child summaries.
-- An empty accounted claim set has one empty global partition.
-- Blocked extraction cannot enter reconciliation.
+[§16.4](../contracts/16-reference-ingestion.md#164-semantic-extraction-flow) steps 8–9 own
+the reconciliation input and partition contract, including `group-size`. Blocked extraction
+cannot enter reconciliation.
 
 All operations are pure and individually registered in the generic YAML registry:
 
@@ -582,18 +430,17 @@ All operations are pure and individually registered in the generic YAML registry
   advancing clears the consumed candidate keys rather than retaining stale parallel
   candidates.
 
-Under [ADR 0022](../decisions/0022-native-reference-phase-handoffs.md), global
-dispositions, signals and conflicts are collected and natively validated
-before their dependent requests. Native phase facts bind state, partition,
-revision and exact accepted content; final full validation remains mandatory.
+[§16.4](../contracts/16-reference-ingestion.md#164-semantic-extraction-flow) step 10 owns
+the global phase order and native phase facts
+([ADR 0022](../decisions/0022-native-reference-phase-handoffs.md)): dependent requests
+receive native phase facts, not JSON prerequisites. Native phase facts bind state,
+partition, revision and exact accepted content.
 
 - Exactly one disposition per original claim.
 
   - The nested `disposition.kind` selects `retained` with an empty struct payload,
     `duplicate` with one `target_claim_id`, `superseded` with nonempty
     `related_claim_ids`, or `conflicting` with an empty payload.
-  - Semantic `conflict_groups` supply membership once. Native code expands only
-    each group's reciprocal pairs; overlap does not imply transitive conflicts.
   - Related IDs must be current, unique and non-self.
   - Duplicate/supersession edges are acyclic and terminate at retained claims; conflict
     relationships are symmetric and must be represented by conflicts.
@@ -604,22 +451,23 @@ revision and exact accepted content; final full validation remains mandatory.
   - One shared constructor derives canonical citations from selected claims in supplied
     order, retaining the first occurrence of each citation ID.
   - Every retained claim is covered.
-  - ADR 0024 assigns preserved-token dispositions natively: earliest equal-byte
-    original retained, later equal-byte originals direct duplicates, every distinct
-    byte sequence retained. Source and semantic kind do not change byte equality;
-    all original identities, citations and obligations survive. Models dispose
-    only `content.model` claims and cannot select token subjects, relation targets
-    or coupled conflict members. Semantic conflicts remain model-assisted.
+  - Preserved-token dispositions are native under §16.4 step 10
+    ([ADR 0024](../decisions/0024-native-exact-token-authority.md)); models dispose only
+    `content.model` claims, and semantic conflicts remain model-assisted.
   - Different exact scalars cannot be declared duplicates.
-- Conflict explanations select an accepted native `group_id`, a closed conflict
-  kind and typed `summary`, one explanation for each declared group (ADR 0022, amended 25 November 2026).
-  Native code attaches membership and unresolved status.
+- Conflict explanations follow §16.4 step 10: an accepted native `group_id`, a closed
+  conflict kind and typed `summary` for each declared group. Native code attaches
+  membership and unresolved status.
 
   - Overlapping conflicts retain all relationship coverage; a second conflict record over one
     claim set fails, whatever its kind.
   - Conflicting claims cannot be projected as resolved signals.
-  - No source-precedence authority is currently registered, so model-proposed precedence
-    or user resolution is rejected.
+  - No source-precedence authority is registered, so a conflict response's
+    model-proposed precedence or resolution is rejected; the user's choice among a
+    conflict's claims applies only through `apply-clarification-answers` after
+    reconciliation validation
+    ([ADR 0025](../decisions/0025-clarification-answer-authentication.md), the answer to a
+    conflict).
 
 - Signals and conflicts never echo aggregate citation IDs.
 - Their canonical records retain the complete engine-derived union.
@@ -629,10 +477,9 @@ revision and exact accepted content; final full validation remains mandatory.
 - Summary and global candidate rejections enter the shared atomic contract before
   history append or reference acceptance.
 - Native authorizers select one field, a missing member, or an exactly redundant entry.
-  Dispositions are the exception: admission binds one per assigned claim and corrects
-  an omitted or repeated one with the whole assignment, and likewise corrects a conflict group that names a claim not
-  disposed `conflicting`, so disposition repair only replaces one disposition
-  ([ADR 0046](../decisions/0046-complete-dispositions-at-admission.md)).
+  Dispositions are the exception: response admission binds and corrects them under §16.4
+  step 10 ([ADR 0046](../decisions/0046-complete-dispositions-at-admission.md)), so
+  disposition repair only replaces one disposition.
 - Related claims, partition/history membership and text/evidence facts remain read
   dependencies.
 - Every merge repeats summary validation or all global validators; changed
@@ -679,23 +526,20 @@ closed requiredness/ownership policies, current support checks and outcomes.
   criteria, functional requirements, scenario coverage and evidence-backed entity decision,
   but not the engine-derived primary story or display name (ADRs 0047 Decision 5 and 0048);
   every accounted reference signal/conflict; and each exact-preservation
-  obligation. A first pass over a reconciliation that holds a conflict record projects those
-  records and their forced gaps alone. One conflict has one decision, owned by the conflict
-  record's subject and answered by its `select_one` form; feature-requirement subjects raised
-  competing free-text forms for the same contradiction (ADR 0025 subject rule). A dependent
-  pass, the review that validates a pending source repair, and a reconciliation without a
-  conflict project every seed: a repair is validated by the subjects that cover what it
-  touched, and a conflict-only pass omits them
-  ([§22](../contracts/22-repair.md), pre-generation omission progress). So a dependent pass
-  over a reconciliation that still holds a conflict reviews every subject, and feature-requirement
-  forms can recur beside the conflict's form, except after a conflict-group repair: that repair
-  touched only the claims it decided, so its dependent pass projects the conflict records and the
-  signals holding those claims ([ADR 0023](../decisions/0023-advisory-post-generation-review.md),
-  amended 27 November 2026). A resolved conflict leaves a complete,
-  generation-ready reconciliation, which gets no readiness review unless a source repair is
-  pending, whose dependent review still runs (§22). The decision (26 November 2026, "implement conflicts first" and
-  "implement (b), update the documentation"; ENGINE01 §10 item 9) and its typed-rule
-  justification are in [ADR 0023](../decisions/0023-advisory-post-generation-review.md). The opt-in source-preservation projection
+  obligation.
+- Which seeds a pass projects follows
+  [ADR 0023](../decisions/0023-advisory-post-generation-review.md) "Readiness projection by
+  pass": a first pass over a reconciliation that holds a conflict record projects those
+  records and their forced gaps alone, so one conflict has one decision, owned by the
+  conflict record's subject and answered by its `select_one` form (ADR 0025 subject rule).
+  A dependent pass, the review that validates a pending source repair
+  ([§22](../contracts/22-repair.md), pre-generation omission progress), and a
+  reconciliation without a conflict project every seed, so feature-requirement forms can
+  recur beside a conflict's form; after a conflict-group repair the dependent pass projects
+  the conflict records and the signals holding the decided claims. A resolved conflict
+  leaves a complete, generation-ready reconciliation, which gets no readiness review unless
+  a source repair is pending, whose dependent review still runs (§22).
+- The opt-in source-preservation projection
   ([ADR 0023](../decisions/0023-advisory-post-generation-review.md)) holds one
   obligation per captured source.
 - Optional collections add no minimum record count.
@@ -767,7 +611,8 @@ of a rejected result.
   No citation is chosen automatically.
 - Review findings retain concise detail, canonical claim/citation/source associations
   and candidate revision. Findings and their request/attempt origins are
-  execution-local; specification state persists no review evidence (§3.12).
+  execution-local; specification state persists no review evidence
+  ([§24.1](../contracts/24-workflow-state.md#241-workflow-state)).
 - Rejected reviews retain an ordered diagnostic collection: foreign/duplicate
   associations in response order, then missing and invalid findings in requirement
   order. Each entry retains its subject, response index where present, revision and
@@ -840,6 +685,25 @@ validators:
   assignment cannot alias an earlier candidate's repair scope.
 - Existing domain validators still own interpretation/accounting.
 
+- Under [ADR 0030](../decisions/0030-engine-owned-model-request.md) each model request is
+  one `request-model` step, followed by its consumers, any `retain-json-part` step and its
+  `release-model-request` or `release-model-transport` step. The engine runs ADR 0030's
+  fixed request stages; the workflow sees only the step's outcome and the request keys the
+  release step retires. No step declares a deadline; each model's catalogue entry carries
+  `requestTimeoutMs` ([ADR 0030](../decisions/0030-engine-owned-model-request.md#request-deadline)).
+- Every call site, including pre-generation source review's request and repair call
+  sites, keeps its own retry counter. Repair routes use the release subgraph and compact
+  outcome maps within the compiler's 1,024-step ceiling
+  ([§14.1](../contracts/14-orchestration.md#141-model-operation-composition),
+  [§22.7](../contracts/22-repair.md#227-repair-retry-limit-and-escalation)).
+- Extraction parts derive from one complete extraction schema; a reconciliation summary
+  is a plain request over the reconciliation schema's `summary` definition. Under
+  [ADR 0022](../decisions/0022-native-reference-phase-handoffs.md) each global phase is a
+  separate request, a conflicts phase with no group excepted (§16.4 step 10). Part schemas validate
+  before retention; complete assembly undergoes relationship, signal, conflict and
+  coverage validation. Native repair revalidates the complete candidate without
+  reassembling provider JSON. Composition adds no retry allowance or token budget.
+
 - `request-model` (its preparation stage) accepts either a native `model_input_packet` or the
   declared static input resource, never both.
 - The packet supplies an engine-owned unit and purpose key, not a prompt, result schema
@@ -853,23 +717,19 @@ validators:
 
 - The ordinary [Specify definition](../workflows/spec.workflow.yaml) connects
   these operations, workflow-owned resources and the shared required-authority review.
-- `release-model-transport` releases a completed `request-model` request's kept keys and
-  its input slot through the retirement owner; `release-model-request` releases the
-  request alone.
+- [13.4](../contracts/actions/13-04-model.md#releasemodelrequestaction-release-model-request-and-releasemodeltransportaction-release-model-transport)
+  owns the `release-model-request` and `release-model-transport` steps.
 - Native captured evidence keeps its current domain-source lineage, not the replaceable
   transport slot; source changes and mixed-generation joins still reject.
 - The request ledger is runner-validated execution control, not business authority.
 - All storage is execution-local.
 
-- `build-model-protocol-retry` prepares the response-level correction that
-  [§22.6](../contracts/22-repair.md#226-unparseable-output) defines, keeping the
-  original unit and provider binding and using the originating assignment's optional
-  `protocol-prompt`.
-- YAML checks the logical request phase before reusing the normal provider-operation
-  lifecycle and accounting.
+- The response-level protocol correction that
+  [§22.6](../contracts/22-repair.md#226-unparseable-output) defines runs inside the
+  `request-model` step (ADR 0030), keeping the original unit and provider binding and
+  using the step's optional `protocol-prompt`.
 - [§22.6–§22.7](../contracts/22-repair.md#227-repair-retry-limit-and-escalation) own
-  correction accounting and exhaustion, including the
-  [ADR 0030](../decisions/0030-engine-owned-model-request.md) `request-model` form.
+  correction accounting and exhaustion.
 
 - Workflow schemas and the shared `model_candidate_json.zig` decoder use ADR 0006's
   closed `kind` alternatives, including nested typed values.
@@ -932,32 +792,25 @@ validators:
 
 - The YAML's successful content branch projects the assembled, coverage-validated typed
   content through the existing Markdown codec and reparses it.
-- It renders `reference-context.md` from an accepted reference snapshot, refreshes the
-  clarification registry through the shared refresh operation, and prepares all five
-  registered outputs (the specification, the reference context, the clarification state, the actor-evidence
+- It then refreshes the clarification registry through the shared refresh operation,
+  renders the forms, builds the reference snapshot and specification state, renders
+  `reference-context.md` from that snapshot, and prepares all five registered outputs (the
+  specification, the reference context, the clarification state, the actor-evidence
   registry and the workflow state) before the writer runs.
-- The registry is written before the clarification state, and `workflow.json` is written last. A run
-  that ends `cancelled` on the user's own `cancel` writes only the forms, the registry and the
-  clarification state.
+- Write order follows [§24.1](../contracts/24-workflow-state.md#241-workflow-state). A run
+  that ends `cancelled` on the user's own `cancel` writes only the forms, the actor-evidence
+  registry and the clarification state
+  ([13.5](../contracts/actions/13-05-artifacts-rendering-traceability.md#preparecancelledclarificationoutputaction-prepare-cancelled-clarification-output)).
 
 - Specify captures the current principle registry and runs no principle assessment
   ([ADR 0015](../decisions/0015-specification-principle-review.md)); only the records
   generation request carries the files, as context ([17-specify.md](../contracts/17-specify.md)).
   [§24](../contracts/24-workflow-state.md) owns the `principle_registry` state field.
   Specify creates no Plan form or obligation.
-- The native closed, versioned `specification-state` contract distinguishes `specified` and
-  `spec_clarification_pending`. The pending variant holds the current reference snapshot,
-  clarification binding/open IDs and prior ID ledger; it cannot supply completed content.
-  The specified variant contains the feature key,
-  revision, `specified` stage, captured reference sources/chunks/claims/citations,
-  exact compiled extraction-contract comparison evidence (each part is the `request-model`
-  step that makes its request, with that step's own parameters), reconciliation and
-  passive-literal records, the claims an applied answer kept, accepted brief/content/provenance,
-  coverage, record-ID counters, clarification state/revision and the captured principle
-  registry identity (`specification-state/v30`). Neither variant holds review evidence.
-- The snapshot contains no raw model response, filesystem handle, runner state or saved
-  continuation.
-- The `capture_state` and `parse_state` steps of `prepare-inputs` validate this singleton
+- [§24.1](../contracts/24-workflow-state.md#241-workflow-state) owns the native closed,
+  versioned `specification-state` contract and what its `specified` and
+  `spec_clarification_pending` variants hold.
+- The `captureState` and `parseState` steps of `prepare-inputs` validate this singleton
   before generation; reruns reuse only the canonical record-ID counters and the prior
   principle registry's identities, increment the publication revision and regenerate the
   candidate from current inputs.
@@ -972,8 +825,6 @@ validators:
   inputs; stale captures reject.
 - Write failure, reruns and the pending publication's lack of completion authority
   follow [§25](../contracts/25-publication.md#252-abandonment-and-reruns).
-- Generation's use of every answer but a reference conflict's remains open
-  ([SPEC01 E7](../../fixes/SPEC01.md#e7-clarification-answer-recovery-r2-adr-0025)).
 
 ### 3.13 Actionable questions
 
@@ -981,9 +832,8 @@ validators:
 owns shared question preparation. Reuse model/evidence contracts and existing
 clarification builders; no workflow-local loader or summary call. Open forms gate later
 stages under [§24.2](../contracts/24-workflow-state.md#242-stage-transition-state-machine).
-Answer authentication is separate:
-[ADR 0025](../decisions/0025-clarification-answer-authentication.md) (implemented except generation's use of every
-answer but a reference conflict's, SPEC01 E7).
+Answer authentication is separate
+([ADR 0025](../decisions/0025-clarification-answer-authentication.md), §3.2).
 
 ## 4. Required logical coverage
 
@@ -1149,10 +999,14 @@ conflicting, the engine:
    and links to every open `SNN`, then returns `needs_user`. This is the distinct
    pending projection in [ADR 0017](../decisions/0017-incomplete-specification-publication.md),
    not a partial completed `SpecificationIR`; and
-6. after a current authenticated answer or authority resolution commits,
-   regenerates every specification unit before validation and rendering.
+6. in a later run, after a current authenticated answer is accepted (held in memory and
+   published only with that run's own publication,
+   [ADR 0025](../decisions/0025-clarification-answer-authentication.md)) or an authority
+   resolution applies, regenerates every specification unit before validation and
+   rendering.
 
-A failed, blocked or invalid run publishes nothing.
+What a failed, blocked or invalid run publishes follows
+[§23.2](../contracts/23-rendering.md#232-workflow-reruns-and-protected-clarification-files).
 
 - Reruns replace these outputs and unresolved forms, including on a `needs_user`
   publication, and retain user-closed forms under
@@ -1172,13 +1026,11 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
 
 - Simple records use `- **FR-001**: <text>` with the applicable prefix.
 - Edge cases use `**EC-001**`, then `- **GIVEN** <text>`, `- **WHEN** <text>` and
-  `- **THEN** <text>`, and no other label: the engine copies the Given, When and Then of the
-  acceptance criterion the edge case links to (§23), and the model writes only the edge
-  case's own given, which follows the copied Given on the `GIVEN` line; where that criterion
-  has no Given, the `GIVEN` line is the edge case's own given alone.
-- Entities use `**EN-001**`, then `- **NAME** <text>` and, when any statement shares one
-  of the entity's source groups, `- **RELATED STATEMENTS** <IDs>`: those statements' IDs
-  joined with `, ` in document order, derived by the engine (§23), never model text.
+  `- **THEN** <text>`, and no other label;
+  [§23.1](../contracts/23-rendering.md#231-canonical-byte-contract) owns what each line copies
+  from the linked acceptance criterion and where the edge case's own given goes.
+- Entities use `**EN-001**`, then `- **NAME** <text>` and, where §23.1 derives any,
+  `- **RELATED STATEMENTS** <IDs>`, the IDs joined with `, `.
 - Source lines (§23): after an acceptance criterion or functional requirement, a blank line
   and `  - Source: <files>`; as an entity's last line, `- Source: <files>`. `<files>` lists
   each cited file in corpus order as inline code followed by ` line N` or ` lines A–B, C`
@@ -1230,10 +1082,13 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
 ### 5.7 Generation, coverage and repair
 
 - The native generation candidate is a closed content/clarification/inconclusive union.
-- Content units are a feature brief (description, primary goal), the
-  engine-composed primary story (ADR 0047), feature-wide entity applicability plus
-  entity records, or a source-group batch of non-entity records (§17.3). Each entity independently selects its support; each
-  non-entity record names the claims it supports from its batch's group ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)).
+- [§17.3](../contracts/17-specify.md#173-llm-work) owns the content units (the feature
+  brief, the engine-composed story, feature-wide entities and source-group record batches),
+  each record's claim selection ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)),
+  the `record_kind` rule for record clarifications, the four configured task types,
+  `compose-specification-story`, the `generate-scenarios` and `link-scenarios` subgraphs,
+  draft-first sequencing and the absence of post-generation review
+  ([ADR 0023](../decisions/0023-advisory-post-generation-review.md)).
 - Native validation normalizes typed text, checks closed record variants, identical
   normalized records and covered restatements (ADR 0038 Decision 5), and keeps questions outside
   specification content.
@@ -1241,10 +1096,6 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
 - The model's `kind` selects `brief`, `entities`, `records`, `clarification` or
   `inconclusive`, with that variant's fields directly, without the IR's `content`
   wrapper. No model response carries the story (ADR 0047).
-- Record-assignment clarifications also require a closed `record_kind`; narrative
-  and applicability clarifications prohibit it. Native validation checks it, and the
-  shared question builder derives the subject from the sources without reading it
-  (ADR 0025, the clarification subject and Decision 6).
 - Repair uses the same compact codec, and its expected-value guidance uses the response
   wire shape.
 - Under ADR 0006 and §7.1, model business values are plain strings or a closed
@@ -1258,7 +1109,8 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
 - Initial generation selects source-group handles (`signal_ids`), claim IDs from the
   batch's group for non-entity records (ADR 0038), or authorized clarification-response
   IDs; fixed field/record repairs return content only (ADR 0020). Neither returns
-  citation unions or provenance.
+  citation unions or provenance. Not built: response-ID authority; provenance rejects a
+  nonempty response-ID set and no record cites a response (§17.5).
 - Distinct model and canonical types share business fields.
 - The provenance owner requires retained current claims and constructs their stable
   unique citation union through the same reference constructor.
@@ -1268,22 +1120,12 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
   tampering rather than replacing it.
 - Canonical exact copies are derived occurrence handles, never replacement display bytes.
 - Arbitrary loaded clarification-response IDs are rejected; applicable-answer
-  integration is [ADR 0025](../decisions/0025-clarification-answer-authentication.md): a reference conflict's answer
-  is applied, and generation's use of every other answer is not yet implemented (SPEC01 E7).
+  integration is [ADR 0025](../decisions/0025-clarification-answer-authentication.md).
 - Engine code allocates monotonic per-family record IDs; no model identity, completion,
   approval or artifact-path field is accepted.
 
-- Four configured task types (brief, entities, one call per record group and one call per
-  record group with a scenario slot) reuse the same generation operations and generic model
-  path; narrative, applicability, records and scenarios use concise purpose-specific
-  guidance. The registered action `compose-specification-story` composes the story between
-  the brief and entities, with no model call (ADR 0047). After the records, the
-  `generate-scenarios` step writes one acceptance criterion per claim a surviving behaviour statement names,
-  each bound to its claim by the engine (ADR 0038 Decision 3, §17.3). After it, the `link-scenarios` step links each
-  edge case to an acceptance criterion of its own batch that shares a claim: natively when
-  one does, by one closed model request offering those criteria when several do, and by a
-  typed block when none does (ADR 0038 Decision 7, §17.3).
-  The record schema defines each content variant once under one collection envelope.
+- The task types reuse the same generation operations and generic model path. The record
+  schema defines each content variant once under one collection envelope.
 - Every retained business claim maps to native content keys; non-spec context remains in
   identified reference signals.
 - Every original kind-specific or native appearance exact duty has an
@@ -1291,17 +1133,7 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
   witness its equal-byte originals without adding authored support. A weaker
   representative kind cannot erase another original's duty.
 - Coverage is mechanical accounting, not semantic proof.
-- Complete validated references with selectable retained claims admit private
-  section generation directly, unless the opt-in `validation.sourcePreservationCheck`
-  ([ADR 0023](../decisions/0023-advisory-post-generation-review.md)) first runs
-  source-preservation review. `check-specification-source-readiness` reuses the
-  provenance owner's eligibility rule. Blocked references or absent selectable
-  claims retain their source review/repair route. After assembly no model review runs
-  (ADR 0023): publication requires the native checks (generation complete, coverage
-  validated, rendering round trip), and the human who reviews and edits the published
-  `spec.md` judges its meaning. Initial and repair generation packets
-  carry original source text through the shared evidence projection, less the lines only an applied answer's
-  superseded claims cite (§17.3); retained claims still own positive provenance.
+- `check-specification-source-readiness` is §17.3's native readiness check.
 
 - An invalid mechanically repairable candidate authorizes one independent value in
   stable diagnostic order.
@@ -1384,13 +1216,12 @@ mechanical codec is [specification_markdown.zig](../../src/domain/specification_
   proof of validation acceptance.
 - Protocol corrections remain separate provider attempts.
 
-- A records response with a non-requirement statement naming both taken and untaken
-  claims is rejected at admission as `shared_member`, whose protocol correction names the
-  governing kinds. A scenario slot's criterion is written by the scenarios request with its
-  claim and group fixed by the engine, a defect in its text takes the field-level value
-  repair, and exhaustion fails; a behaviour-statement claim left without a criterion on the
-  merged batch is a `scenario_coverage` engine defect that takes no repair ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3). Coverage counts only the claims
-  each record names, so a claim no record names maps only through another target.
+- §17.3 owns records exclusivity (rejected at admission as `shared_member`, whose
+  correction [§22.6](../contracts/22-repair.md#226-unparseable-output) names) and scenario
+  slots, whose uncovered claim is a `scenario_coverage` engine defect that takes no repair
+  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3);
+  [§17.5](../contracts/17-specify.md#175-deterministic-specification-validation) maps only
+  the claims each record names.
 - Coverage rejections retain the missing claim/token obligation and block with
   `no_independent_supported_target`: filling an aggregate gap would invent meaning or
   change another owning association, so no destination family, invented statement or
@@ -1456,50 +1287,44 @@ paths and negative cases. Reruns regenerate views using the persisted record-ID 
     registered generic operations requires no workflow-name branch, hidden
     operation, or engine rebuild.
 12. The supplied directory identifies the feature; reference changes do not select
-    another directory or require an ownership lookup.
-
-    - A Specify rerun MUST overwrite its existing registered output files at the same
-      paths under Design Section 23.2, without skipping, renaming, or separate overwrite
-      approval.
-    - Unresolved clarification forms MUST be completely overwritten at the same
-      IDs/paths, including open answer drafts.
-    - It MUST NOT overwrite user-resolved clarification files; they remain
-      byte-identical through generation, reference refresh, failed/cancelled runs, and
-      commit; applicable validated answers are reused and no duplicate question bypasses
-      that protection.
+    another directory or require an ownership lookup. A Specify rerun MUST completely
+    overwrite its registered output files and unresolved clarification forms, including
+    open answer drafts, at the same IDs/paths under Design Section 23.2, without
+    skipping, renaming or separate overwrite approval. It MUST NOT overwrite
+    user-resolved clarification files; they remain byte-identical through generation,
+    reference refresh, failed/cancelled runs and commit; applicable validated answers
+    are reused and no duplicate question bypasses that protection.
 
 ## 7. Verification
 
 - `zig build test-reference-reconciliation` covers hierarchical/recursive grouping,
   exact original membership, all claim kinds, preserved tokens, closed proposals,
   invalid/acyclic relationships, overlapping blocking conflicts, scoped text, canonical
-  record joins and allocation/lifetime failures.
-
-  - `zig build verify` also exercises the native YAML path, rejects missing
-    prerequisites and invalid group sizes, preserves user-closed forms, and runs the
-    clean-environment native packaging smoke suite;
+  record joins and allocation/lifetime failures;
 - `zig build test-structured-tokens` covers inline-code eligibility, exact
   Unicode/whitespace, multiline and size-boundary citations, closed and total
   classifications, source/identity forgery, preserved-claim conservation and
-  allocation failures. `zig build verify` also proves the generic YAML gates,
-  protected closed-clarification bytes, and clean packaged candidate extraction;
+  allocation failures;
 - `zig build test-reference-ingestion test-reference-evidence test-reference-extraction` covers source
   accounting, deterministic identity mappings, complete chunks, Unicode/CRLF,
   exact quotations, foreign scopes, closed extraction bodies, irrelevant
   classifications of every registered extractor against the extraction schema, engine IDs,
   total chunk/claim/citation joins, blocked results and allocation/ownership
-  failures. `zig build verify` additionally covers native YAML dependencies,
-  rejection before continuation, cancellation and the packaged read-only
-  ingestion path;
+  failures;
 - `zig build test-path-tokens` covers closed naming rules, selected-policy
   coverage, NFC/case folding, original-byte spans, stale bindings, ownership
-  and allocation failures. `zig build verify` also exercises these operations
-  through renamed YAML and the packaged executable, without artifact writes;
+  and allocation failures;
 - `zig build test-typed-text test-reference-extraction` covers exact passive
   origins, deduplication, stale/cross-chunk IDs, closed node shapes, legacy-string
   rejection, split-token bypasses and allocation cleanup. Native YAML tests
   prove the text gate cannot be skipped and preserve closed clarification bytes
   on accepted and rejected candidates;
+- `zig build verify` also exercises these operations through the native YAML path and
+  the clean-environment packaged executable: the generic YAML gates and native YAML
+  dependencies, rejection of missing prerequisites and invalid group sizes, rejection
+  before continuation, cancellation, renamed YAML without artifact writes, protected
+  user-closed clarification bytes, and the packaged read-only ingestion and candidate
+  extraction path;
 - closed YAML fixtures reject missing, unknown, duplicate, and wrong-kind
   fields and every prohibited operational value;
 - compiler tests cover exact reference resolution, complete outcomes, graph
@@ -1513,19 +1338,17 @@ paths and negative cases. Reruns regenerate views using the persisted record-ID 
 - negative fixtures reject malformed/reordered record IDs, invalid acceptance
   triplets, an unresolved typed clarification at success and readback outside the
   closed grammar (no placeholder scan,
-  [§21.1](../contracts/21-validation.md#211-cross-stage-validators)); and
+  [§21.1](../contracts/21-validation.md#211-cross-stage-validators));
 - golden tests prove byte-stable `spec.md`, mandatory sidecar generation, and
   complete validated publication before `specified`, including failure at each
-  write without new successful completion.
+  write without new successful completion; and
 - rerun tests prove all registered replaceable outputs and unresolved forms are
   completely overwritten at the same paths without append, merge, skipping, renaming, or
-  separate overwrite approval.
-
-  - Cover unchanged questions, open answer drafts, shorter replacements with no retained
-    trailing bytes, and stable subject IDs, while preserving pending and accepted
-    user-closed forms, including when another question is opened; stale/invalid
-    submissions and changed answer applicability block without rewriting, and a user
-    close concurrent with commit cannot be lost.
+  separate overwrite approval. They cover unchanged questions, open answer drafts,
+  shorter replacements with no retained trailing bytes, and stable subject IDs, while
+  preserving pending and accepted user-closed forms, including when another question is
+  opened; stale/invalid submissions and changed answer applicability block without
+  rewriting, and a user close concurrent with commit cannot be lost.
 
 ## Implementation status
 
@@ -1535,8 +1358,12 @@ paths and negative cases. Reruns regenerate views using the persisted record-ID 
   registered publication of either completed output or the ADR 0017 incomplete
   specification with its clarification forms and pending state.
 - Not implemented: generation's use of every clarification answer but a reference
-  conflict's and the response-owned passive literals (ADR 0025, SPEC01 E7), additional reference formats, and the reference-feedback API (§16.5).
+  conflict's and the response-owned passive literals
+  ([ADR 0025](../decisions/0025-clarification-answer-authentication.md),
+  [SPEC01 E7](../../fixes/SPEC01.md#e7-clarification-answer-recovery-r2-adr-0025)),
+  additional reference formats and the multi-reader probe/rank registry, and the
+  reference-feedback API (§16.5).
 - Offline verification does not establish live E2E acceptance; the
   [harness](../harness/e2e.md) captures the exact published specification for
-  separate adjudication by `/evaluate-e2e` ([R8](../harness/acceptance.md)), which starts only
-  as AGENTS.md "Testing expectations" allows, and [SPEC01](../../fixes/SPEC01.md) tracks open work.
+  separate adjudication by `/evaluate-e2e` ([R8](../harness/acceptance.md)), and
+  [SPEC01](../../fixes/SPEC01.md) tracks open work.

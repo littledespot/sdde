@@ -25,13 +25,19 @@ sdde <workflow-id> --feature <feature-directory> --reference <relative-selector>
 arguments. These are registered Specify invocation rules, not hard-coded
 arguments of the generic workflow engine.
 
+- The reference selector is NFC-normalized through the shared
+  [ADR 0007](../decisions/0007-unicode-normalization.md) adapter, then normalized for
+  separators and dots. It is limited to 4,096 bytes raw and normalized and 255 bytes per
+  segment; traversal, absolute paths, encoded separators, controls and invalid portable names
+  reject.
+
 - The feature directory is the identity ([ADR
   0010](../decisions/0010-explicit-feature-directory.md)).
 - The same directory selects the same feature even when the reference input changes.
-- There is no slug generation, `max-length`, ownership registration, selector-to-owner mapping,
-  or scan of other active/archived features.
-- The human title, description and goal still come from validated reference content, not the
-  directory name. The title is the sources' level-1 heading as written
+- There is no slug generation, identity seed, `max-length`, ownership registration,
+  selector-to-owner mapping, or scan of other active/archived features.
+- The title, description and goal come from validated reference content, never the directory
+  name; §17.3 owns the title rule
   ([ADR 0048](../decisions/0048-engine-derived-specification-title.md)).
 
 ### 17.2 Deterministic preflight
@@ -48,28 +54,26 @@ arguments of the generic workflow engine.
    only the existing state, approvals and clarification files required by the
    selected workflow. Do not trust completion from file existence, and do not
    reset invalid state or read an ownership registry to authorize writes.
-4. Load current clarification forms before generation. Preserve every user-closed
-   file byte-for-byte, including stale/invalid submissions; reuse applicable
-   validated answers and route unresolved requirements through the existing
-   clarification contract. Each execution starts at the graph's `start`, not
-   a persisted step or task ([ADR 0009](../decisions/0009-atomic-workflow-execution.md)).
+4. Load current clarification forms before generation, preserving user-closed files under
+   §23.2; reuse applicable validated answers and route unresolved requirements through
+   §17.4. Each execution starts at the graph's `start`, not a persisted step or task, and
+   regenerates every unit from current validated inputs
+   ([ADR 0009](../decisions/0009-atomic-workflow-execution.md)).
 5. Validate the independent reference selector, perform bounded no-follow corpus
    inventory/capture/decoding, and require complete supported-source accounting.
    Run only the bootstrap, toolchain and principle operations selected by YAML.
    Reference changes follow normal reconciliation and downstream invalidation;
    they never change the feature directory or mint a second feature.
 6. Build and validate reference authority, the reference-grounded feature brief,
-   specification units and complete rendered/state candidates. Keep candidates private to the execution. Missing business authority
-   creates a clarification and a validated incomplete `spec.md` under
-   [ADR 0017](../decisions/0017-incomplete-specification-publication.md). It never
-   creates completed specification authority from unresolved content.
+   specification units and complete rendered/state candidates, private to the execution.
+   Missing business authority takes §17.4's clarification path and its validated incomplete
+   `spec.md` ([ADR 0017](../decisions/0017-incomplete-specification-publication.md)); it
+   never creates completed specification authority from unresolved content.
 7. At successful workflow completion, publish only the complete validated output
-   set to the same registered paths, completely replacing existing outputs.
-   The clarification branch publishes the incomplete specification, current reference
-   context and pending workflow state, and completely replaces unresolved forms at
-   their existing IDs/paths. Recheck containment and user-closed
-   clarification protection immediately before writes. Clarification persistence
-   is the explicit exception in ADR 0009; failure is never `specified`.
+   set to the same registered paths, completely replacing existing outputs (§23.2).
+   The clarification branch publishes §17.4's incomplete output set. Recheck containment
+   and user-closed clarification protection immediately before writes. Clarification
+   persistence is the explicit exception in ADR 0009; failure is never `specified`.
 
 Path selection establishes the target, not the validity of its contents or an
 unrestricted filesystem capability. No feature-name reservation, ownership
@@ -98,7 +102,7 @@ Typed content covers these concerns; each concern does not require a separate ca
 - explicit non-goals;
 - prohibited behaviors;
 - entities, only if business data is involved;
-- semantic ambiguity/open-question review.
+- semantic ambiguity and open questions, through the clarification outcome.
 
 - The LLM does not assign the feature ID, IDs, headings, paths, dates, status, checklist state,
   passive-literal values, clarification lifecycle, or execution status, and does not write
@@ -110,10 +114,8 @@ Typed content covers these concerns; each concern does not require a separate ca
   `no_title_heading` or `conflicting_title_headings`, never repaired or retried. It holds no
   claim, group or provenance, and readback derives it again from the captured sources
   ([ADR 0048](../decisions/0048-engine-derived-specification-title.md)).
-- Every initial brief/spec record has eligible effective reference claims from
-  explicit selections or exact segments, one or more current resolved
-  clarification-response IDs, or an allowed combination.
-- Source selections remain explicit under their own contract. Under
+- Source selections remain explicit under their own contract; §17.5 lists each record's
+  permitted authority. Under
   [ADR 0020](../decisions/0020-derived-exact-reference-lineage.md#native-exact-value-recognition),
   the model types exact values in meaningful prose and never returns `exact_copy`.
   Native code recognizes unambiguous raw-byte occurrences within the current
@@ -122,44 +124,48 @@ Typed content covers these concerns; each concern does not require a separate ca
   source group nor proves semantic use. A reference alone describes no behavior.
 - The engine assigns canonical IDs, validates current authority and selection
   joins, and derives effective claims and their citation union from explicit
-  support plus exact segments through the shared reference owner.
-- The model does not reproduce that determined union; user answers never receive fabricated
-  reference citations.
-- Semantic entailment of arbitrary prose is model-assisted and ultimately user-reviewed; it is
-  never misrepresented as deterministic proof.
+  support plus exact segments through the shared reference owner; the model does not
+  reproduce that union.
 - For explicit path/filename/URI references the model may select a unit-allowlisted
-  passive ID. Native recognition admits exact values in prose under ADR 0020. Ordinary
-  prose punctuation is not a reference.
-- A valid display reference proves neither business meaning nor source preservation.
-  Whether a path-valued requirement or a filename substituted for the behavior
-  described in that file belongs in the requirement is judged by the human who
-  reviews and edits the published `spec.md`; independent native defects retain their
-  typed routes.
+  passive ID. Ordinary prose punctuation is not a reference. A valid display reference
+  proves neither business meaning nor source preservation (§17.5 owns technical content).
 - **No post-generation review:**
   [ADR 0023](../decisions/0023-advisory-post-generation-review.md) removes source and
   principle review after generation. The meaning of generated content (support of
   each field, business/technical placement, scenario-coverage meaning) rests on the
   human who reviews and edits the published `spec.md`, which is the source of Plan
-  and Tasks, and on H1 adjudication for E2E acceptance. No native check replaces
-  that judgment. Native requiredness, provenance, exact coverage, authority
-  currentness, citation/selection validity and publication gates remain mandatory.
-  A genuinely unresolved required decision uses the existing native clarification
-  owner.
+  and Tasks, and on [R8](../harness/acceptance.md) adjudication for E2E acceptance; it is
+  never presented as deterministic proof, and no native check replaces that judgment.
+  After assembly, rendering, state construction and publication require only the native
+  checks that already run (generation complete, coverage validated, rendering round
+  trip); no post-generation authority gate or review runs. Native requiredness,
+  provenance, exact coverage, authority currentness, citation/selection validity and
+  publication gates remain mandatory. Drafts confer no completion or downstream
+  authority. A genuinely unresolved required decision uses the existing native
+  clarification owner.
 - All inference, including correction, counts once against the single configured
   workflow budget (ADR 0011). Global exhaustion, overshoot or unavailable
   usage prohibits all later model calls. A global budget rejection ends the workflow
-  with `WorkflowTokenBudgetExceeded`; it cannot become a completed specification.
-  It publishes nothing.
-- Pre-generation source-readiness and optional preservation review keep their
-  required semantics: [ADR 0023](../decisions/0023-advisory-post-generation-review.md)'s
-  pre-generation phase witness and retirement before generation initialization, the
-  loss-comparison contract of §22.1 and the source-repair retry scope of §22.5.
-  Before authoring, a positive readiness source-purpose finding requires explicit
-  nonempty original source IDs and empty canonical claims/citations/clarification
-  selections, under the approved §12 rule. It retains model-assisted source
-  authority without creating a candidate binding or authored association.
-  Independently detected native generation/coverage defects retain their authorized
-  repair or blocked outcome.
+  with `WorkflowTokenBudgetExceeded` and publishes nothing; it cannot become a completed
+  specification.
+- **Pre-generation source review** ([ADR 0023](../decisions/0023-advisory-post-generation-review.md))
+  keeps its required semantics: the pre-generation phase witness and retirement before
+  generation initialization, the loss-comparison contract of §22.1 and the source-repair
+  retry scope of §22.5.
+  - Before authoring, a positive readiness source-purpose finding requires explicit
+    nonempty original source IDs and empty canonical claims/citations/clarification
+    selections, under the approved §12 rule. It retains model-assisted source
+    authority without creating a candidate binding or authored association.
+  - The opt-in `validation.sourcePreservationCheck` runs before generation-ready sources
+    proceed: one obligation per captured source, including sources with no claims, checks
+    meaning preserved by extraction/reconciliation. Source-only loss goes through the
+    shared localization, authorized repair, dependent rebuilding and re-review path. The
+    check is skipped when disabled or omitted and never replaces the required
+    source-readiness review.
+  - Authorized candidate repairs use the separate configured `repair` model slot;
+    protocol retries retain their original binding.
+  - Independently detected native generation/coverage defects retain their authorized
+    repair or blocked outcome.
 - Source findings keep their closed evidence contract, including a nonblank
   `missing_obligation` for `candidate_omission`, distinct from its explanation.
   Source selection and field purpose bind the observation without proving its
@@ -168,12 +174,6 @@ Typed content covers these concerns; each concern does not require a separate ca
   references resolve through the canonical projector, not from display equality.
 - There is no unreferenced command description to use as provenance.
 - The model returns typed business content rather than Markdown.
-- Each acceptance-criterion proposal contains exactly one nonempty typed `when` and `then`
-  value and at most one nonempty typed `given`, which it omits where the sources state no
-  starting situation for the requirement
-  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3); the
-  model does not supply Markdown labels or combine the values into free-form prose. An edge
-  case's own `given` stays required.
 
 [ADR 0020](../decisions/0020-derived-exact-reference-lineage.md#authored-associations)
 couples semantic support selection with the existing authoring assignments. There
@@ -212,7 +212,7 @@ natively unless it holds an exact copy no other record holds (a record so delete
 judged on its text), and one naming such claims and others is a defect;
 requirements are never deleted or rejected by this rule; admission rejects that defect for the
 request's existing protocol correction. Every claim a surviving behaviour statement names is named by an acceptance criterion
-of its batch: a records response carries no acceptance criterion, and the scenarios step below writes exactly one per claim, each bound to its claim by the engine
+of its batch, which the scenarios step below writes
 ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decisions 2, 3 and 5). The shared finite native
 iteration contract in §6 fixes the population at the brief, the engine-composed story
 and the entities assignment plus the native record-authoring group count and advances
@@ -221,13 +221,14 @@ once per admitted unit, even for an empty record array
 does not enlarge retry limits. Existing aggregate required families, entity
 membership, claim mapping and exact-token coverage still apply.
 An empty collection contributes no positive coverage.
-All-preserved-token groups have no record batch, but remain in general source
-catalogues and exact evidence. Zero authorable groups returns a typed binding
-rejection. Mixed groups retain every original member and occurrence identity.
+Under ADR 0024, only groups whose complete membership is preserved tokens have no record
+batch; they remain in general source catalogues and exact evidence, and this adds no
+context prohibition. Zero authorable groups returns a typed binding rejection
+(`empty_catalogue` or `no_record_authoring_groups`). Mixed groups retain every original
+member and occurrence identity.
 The model-facing `record_requirements` projects those same native assembly rules for
 the families a records request can return: FR is required across the assembled non-entity
-record batches, while AC, which the scenarios step writes, is required of the assembled
-specification when that step completes and is not offered to a records request. Entity
+record batches (the AC family is the scenarios step's, below). Entity
 records are owned by the single feature-wide entities unit, which returns the
 applicability decision, its basis and the complete entity collection together.
 A `required` decision requires at least one entity; `not_applicable` requires an
@@ -262,13 +263,8 @@ Upstream changes invalidate affected groups, authored associations and dependent
 review/attribution evidence. Canonical readback recomputes projections from captured
 groups and rejects inconsistency; no parallel binding store or legacy reader applies.
 Native shape and membership checks do not establish semantic adequacy. Generation,
-source review and repair responses contain no `provenance`.
-Completed
-`reference-context.md` displays each generated record ID with its effective
-claim-to-citation occurrence edges and captured source spans. This read-only
-view adds no selection or stored authority; pending output has no generated
-record links. Original requirement IDs appear only when captured as validated
-source associations, never inferred from headings or claim ordinals.
+source review and repair responses contain no `provenance`. §23.1 owns how
+`reference-context.md` displays generated records' source links.
 
 For each feature-brief or specification unit other than the engine-composed story and a group's scenarios, the declared model operation returns content, an identifiable clarification need, or an inconclusive interpretation. Inconclusive interpretation fails; it is not missing user information. The engine accepts neither hedged invented content nor a magic placeholder such as “TBD.” Mechanically invalid output uses atomic repair/retry; missing domain knowledge does not.
 
@@ -284,7 +280,9 @@ For each feature-brief or specification unit other than the engine-composed stor
   The registered action `compose-specification-story` composes the primary story
   between the brief and entities, with no model call
   ([ADR 0047](../decisions/0047-engine-composed-primary-story.md)): its catalogue's
-  business claims in source order (corpus source, then first cited byte), each quote
+  business claims, and any `open_question` claim an applied user answer kept
+  ([ADR 0025](../decisions/0025-clarification-answer-authentication.md)), in source order
+  (corpus source, then first cited byte), each quote
   made one paragraph from its cited source lines, whose heading, code and list
   structure comes from the source reader's line structure (blank and heading lines
   dropped, a Setext heading's text included, and the lines that are Markdown structure
@@ -295,7 +293,7 @@ For each feature-brief or specification unit other than the engine-composed stor
   joined by one space. The story selects the groups whose claims it quotes and it
   passes the same unit validation as any unit, which recognises its exact values as
   in model text. It has no clarification or inconclusive outcome; a catalogue with no
-  business claim blocks with `no_story_requirements`, and a composed story that fails
+  such claim blocks with `no_story_requirements`, and a composed story that fails
   unit validation or exact recognition blocks with `story_not_admissible`, carrying
   its unit issue. Neither is repaired or retried (nor is an edge case with no criterion,
   below). Its exact role is incidental, so it discharges no
@@ -322,8 +320,7 @@ For each feature-brief or specification unit other than the engine-composed stor
   bookkeeping remain native. Record-family purposes come from the workflow's
   packet guidance ([ADR 0016](../decisions/0016-configured-json-response-composition.md)
   packet-guidance amendment); they and the response alternatives use the same native unit
-  ownership; entity applicability and records are decided
-  together in the feature entities unit. Batch records always exclude entities.
+  ownership, and entities stay with the feature entities unit (above).
   Source evidence and native repair dependencies
   remain complete; packet presentation does not change retry policy.
   Authoring packets resolve offered complete group requirements beside field
@@ -343,9 +340,7 @@ For each feature-brief or specification unit other than the engine-composed stor
   A preserved-token occurrence retains its cited source context, including the
   source-required use and conditions of that value. Token membership alone neither
   establishes semantic entailment nor requires an empty batch. It does not assign
-  every other duty in the source to that group. Under ADR 0024, only groups whose
-  complete membership is preserved tokens are omitted from record scheduling;
-  this adds no context prohibition. Original sources remain available; citation
+  every other duty in the source to that group. Original sources remain available; citation
   coordinates, extractor metadata and redundant token IDs remain native.
   Exact-value guidance exposes authorized literal/source context through one
   reference-owned projection; immutable native metadata retains occurrence identity
@@ -387,10 +382,13 @@ For each feature-brief or specification unit other than the engine-composed stor
   batch (SPEC01 D12.1). Its result schema admits
   one item per slot, the slot's number and a content-only acceptance criterion, each number
   exactly once (`exact_members`), with no claim, kind or group. The answer has no clarification
-  or inconclusive form. An item's `given` is omitted where the claim's sources state no
-  starting situation, and the schema requires only its number, `when` and `then`. Items that return equal
+  or inconclusive form. Each item holds exactly one nonempty typed `when` and `then` and at
+  most one nonempty `given`, omitted where the claim's sources state no starting situation;
+  the schema requires only its number, `when` and `then`, and the model supplies no Markdown
+  labels and does not combine the values into free-form prose. Items that return equal
   values for the criterion's given, when and then take the request's protocol correction,
-  which names the number of every item in each equal set (`distinct`, §12.2; §22.6); an omitted
+  which names the number of every item in each equal set (the `exact_members` `distinct`
+  rule, diagnostic `equal_items`; §12.2, §22.6); an omitted
   given equals only another omitted given, so two items that share a `when` and a `then` and
   both omit it are equal, and one that omits it differs from one that states it. The engine fixes each
   criterion's kind, claim and group and appends the criteria to the group's batch in slot
@@ -403,8 +401,8 @@ For each feature-brief or specification unit other than the engine-composed stor
   case.
 
 - **Edge-case scenario links** ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)
-  Decision 7): an edge case's response names its own `given` and claims, and no `when`, `then`
-  or outcome. When
+  Decision 7): an edge case's response names its own `given`, which stays required, and its
+  claims, and no `when`, `then` or outcome. When
   the scenarios step completes, the `link-scenarios` step finds each edge case's candidates
   natively: the acceptance criteria of its own batch that name one of its claims. One
   candidate is the link; two or more make one request per edge case that offers the
@@ -412,9 +410,8 @@ For each feature-brief or specification unit other than the engine-composed stor
   schema that admits those ids and no text; the prompt is `links.prompt.md`); none blocks
   with the typed rejection `edge_case_without_criterion`, which names the edge case's group
   and claims and is never repaired or retried. The engine prints the edge case as the linked
-  criterion's scenario with the edge case's own given added to its Given, or as its whole Given where
-  the criterion has none (§23.1), and stores
-  the link as the criterion's ID, which readback checks against the same candidate rule. The
+  criterion's scenario (§23.1) and stores the link as the criterion's ID, which readback
+  checks against the same candidate rule. The
   step takes one native iteration population, the edge cases that need a choice; the model
   never selects a record, writes a `when`, a `then` or an outcome, or sees another batch's
   criteria.
@@ -433,21 +430,7 @@ For each feature-brief or specification unit other than the engine-composed stor
   provenance selection or permission to cite a discarded claim. After the user's answers, the text generation and
   scenarios receive leaves out each line every one of whose claims an applied answer superseded, so it no longer states
   what the user decided against; a line another claim also cites stays, and a supersession the model proposed removes
-  nothing ([ADR 0025](../decisions/0025-clarification-answer-authentication.md), amended 27 November 2026).
-- [ADR 0023](../decisions/0023-advisory-post-generation-review.md) adds the
-  opt-in `validation.sourcePreservationCheck` before generation-ready sources
-  proceed. One obligation per captured source checks meaning preserved by
-  extraction/reconciliation, including sources with no claims. Source-only loss
-  goes through the shared localization, authorized repair, dependent rebuilding
-  and re-review path. The extra check is skipped when disabled or omitted; it
-  never replaces the required source-readiness review. Authorized candidate repairs use
-  the separate configured `repair` model slot; protocol retries retain their
-  original binding.
-- Assemble the generated sections and validate their coverage; rendering, state
-  construction and publication then require only the native checks that already run
-  (generation complete, coverage validated, rendering round trip). No post-generation
-  authority gate or review runs (ADR 0023). Drafts confer no completion or downstream
-  authority.
+  nothing ([ADR 0025](../decisions/0025-clarification-answer-authentication.md)).
 - A current required business choice genuinely missing or ambiguous in the source
   produces an `SNN` only after shared [§12.8.1 admission](12-model-boundary.md#1281-clarification-admission-and-candidate-failure-precedence).
   Uncertain interpretation, missing extraction or an unverified conflict label does
@@ -484,10 +467,13 @@ select a repair producer or turn candidate assertions into source requirements.
 - A valid specification need is deduplicated by its engine-built subject tuple.
 - If it is new, the engine allocates the next `S01` through `S99` identity and derives
   `<paths.specs>/<featureId>/clarify/SNN.md`; otherwise it reuses the existing ID and path.
-- It commits the registry/form/workflow pause together in `spec_clarification_pending`.
+- It publishes the registry, form and workflow pause together in `spec_clarification_pending`,
+  as one output set ([§25](25-publication.md)).
 - Source, generation and residual open-registry pauses all use the
-  existing shared incomplete-specification publication path in ADR 0017. A validated
-  current reference snapshot is required. The output includes `spec.md`, reference
+  existing shared incomplete-specification publication path in
+  [ADR 0017](../decisions/0017-incomplete-specification-publication.md)
+  ([F0100 §5.5](../features/F0100-SpecWorkflow.md#55-incomplete-specification-and-controlled-clarifications)).
+  A validated current reference snapshot is required. The output includes `spec.md`, reference
   context and linked forms, but grants no completed or downstream authority.
 - Unrepaired JSON/schema failure follows §22.6 and takes precedence over open forms;
   it cannot be reclassified as a user clarification to obtain publication.
@@ -506,13 +492,18 @@ select a repair producer or turn candidate assertions into source requirements.
 - An empty close is invalid; `defer` remains open, takes no authentication and records nothing; a
   `cancel` with its reason is accepted like a closed form and ends the run `cancelled` before any
   model call.
-- Path-shaped answer text is scanned into the inert passive registry under the assigned response ID.
+- Path-shaped answer text is scanned into the inert passive registry under the assigned response
+  ID. Not built: passive literal origins are source-only (ADR 0025 Decision 7).
   Accepted responses stay in memory through refresh and generation and are published only with the
   run's own publication, so a run that fails, is blocked or is interrupted publishes none, and the
   next run accepts the same closed forms again.
 
 - The engine then refreshes the selected reference directory and tests still-open `SNN` records
-  against the new claims/citations.
+  against the new claims/citations. An accepted reference-conflict choice is applied as the
+  answered reconciliation
+  ([`apply-clarification-answers`](actions/13-03-references.md#applyclarificationanswersaction-apply-clarification-answers),
+  ADR 0025 Decision 7), and §23.2 closes the open form of a conflict it drops; it is the only
+  answer generation reads.
 - A current, non-conflicting authority resolution may close the record after deterministic join
   validation and, where semantic interpretation is required, a bounded workflow-declared
   clarification-resolution proposal.
@@ -525,7 +516,8 @@ select a repair producer or turn candidate assertions into source requirements.
 - Thus no clarification registry can point to an uncommitted snapshot and no changed reference
   can bypass the ordinary rework contract.
 
-Preserve accepted clarification responses under Section 23.2. A new Specify execution starts at its beginning and regenerates every unit from current validated inputs; no resumed workflow state is committed before generation.
+Preserve accepted clarification responses under §23.2. A new execution regenerates every unit
+(§17.2 step 4); no resumed workflow state is committed before generation.
 
 ### 17.5 Deterministic specification validation
 
@@ -533,22 +525,22 @@ The engine validates:
 
 - workflow-declared operation result schema and source references;
 - nonempty mandatory IR fields;
-- fixed singleton provenance keys plus engine-assigned, unique, well-formed `AC/UO/EC/FR/BR/AS/NG/PB/EN-*` identifiers; initial generation is gap-free per prefix, while edits preserve surviving IDs, allocate new monotonically increasing IDs, and never reuse deleted IDs;
-- exactly one nonempty `when` and `then` field and at most one nonempty `given` field for each acceptance criterion; combined free-form, unlabeled, missing, duplicated, or reordered acceptance-condition content is invalid;
+- fixed singleton provenance keys plus engine-assigned, unique, well-formed `AC/UO/EC/FR/BR/AS/NG/PB/EN-*` identifiers; initial generation is gap-free per prefix, and edits follow §23.1's ID rules;
+- exactly one nonempty `when` and `then` field and at most one nonempty `given` field for each acceptance criterion; combined free-form, unlabeled, missing, duplicated, or reordered acceptance-condition content is invalid ([F0100 §5.3](../features/F0100-SpecWorkflow.md#53-acceptance-criterion-rendering) owns the rendered form);
 - duplicate or byte-identical requirements;
 - typed clarification state rather than fragile substring matching;
 - citation validity and reference-file accounting;
-- for every spec record, each authority is either a resolvable reference-claim/citation set, a current resolved clarification response, or an allowed combination; reference citations equal the stable unique union derived under ADR 0020 from explicit support and exact dependencies, while user answers never receive fabricated citations;
+- for every spec record, each authority is either a resolvable reference-claim/citation set, a current resolved clarification response, or an allowed combination; reference citations equal the stable unique union derived under ADR 0020 from explicit support and exact dependencies, while user answers never receive fabricated citations. Not built: response-ID authority; provenance rejects a nonempty response-ID set and no record cites a response ([ADR 0025](../decisions/0025-clarification-answer-authentication.md) Decision 7; §17.4);
 - every retained reference claim has exactly one closed specification disposition: mapped to one or more fixed/allocated spec record keys, context-only signal IDs (including reference-context question signals), a blocking conflict, a specification clarification need bound to its `SNN` record, or an explicit non-spec reason; no claim disappears between the snapshot and specification, and no question left open becomes a specification content record (a question an applied answer kept is mapped like a business claim);
 - derived-feature-brief records cite the reference claims from which they were generated; a later user-authored record requires its explicit acknowledgement provenance;
 - exact user-facing copy obligations;
 - exact preserved-token propagation in `reference-context.md`, with visual/style kinds additionally requiring visual checks;
-- presence of separate observable flows when claims explicitly distinguish success, invalid, empty, error, or terminal outcomes; natively, each claim a surviving behaviour statement names is named by an acceptance criterion, one per claim written and bound by the engine, and an edge case is not cover ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decisions 2 and 3); whether a criterion carries every flow of its claim is judged by the human who reviews `spec.md`;
+- presence of separate observable flows when claims explicitly distinguish success, invalid, empty, error, or terminal outcomes; natively, each claim a surviving behaviour statement names is named by an acceptance criterion (§17.3 scenario slots), and an edge case is not cover ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decisions 2 and 3); native coverage checks links, and whether a criterion carries every flow of its claim, and whether its triggers, outcomes and exact copy match the source, is judged by the human who reviews `spec.md`;
 - a record maps only the claims it names, not its whole group; an unnamed claim maps only through another target, such as a narrative field that selects its group ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md));
 - no template placeholders or model-authored checklist state, guaranteed structurally: typed rendering emits none and readback accepts only its closed grammar;
 - artifact boundary: `spec.md` has no `Reference Context` heading; its only reference metadata
   is the source line §23 gives each criterion, requirement and entity;
-- unsupported technical content: whether code, filenames, paths, framework identifiers and implementation details belong in business requirements is judged by the human who reviews and edits the published `spec.md`, with no lint ([§21.2](21-validation.md#212-specify-validators)). Lexical shape alone is not a semantic rejection; explicit references and exact values still require native evidence validation under §7.1;
+- unsupported technical content: whether code, filenames, paths, framework identifiers and implementation details belong in business requirements, including a path-valued requirement or a filename substituted for the behaviour its file describes, is judged by the human who reviews and edits the published `spec.md`, with no lint. Lexical shape alone is not a semantic rejection; explicit references and exact values still require native evidence validation under §7.1, and independent native defects keep their typed routes;
 - mandatory `reference-context.md` existence, complete section set, and exact binding to the current reference snapshot;
 - equality between the reference inventory and the sidecar's rendered file inventory;
 - unresolved specification-owned conflicts and blocking open questions;
@@ -561,9 +553,9 @@ After validation:
 
 1. assign requirement IDs;
 2. render `spec.md` from `SpecificationIR` and the canonical template contract;
-3. render the mandatory `reference-context.md`, including completed requirement-to-source occurrence links;
+3. reparse `spec.md` and compare its normalized IR to the validated source IR;
 4. serialize the immutable reference-derived feature-request state, exact passive-literal registry revision, specification ID ledger, initial/next specification-acknowledgement and clarification-registry states, clarification views, specification-provenance state revision and canonical reference snapshot within their existing canonical owners;
-5. reparse `spec.md` and compare its normalized IR to the validated source IR;
+5. render the mandatory `reference-context.md`, including completed requirement-to-source occurrence links;
 6. compare the read-only reference-context view with deterministic rendering from its canonical IR;
 7. stage the complete artifact set, exact workflow-artifact registry, bootstrap-authority state, feature-request state, passive-literal registry state, specification ID ledger, acknowledgement and clarification-registry states, writable clarification forms plus preservation preconditions for retained user-closed forms, specification-provenance state, canonical reference state, and next workflow-state record as one candidate output set;
 8. validate the complete set and all captured-input/preservation preconditions;
@@ -580,12 +572,10 @@ the compact form owned by
 - The H1 uses the `Feature Specification:` title prefix, and inapplicable sections are
   omitted.
 - Mandatory parents, primary story, acceptance criteria and functional requirements remain
-  present; optional empty families and an empty scope parent are omitted.
+  present; optional empty families and an empty scope parent are omitted
+  ([F0100 §5.4](../features/F0100-SpecWorkflow.md#54-empty-and-conditional-collections)).
 - Generation and the persisted specification-state validator enforce the canonical
   required-family contract; positive model evidence cannot override absence.
-- Native scenario coverage checks links (ADR 0038). Whether a scenario's triggers,
-  outcomes and exact copy match the source is judged by the human who reviews and
-  edits the published `spec.md`.
 - Display omission never proves non-applicability or removes a source obligation.
 
 - The initial acknowledgement state is present even when its `entries` array is empty.

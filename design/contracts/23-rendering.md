@@ -46,9 +46,9 @@ Renderers own:
 
 - Every canonical-state serializer and generated-view renderer executes under an exact
   `rendererContractVersion`, stored in canonical workflow state and in each `GeneratedView`
-  binding. Not yet implemented: Spec state and views record no renderer version
-  (`specification_state.zig:8-24`); this section's version rules remain the target (SPEC01
-  "Renderer version").
+  binding. Not built: Spec state and views record no renderer version
+  (`specification_state.zig:8-24`); this section's version rules remain the target
+  (PLAN01 PD13).
 - `renderer/v1` requires strict UTF-8 with no BOM, NFC-normalized ordinary textual scalars, LF
   line endings, no trailing spaces introduced by the renderer, and exactly one final newline.
 - Tagged `RawSourceScalar`/verbatim values are the underlying text exception: their validated
@@ -134,7 +134,8 @@ Renderers own:
   remain protected by validation.
 - Each acceptance criterion must remain an explicit compact `Given`/`When`/`Then` triplet,
   or the `When`/`Then` pair of a criterion that holds no Given
-  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3); the pair
+  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3;
+  [F0100 §5.3](../features/F0100-SpecWorkflow.md#53-acceptance-criterion-rendering)); the pair
   prints no `Given` label and no empty Given, and a `Given` label with no text, a `Then`
   before a `When`, free-form or partially labeled criteria do not normalize into authority.
 - The renderer joins a clause to the next label with ", " unless the clause already ends in
@@ -202,10 +203,12 @@ Renderers own:
 
 - `reference-context.md`, `plan.md`, `research.md`, `data-model.md`, contract views,
   `quickstart.md`, and `tasks.md` are never parsed as authoritative execution input.
-- Completed `reference-context.md` renders requirement-keyed claim-to-citation
-  links from validated canonical lineage. Each citation retains its captured
-  reference-state identity, source ID, block and span. Pending views have no
-  generated-record links or source lines.
+- Completed `reference-context.md` renders each generated record ID with its effective
+  claim-to-citation occurrence links from validated canonical lineage. Each citation
+  retains its captured reference-state identity, source ID, block and span. The view adds
+  no selection or stored authority. Original requirement IDs appear only when captured as
+  validated source associations, never inferred from headings or claim ordinals. Pending
+  views have no generated-record links or source lines.
 - The engine loads their canonical IR, renders the expected bytes, and checks the view for exact
   equality.
 - A modified generated view produces `GENERATED_VIEW_MODIFIED`; the engine may regenerate the

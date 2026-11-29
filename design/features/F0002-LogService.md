@@ -29,18 +29,14 @@ production invocation path, not only the E2E evidence wrapper.
 
 ## 1. Responsibility
 
-- The runner is the only producer: it emits each closed typed `TelemetryFact`, attributed
-  to the selected compiled workflow's shortcode, for its lifecycle and branch events. No
-  action and no node delta carries a fact, and a producer does not write, filter, format,
-  or flush a record.
+- The runner is the only producer
+  ([§27](../contracts/27-observability.md)): it emits each closed typed `TelemetryFact`,
+  attributed to the selected compiled workflow's shortcode, for its lifecycle and branch
+  events, and does not write, filter, format, or flush a record.
 - F0002 converts the fact, or a separately sanitized prompt exchange, under one
   validated feature/run logging policy and binding into a safe non-authoritative record.
 - An input is either filtered, persisted successfully, or produces a typed fail-closed
   outcome.
-
-Every F0002 input originates from the runner for the selected compiled workflow. Every
-emitted record carries that workflow definition's mandatory registry-validated
-four-character shortcode.
 
 F0002 is not a general logger. Producers cannot choose a level, message, path,
 sink, format, or redaction rule, and they never receive a filesystem or logger
@@ -57,7 +53,7 @@ The runner submits to the runtime logging lifecycle:
 - the exact `FeatureLogBinding`; and
 - the immutable compiler-owned `LogEventDefinitionRegistry`.
 
-The graph returns the existing common `Outcome` and composite `NodeDelta`:
+Each submission ends in exactly one of these lifecycle results:
 
 | Result | Required meaning |
 | --- | --- |
@@ -90,28 +86,14 @@ canonical level. Its `validate_logging_policy` step consumes that canonical resu
 and validates the remaining logging policy; it does not canonicalize the level
 again. F0002 receives only the validated result.
 
-The accepted `LogsConfig` has exactly two values:
+The accepted `LogsConfig` values (`level` and `console`), what they select and what
+configuration may not supply are governed by Section 26.5. F0001's direct typed decoder
+enforces the closed contract published as `design/schemas/sddtoolkit-config.schema.json`; the
+logging-policy compiler owns all value semantics and injects every operational constant in
+Section 6.4.
 
-- `level`: the emission threshold spelling;
-- `console`: whether an additional pipe-delimited data-row mirror is enabled;
-  it never controls the mandatory file sink.
-
-The shared effective policy selects all request/response body content at `debug`/`trace`.
-Higher thresholds emit metadata only. The superseded `promptCapture` field is rejected;
-no inert selectors, migration or compatibility reader remain. Prompt rows retain their
-registered `debug` severity.
-
-- F0001's direct typed decoder enforces the closed contract published as
-  `design/schemas/sddtoolkit-config.schema.json`; no generic JSON tree or runtime schema
-  dependency is required.
-- The logging-policy compiler owns all value semantics and injects every operational
-  constant in Section 6.4.
-- Paths, levels on individual events, timestamp/format/limits, retention, flush,
-  redaction, failure behavior, prompt byte limits, lock policy, and delimited
-  columns/headings are deliberately absent from configuration.
-
-Configuration read, decode, canonicalization, validation, persistence, and
-runtime logging therefore each have one owner and one direction of flow.
+Configuration read, decode, canonicalization, validation, and runtime logging therefore
+each have one owner and one direction of flow.
 
 ### 3.2 Workflow shortcode flow
 
@@ -129,9 +111,9 @@ workflow definition supplies shortcode: IMPL
 
 - The canonical `WorkflowShortcode.parse` constructor accepts exactly four
   case-sensitive ASCII alphanumeric characters.
-- `ValidateWorkflowDefinitionSchemaAction` delegates to that constructor rather than
-  duplicating shortcode syntax.
-- `ValidateWorkflowDefinitionRegistryAction` rejects duplicates.
+- The startup step `validate_workflow_schema` delegates to that constructor rather than
+  duplicating shortcode syntax, and the startup step `validate_workflow_registry` rejects
+  duplicates ([13.1](../contracts/actions/13-01-bootstrap-configuration.md)).
 - After the selected `WorkflowId` resolves, the runner attributes every fact it emits to
   that typed value.
 - A model, stored log, node parameter, or runtime caller cannot replace it.
@@ -162,8 +144,8 @@ not define a parallel routine list.
 
 ## 4. Producer contract
 
-The runner is the only producer. It pairs each fact it emits with the selected compiled
-workflow's shortcode as one `WorkflowTelemetryFact`:
+The runner pairs each fact it emits with the selected compiled workflow's shortcode as one
+`WorkflowTelemetryFact`:
 
 ```zig
 pub const TelemetryFact = union(EventType) { run_started: ..., task_started: ..., /* one variant per event */ };
@@ -222,26 +204,13 @@ trusted fact or event definition.
 
 ## 5. Record processing
 
-For an accepted fact, the persist routine performs the discrete steps
-defined in governing Section 13.9:
-
-1. require the exact-four-character `WorkflowShortcode` carried by the
-   runner-bound workflow's `WorkflowTelemetryFact`;
-2. resolve the one registered event definition;
-3. project only its allowed typed fields and apply required redaction;
-4. apply Section 26.5's emission rule to the definition and the canonical threshold;
-5. if admitted, assign the workflow shortcode, the same canonical level,
-   trusted time, event identity, and sequence to the record;
-6. validate and serialize one bounded fixed-column pipe-delimited data row;
-7. append and flush/rotate as required under the exact stream lock; and
-8. release the lock before returning the common outcome.
-
-Under [ADR 0032](../decisions/0032-engine-routines.md), these steps are the typed steps of the
-feature-logging persist routine, each taking only the port it uses; the routine holds no
-filesystem, clock, serializer, redaction, or sink capability of its own.
-
+An accepted fact or fragment is processed by the persist routine's typed steps in governing
+Section 13.9 ([ADR 0032](../decisions/0032-engine-routines.md)): it resolves the one registered
+event definition, applies Section 26.5's emission rule, assigns the workflow shortcode, canonical
+level, trusted time, event identity and sequence only to an admitted record, and serializes,
+appends, flushes or rotates under the exact stream lock, which it releases on every path.
 Filtering occurs before event identity, sequence, segment, or lock allocation.
-Logging-internal nodes are not recursively observed.
+Logging's own routines are not recursively observed.
 
 ## 6. Levels and content safety
 
@@ -256,11 +225,9 @@ Logging-internal nodes are not recursively observed.
 - This applies to mandatory event records, optional sanitized prompt-fragment records,
   console-mirrored records, and the fixed emergency record.
 
-- The canonical `WorkflowShortcode` parser is the single shortcode syntax validator, and
-  `ValidateWorkflowDefinitionRegistryAction` is the single uniqueness validator.
-- The workflow-definition schema delegates to the parser.
-- F0002 accepts only the resulting typed value through the runner binding; it does not
-  truncate, pad, normalize, infer, or replace a missing value.
+- Section 3.2 owns the shortcode's syntax and uniqueness validators. F0002 accepts only the
+  resulting typed value through the runner binding; it does not truncate, pad, normalize,
+  infer, or replace a missing value.
 - Raw shortcode text inside a fact, model output, configuration, node parameter, or
   stored log record is never accepted.
 - Missing, malformed, or duplicate definition values fail before workflow selection; a
@@ -402,8 +369,9 @@ Logging-internal nodes are not recursively observed.
 - It binds the schema, stream, policy/binding, column-schema, segment, and creation
   facts.
 - Zero or more event or prompt rows follow; a normally closed segment ends with one
-  `segment_trailer` control row.
-- Control rows are storage metadata, not logs.
+  `segment_trailer` control row, and an active tail has none.
+- Control rows are storage metadata, not logs: their event-only cells, including
+  `workflow_shortcode` and `level`, are `\N`.
 
 The hard-coded headings are:
 
@@ -463,7 +431,7 @@ place and old headings are rejected rather than migrated.
 - The canonical dialect is UTF-8 without BOM, uses ASCII `|` as its delimiter, is
   unquoted, and has one LF per physical row.
 - Within a value, encode backslash first as `\\`, pipe as `\|`, CR as `\r`, and LF as
-  `\n`.
+  `\n`, so one logical record is always one physical row.
 - Because literal backslashes are escaped first, literal content cannot alias the
   reserved absent value.
 - A decoder scans left to right, treats only an unescaped `|` as a cell boundary, checks
@@ -472,7 +440,8 @@ place and old headings are rejected rather than migrated.
 - An unknown or dangling escape fails closed.
 - For example, the value `plan|audit` is written as `plan\|audit` in one cell.
 - Repeated, missing, reordered, duplicate, or unknown headings and extra or missing row
-  cells fail closed.
+  cells fail closed, as do locale-dependent formatting, optional whitespace, an alternate
+  delimiter, comments and multiline rows.
 
 For example, the registered `task.started` event at `info` can produce this
 segment:
@@ -502,31 +471,11 @@ With a configured threshold of `warning`, that `info` fact is filtered and no
 data row is created. With a threshold of `info` or below, the emitted row's
 `level` cell is `info` regardless of configured threshold spelling.
 
-The mandatory event stream is metadata-only. At every level, including
-`trace`, it excludes credentials, environment values, diagnostic free text,
-raw paths, arbitrary caller text, prompts/responses, references, source code,
-patches, file content, and command output.
-
-- Prompt/body capture remains a separate sanitization pipeline governed by Sections
-  13.4 and 26.5 and ADR 0018. Debug/trace selects complete capture; higher thresholds
-  emit metadata only. `logs.level` is the sole capture control.
-- F0002 accepts only its validated transient sanitized fragment records; it never
-  receives or sanitizes raw bodies a second time.
-- Effective level selection, redaction-before-splitting, UTF-8/size validation, canonical
-  fragment ordering, and transient-handle cleanup remain owned by that pipeline.
-- The shared production capture runner records each exact serialized model-facing request
-  before transport and each available raw response body before decoding, including HTTP
-  failures, malformed model output and retries. It redacts credential values held by the
-  invocation authorization and their JSON-escaped forms before splitting. Authentication
-  headers, credential configuration and environment secrets are not added to capture; this
-  is not a claim to discover arbitrary unknown secrets in reference or model text.
-- Request IDs derive from the current request ledger; operation kind, slot and attempt
-  remain exact. Interrupted transport retains every received prefix with
-  `partial_provider_body` provenance, including cancellation and deadline failure.
-  The original failure also produces a metadata-only `transport_outcome` diagnostic.
-  Neither diagnostic nor partial bytes imply a complete response.
-  If response logging fails, provider decoding and actual token accounting still run before
-  the invocation blocks; no candidate or further business work is released.
+The event stream's content limits and the separate prompt-capture sanitization pipeline
+(Section 13.4 and ADR 0018) are governed by Section 26.5. F0002 accepts only that pipeline's
+validated transient sanitized fragment records and never receives or sanitizes raw bodies a
+second time; effective level selection, redaction-before-splitting, UTF-8/size validation,
+canonical fragment ordering, and transient-handle cleanup remain owned by that pipeline.
 
 ### 6.4 Proof-of-concept policy constants
 
@@ -542,7 +491,7 @@ compiler injects them only after validating the two user choices.
 | Record | `maxRecordBytes = 65,536`, including encoded cells and final LF |
 | Segment | `maxSegmentBytes = 8,388,608`, including heading and control rows |
 | Segment count | `maxSegments = 16` per feature/run/stream lifetime |
-| Retention | `retentionDays = 14`; a closed segment becomes eligible 1,209,600,000 ms after `closed_at_utc` |
+| Retention | `retentionDays = 14`; a closed segment becomes eligible 1,209,600,000 ms after its `segment_trailer` row's `occurred_at_utc` |
 | Flush level | `flushAtOrAbove` is exactly `error`; `error`, `fatal`, and terminal stage/task events force flush |
 | Lower-level flush | flush after 32 records or 1,000 monotonic ms since the last successful flush, whichever occurs first |
 | Failure mode | exactly `block_new_work` |
@@ -568,16 +517,10 @@ SDDE_LOG_FAILURE workflow=IMPL level=fatal code=LOG_SINK_FAILURE
 
 ## 7. Storage and lifecycle
 
-The artifact registry owns the fixed destinations:
-
-- events:
-  `<paths.specs>/<featureId>/logs/events/<runId>/<featureLogBindingId>/<segmentOrdinal>.log`;
-- optional prompt fragments:
-  `<paths.specs>/<featureId>/logs/prompts/<runId>/<featureLogBindingId>/<segmentOrdinal>.log`.
-
-These shapes are conformance information, not configurable paths. F0002 uses
-only the validated binding and operation-specific storage ports. It never
-joins raw path strings. There is no shared or global persistent log.
+The artifact registry owns the fixed event and prompt destinations that Section 26.5 lists;
+they are not configurable paths. F0002 uses only the validated binding and
+operation-specific storage ports. It never joins raw path strings. There is no shared or
+global persistent log.
 
 - The fixed-header pipe-delimited file sink is mandatory and has no disable switch.
 - Every newly created or rotated segment durably writes its canonical column heading as
@@ -585,20 +528,17 @@ joins raw path strings. There is no shared or global persistent log.
   event/prompt rows.
 - A validated optional console mirror may display only the already-safe data row using
   the exact delimited bytes defined in Section 6.4.
-- File permissions, exclusive locking, sequence, flush, rotation, retention, prior-tail
-  recovery, and policy transition behavior are governed once by Sections 13.2, 13.9,
-  14.10, and 26.5 and are not redefined here.
-  [ADR 0026](../decisions/0026-header-identity-log-retention.md) amends how a fresh run
-  retains prior runs' segments.
+- File permissions, exclusive locking, sequence, rotation, retention and prior-tail
+  recovery are governed once by Section 26.5, the Section 13.9 routines and Section 14.10
+  (with [ADR 0026](../decisions/0026-header-identity-log-retention.md)'s prior-run
+  retention), and are not redefined here; Section 6.4 fixes the flush constants.
 
-The initial implementation processes each fact through the runner-owned
-logging barrier before the next applicable business node. It has no background
-dispatcher, public queue, or fire-and-forget path. The bounded policy-transition
-buffer required by Section 14.10 is not a general logging queue.
+The implementation processes each fact through the runner-owned logging barrier before
+the next applicable business node. It has no background dispatcher, public queue, or
+fire-and-forget path.
 
-Logs are observations, never approval, completion or continuation authority.
-Under ADR 0009 there are no transaction events, and log-tail handling cannot resume an
-abandoned workflow.
+Logs are observations (Section 26.5); log-tail handling cannot resume an abandoned
+workflow, and there are no transaction events (ADR 0009).
 
 ## 8. Failure contract
 
@@ -625,33 +565,18 @@ enter this path and writes no emergency line.
   available only after the runner holds the selected compiled workflow's shortcode.
 - Without that attribution F0002 emits no log record; bootstrap uses its non-logging
   diagnostic path and blocks.
-- Restart uses the prior-run finalization and retention rules in Sections 14.10 and 26.5,
+- Restart uses the prior-run finalization steps in Section 13.9, in the order Section 14.10
+  fixes, and the retention rules in Section 26.5,
   and a run keeps one binding and policy; F0002 never reinterprets stored records with raw or
   candidate configuration.
 
 ## 9. Explicit non-responsibilities
 
-F0002 does not:
-
-- read, decode, cache, or expose configuration;
-- canonicalize configured log-level text;
-- infer, pad, truncate, normalize, or repair a workflow shortcode after
-  workflow-definition schema and registry validation;
-- allow a producer, workflow, model, plugin, or configuration value to define
-  event severities, templates, fields, or sensitivity outside the closed
-  Section 6.2 registry;
-- accept configured, workflow-supplied, registry-generated, or plugin-supplied
-  delimited columns/headings;
-- provide `log(level, message, fields)` or caller-selected destinations; the runner's
-  typed `TelemetryFact` is the only producer input;
-- derive paths or treat logs as workflow evidence;
-- expose raw-content capture through `TelemetryFact`;
-- add network export, a query UI, asynchronous dispatch, or a production
-  dependency;
-- implement compatibility parsing or migration for any earlier logging or delimited
-  shape; or
-- duplicate the detailed action, recovery, and storage contracts already
-  governed by the engine design.
+Beyond the exclusions stated with each rule above (configuration in Section 3.1, shortcode
+repair in Section 6.1, caller-defined events, fields, columns and sinks in Sections 1, 4 and
+6, compatibility in the header, storage contracts in Section 7), F0002 adds no `log(level,
+message, fields)` API, network export, query UI, asynchronous dispatch, or production
+dependency.
 
 ## 10. Acceptance criteria
 
@@ -671,7 +596,7 @@ F0002 does not:
 5. The runner is the only producer; emission performs no I/O, and no node, action or
    model can select a level, message, path, format, sensitivity, or sink capability.
 6. Every fact reaches exactly one drop, persisted, blocked, or cancelled outcome
-   through the common runner contract.
+   through the runtime logging lifecycle.
 7. Event definition, threshold decision, workflow attribution, path binding,
    and runner scheduling each retain their single governing owner.
 8. Every serialized event, prompt-fragment, console-mirror, and emergency
@@ -796,4 +721,3 @@ rather than copied into this feature document.
   runner's attribution, and the compiler-locked policy constants and
   `feature-log/v2` column schemas ([format](../../src/domain/feature_log_format.zig),
   [limits](../../src/domain/feature_log_limits.zig)).
-- Parts marked not implemented above remain open.

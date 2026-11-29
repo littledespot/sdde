@@ -176,7 +176,7 @@ builds send the same schemas. The largest request kinds:
 ### J3. Claude's response mode is native
 
 - **Class:** successful completion: a malformed answer costs a correction.
-- **Owner:** the catalogue `json` flag (`design/contracts/12-model-boundary.md:359-361`); the
+- **Owner:** the catalogue `json` flag (`design/contracts/12-model-boundary.md:342-344`); the
   decision is SPEC01 H5's, and ADR 0028:177-179 still lists it as waiting on measured
   compatibility.
 - **Status:** set native by D1 and measured on 19 November 2026. All 18 Haiku runs of SPEC01's Q23
@@ -191,9 +191,9 @@ builds send the same schemas. The largest request kinds:
 ### Checked, no change
 
 - **§22.6 normalization** absorbs the GPT-OSS openings and also serves the GPT-OSS judge and the
-  frozen calibration experiments, both native (`design/harness/evaluator.md:137-152`;
+  frozen calibration experiments, both native (`design/harness/evaluator.md:136-151`;
   `test/calibration/semantic-simplicity/protocol.json:10`). It recognizes three exact forms and
-  salvages no other prefix (`design/contracts/22-repair.md:483-515`). Widening it to §3.1's
+  salvages no other prefix (`design/contracts/22-repair.md:484-516`). Widening it to §3.1's
   member-value form would also mean trying it after `UnexpectedEndOfInput`, not only after a
   `SyntaxError` (`src/domain/model_envelope.zig:67`), to salvage more malformed text for one
   provider (AGENTS.md "Anti-overfitting rule"); each such answer was corrected.
@@ -232,7 +232,7 @@ day (ADR 0029), so the next approved run sends native mode.
   against the selection's prompt-only set as a reference. That reference extends SPEC01 §2 rule 7,
   which names the last kept state. With the flag set, the first Claude set has none, so a quality
   change in it isn't split between model and mode, and no rule 4 screen can precede it, since
-  `e2e-call` keeps the captured response mode (`design/harness/e2e.md:117-118`). The phase's own
+  `e2e-call` keeps the captured response mode (`design/harness/e2e.md:108-109`). The phase's own
   class is malformed answers (J3), none of which Claude's 22 answers so far has shown. Its Keep if
   measures are the user's to set before that set (rule 6); no provider 400 and no new rejection
   class are proposed. Its revert is the one catalogue line (rule 1).

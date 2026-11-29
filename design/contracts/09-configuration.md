@@ -3,34 +3,58 @@
 Part of the [proposed design](../design.md#9-engine-configuration), as amended by the
 [accepted ADRs](../design.md#32-accepted-and-deferred-implementation-choices).
 
-- `design/schemas/sddtoolkit-config.schema.json` defines the current reader-facing JSON
-  contract, and `design/examples/.sddtoolkit.json` is one accepted instance;
-  [§9.1](#91-required-configuration-shape) lists its closed members.
-- Neither file is a runtime default, packaged asset, search location, or fallback.
+- `design/schemas/sddtoolkit-config.schema.json` documents the reader-facing JSON contract and
+  `design/examples/.sddtoolkit.json` is one accepted instance;
+  [§9.1](#91-required-configuration-shape) owns the closed members and their decode rules.
+  Neither file is a runtime default, packaged asset, search location or fallback.
 - Bootstrap captures and canonicalizes the native executable's invocation working directory once
-  and uses it as the project root.
-- It resolves only the exact `<projectRoot>/.sddtoolkit.json`; it does not search an ancestor or
-  descendant.
-- If that exact file cannot be safely and completely read, bootstrap returns
-  `ENGINE_CONFIG_READ_ERROR`.
-- If its bytes cannot be decoded as the exact closed contract, bootstrap returns
-  `ENGINE_CONFIG_PARSE_ERROR`.
-- Either terminates with a nonzero exit before any workflow node, model call, feature log, or
-  project write.
+  and uses it as the project root. It resolves only the exact `<projectRoot>/.sddtoolkit.json`:
+  no ancestor or descendant search, alias, alternate name, environment override, repository
+  example, packaged asset or default document.
+- The startup routine's `locate_config`, `read_config` and `decode_config` steps
+  ([13.1](actions/13-01-bootstrap-configuration.md#engine-configuration)) open that file
+  read-only and no-follow beneath the root, read it once under the compiler-owned,
+  non-configurable limit of 1,048,576 bytes (1 MiB, `max_engine_config_bytes`), and decode the
+  bytes directly into one owned immutable `SDDToolKitConfig`. A file whose observed size exceeds the
+  limit rejects before decoding, and the read enforces the same limit so a stale size cannot
+  bypass it. JSON syntax parsing is part of that decode; no generic JSON tree is retained or
+  published.
+- Every reader failure maps to one of two public codes:
+
+  | Code | Meaning |
+  | --- | --- |
+  | `ENGINE_CONFIG_READ_ERROR` | The exact file cannot be safely and completely read: missing, permission or I/O failure, unsafe type, symlink or alias, working-directory failure, or over the byte limit. |
+  | `ENGINE_CONFIG_PARSE_ERROR` | The bytes do not decode as the exact closed contract: malformed JSON, trailing content, or a missing, unknown, duplicate or wrong-kind member. |
+
+- Either makes bootstrap return terminal `failed` and the executable exit nonzero before any
+  workflow node, model call, feature log or project write; neither publishes a partial
+  configuration or writes a cache. A low-level cause may appear in bounded diagnostic detail
+  but creates no other public code or control branch.
 - These are the only public engine-configuration reader codes. The separate
   provider-catalogue boundary owns `LLM_PROVIDER_CONFIG_READ_ERROR`,
   `LLM_PROVIDER_CONFIG_PARSE_ERROR`, `LLM_PROVIDER_REGISTRY_INVALID` and
   `LLM_PROVIDER_MODEL_BINDING_INVALID`; neither set substitutes for the other.
 
-- F0001 owns one read and closed structural decoding into an immutable `SDDToolKitConfig`.
-- It does not turn decoded strings into operational policy.
-- Each section-owning compiler queries only its applicable typed field and owns that section's
-  semantic validation.
-- The `logs` object follows F0001's closed structure; F0002 owns its semantics.
-- The companion samples define no alternate accepted members.
-- [F0001 §4](../features/F0001-SDDToolKitConfigService.md#4-query-and-ownership-contract)
-  owns the one immutable `SDDToolKitConfigService` and its typed-field queries; there is no
-  configuration key lookup, copied projection, cache or second configuration authority.
+- Structural decoding grants no operational authority: a decoded path is not normalized,
+  contained or authorized, a decoded log level is not logging policy, and a decoded
+  provider/model pair is neither repository-authorized nor bound until it joins the validated
+  provider catalogue.
+- The composition root constructs exactly one `SDDToolKitConfigService` from the startup
+  routine's typed ready result. A consumer borrows `*const SDDToolKitConfig` from its `config()`
+  and reads typed fields directly (`config.paths.specs`). There is no configuration key lookup,
+  string-key getter, JSON Pointer API, copied section value, mutable singleton, cache, reread,
+  raw-byte access or second configuration authority, and a consumer gains no filesystem access.
+  The owned value is released once on every terminal branch.
+- Each section owner validates only its typed field, once, before the value can influence an
+  operation:
+
+  | Field | Semantic owner |
+  | --- | --- |
+  | `logs` | The startup routine's logging-policy steps canonicalize the level, validate the console choice and inject every F0002 constant ([13.9](actions/13-09-logging.md#policy)); F0002 never reads configuration. |
+  | `workflowTokenBudget` | Workflow execution composition passes it to the pipeline runner, which starts each execution's token ledger from it. |
+  | `temperature`, `temperatureRunawayRetry` | Model binding sends `temperature` on every inference binding whose registered model takes one; the runaway re-send uses `temperatureRunawayRetry`. |
+  | `models.slots` | F0006's allowlist joins each tuple to the validated catalogue (below); consumers retain the originating step's binding under ADR 0012. |
+  | `paths` | [F0004](../features/F0004-BootstrapRootRegistryService.md) turns the eight paths into typed capabilities; F0008 consumes only the provider-document capability. |
 
 - The provider catalogue at `paths.providers` (`.sddproviders.json`) is the second,
   separately owned model-configuration source.
@@ -49,44 +73,43 @@ Part of the [proposed design](../design.md#9-engine-configuration), as amended b
 
 ### 9.1 Required configuration shape
 
-- For the bounded F0001 reader increment, the current closed shape is the formal [JSON
-  Schema](../schemas/sddtoolkit-config.schema.json), the repository example, and the typed contract
-  in [F0001 — SDDToolKitConfigService](../features/F0001-SDDToolKitConfigService.md), which
-  also owns each member's decode rejections.
 - The root requires `logs`, `models`, `workflowTokenBudget`, `temperature`,
-  `temperatureRunawayRetry` and `paths` and permits
-  optional `validation` ([ADR 0023](../decisions/0023-advisory-post-generation-review.md));
-  fixed records reject missing required, duplicate and unknown members. The removed
-  `principles` section is an unknown member
-  ([ADR 0015](../decisions/0015-specification-principle-review.md)).
+  `temperatureRunawayRetry` and `paths` and permits optional `validation`
+  ([ADR 0023](../decisions/0023-advisory-post-generation-review.md)). The root and every fixed
+  nested object are closed: a missing required, duplicate, unknown or wrong-kind member rejects
+  as `ENGINE_CONFIG_PARSE_ERROR`.
+- Removed members are unknown members, with no compatibility reader or migration: the
+  `principles` section ([ADR 0015](../decisions/0015-specification-principle-review.md)),
+  `logs.promptCapture`, a slot's `maxOutputTokens`, and `version`, `schemaVersion` or any other
+  obsolete member ([§9.5](#95-configuration-evolution)).
 - `workflowTokenBudget` is the total model tokens one workflow execution may use, an
   integer from 1 to 4,294,967,295 with no default
-  ([ADR 0011](../decisions/0011-provider-owned-request-limits.md)).
+  ([ADR 0011](../decisions/0011-provider-owned-request-limits.md)). It decodes through the
+  shared positive-integer rule: a missing, zero, negative, fractional, exponent-written, quoted
+  or out-of-range value rejects. It is the sole workflow-global execution limit, initialized
+  afresh for each execution; workflow policy and compiled graphs don't carry it, and it is not
+  an attempt, retry, repair or per-action count.
 - `temperature` is the temperature every inference request sends, and
   `temperatureRunawayRetry` the one a runaway re-send sends
   ([ADR 0039](../decisions/0039-configured-temperatures-and-runaway-resend.md)). Each
-  is a JSON number, zero or greater, with no default. Models whose registered contract
-  takes no temperature omit it. The provider owns its accepted range.
-- `models.slots` is a keyed collection; each model slot has the closed slot shape.
-- A slot has no output-token allowance: the closed shape rejects `maxOutputTokens`
+  is a JSON number, zero or greater, with no default; a missing, negative, quoted, null or
+  duplicate value rejects. Models whose registered contract takes no temperature omit it. The
+  provider owns its accepted range.
+- `models.slots` is a keyed collection: slot names are data, and every slot has the same closed
+  shape, required `provider` and `model` strings and an optional `reasoningEffort` string.
+  Omitting `reasoningEffort` selects no reasoning effort; `null` or any other non-string
+  rejects.
+- A slot has no output-token allowance
   ([ADR 0011](../decisions/0011-provider-owned-request-limits.md#no-output-token-allowance)).
-- The `logs` object contains exactly the F0002 threshold and the required `console` boolean,
-  which enables the optional console mirror.
-- Under [ADR 0018](../decisions/0018-debug-model-exchange-logging.md), the threshold alone
-  selects prompt capture: `debug` and `trace` capture complete request/response bodies,
-  including reference and code bodies, and higher thresholds emit metadata only.
-  Credentials remain redacted.
-- File logging is mandatory and has no configuration switch.
+- The `logs` object contains exactly the [§26.5](26-security.md#265-secrets-and-logging)
+  threshold `level` and the required `console` boolean. §26.5 owns what they select, including
+  mandatory file logging and level-selected prompt capture, and the compiler-owned logging
+  constants, none of which is configurable.
 - `validation.sourcePreservationCheck` is an optional boolean, disabled when
   omitted. It controls only the additional source-preservation review before
   generation; mandatory authority and publication validation remain required.
-  The supplied Spec definition routes authorized candidate repairs through
-  `models.slots.repair`. All statically referenced model slots must be
+  All statically referenced model slots must be
   configured even when the optional review is disabled; no slot fallback exists.
-- The delimiter, timestamp, size, retention, flush, redaction, failure, prompt-size, emergency,
-  and lock policy is compiler-owned.
-
-[View the current engine configuration shape](../code.md#engine-configuration).
 
 The closed `paths` object has exactly eight required keys: seven directory
 roots and one provider-document file path. A missing or unknown key blocks
@@ -103,28 +126,25 @@ bootstrap:
 | `templates` | Inert `*.template.md` principle templates. The initial SDD workflows never import or copy them; only an explicit `sdde init` operation may copy them into `paths.principles`. |
 | `providers` | Engine-read-only provider catalogue document: a normalized project-relative file path whose basename is exactly `.sddproviders.json`. Bootstrap reserves it without reading it; F0008 captures it once, only when the selected compiled workflow requires model binding or provider calls. |
 
-- Every configured location is taken solely from the decoded `PathsConfig` in the exact
-  current-working-directory project-root `.sddtoolkit.json`, then separately normalized and
-  validated by the path-policy owner before use.
-- The engine never substitutes an ancestor, descendant, fixed provider filename, `.specify/`,
-  source-example, or packaged-example fallback.
-- Fixed descendants include `<paths.specs>/<featureId>/clarify/`,
-  `<paths.specs>/<featureId>/logs/`, `<paths.workflows>/features/` and, for proposed
-  Implement execution, each feature's
-  `<paths.workflows>/features/<featureId>/execution/final-validation-overlays/` (§20); the
-  engine derives these paths, which are not configuration fields.
+- Every configured location comes solely from the decoded `PathsConfig`, and
+  [F0004](../features/F0004-BootstrapRootRegistryService.md) normalizes and validates it before
+  use. The engine never substitutes an ancestor, descendant, fixed provider filename,
+  `.specify/`, source-example or packaged-example location.
+- The engine derives every engine-owned descendant from its owning configured root; none is a
+  configuration field. They include `<paths.specs>/<featureId>/clarify/`,
+  `<paths.specs>/<featureId>/logs/`, the canonical feature-state child
+  `<paths.workflows>/features/` and, for proposed Implement execution, each feature's
+  `<paths.workflows>/features/<featureId>/execution/final-validation-overlays/` (§20).
+- Preset packages resolve only beneath `paths.toolchainPreset`, and the one project toolchain
+  layer only as `<paths.principles>/toolchain.yaml`; neither has another configurable or derived
+  overlay root.
 
 - [F0005 — WorkflowDefinitionRegistryService](../features/F0005-WorkflowDefinitionRegistryService.md)
   owns the workflow root: its bounded, totally accounted inventory and reserved `features/`
   child, the closed v1 definition media and
-  [schema](../schemas/workflow-definition-v1.schema.json), unique `WorkflowId`s and logging shortcodes, and compilation from registered
-  operation contracts. Project workflow files are never executable scripts, infrastructure
-  selectors, raw path/command sources, or operational capabilities.
-- The sole workflow-global execution limit is the configuration's `workflowTokenBudget`,
-  initialized afresh for each execution
-  ([ADR 0011](../decisions/0011-provider-owned-request-limits.md)). Workflow policy and
-  compiled graphs don't carry it, and it is not an attempt, retry, repair, or per-action count.
-- Every retry path instead requires an explicit bounded `retry-limit` on its YAML operation
+  [schema](../schemas/workflow-definition-v1.schema.json), unique `WorkflowId`s and logging
+  shortcodes, and compilation from registered operation contracts.
+- Every retry path requires an explicit bounded `retry-limit` on its YAML operation
   instance ([F0005 §3.3](../features/F0005-WorkflowDefinitionRegistryService.md#33-steps-parameters-resources-and-transitions));
   no configuration file, provider, adapter, or runner supplies a retry default. The one
   engine-owned re-send is
@@ -154,9 +174,6 @@ placed into that sequence.
   declaring its bounded typed reference in YAML; the compiler captures it into immutable
   workflow authority before execution and never passes its raw path capability to a workflow
   operation or model.
-- Merely reserving `paths.templates` activates nothing.
-- The `paths.providers` capability grants only F0008's bounded no-follow read and does not
-  activate a provider or expose bytes during root validation.
 - Generated/build roots are `generated_read_only` by default: discovery may mint an
   engine-issued, read-only `FileRecord` for an existing generated input when the preset
   explicitly permits it, but a model cannot propose its raw path and no
@@ -166,11 +183,6 @@ placed into that sequence.
 - Workflow/reference/state actions use their separate engine-artifact policy and publication
   authorizations; a language/framework layer cannot weaken the separation.
 
-- Canonical feature state is always derived as `<paths.workflows>/features/`.
-- Preset packages resolve only beneath `paths.toolchainPreset`, while the one project toolchain
-  layer resolves only as `<paths.principles>/toolchain.yaml`; neither has another configurable
-  or derived overlay root.
-- All other engine-owned descendants are likewise derived from their owning configured root.
 - Each environment names one or more registered target-platform/filesystem policy IDs, which
   supply normalization, case, reserved-name, segment-length, and repository-relative path
   limits.
@@ -185,27 +197,15 @@ placed into that sequence.
 
 ### 9.2 Configuration validation
 
-- F0001 rejects a missing, unsafe, oversized, malformed, or structurally invalid document before
-  any LLM call or workflow side effect.
-- Structural acceptance grants no path, model, logging, command, state, or workflow authority.
-- Each section owner validates its supplied typed view once before any value can influence an
-  operation.
+Beyond the reader's structural rejections, bootstrap and the section-owning compilers reject
+every applicable input below before any LLM call; a proposed engine-policy field, when
+introduced, keeps its applicable rejections. Bootstrap rejects when:
 
-The logging-policy compiler rejects a structurally valid `logs` value before
-any LLM call unless its level and console boolean form one valid F0002 policy.
-It injects every operational
-constant, including the pipe-delimited dialect and column schemas; none is configurable.
-
-Bootstrap and the current section-owning compilers additionally reject every
-applicable current input below. When the remaining proposed extended
-engine-policy fields are introduced, their compilers must
-preserve the applicable rejections. Before any LLM call, bootstrap rejects
-when:
-
+- the `logs` level and console boolean do not form one valid F0002 policy
+  (`LOGGING_POLICY_INVALID`, [13.9](actions/13-09-logging.md#policy));
 - a workflow or declared workflow-resource schema version is unsupported;
 - an unknown key appears in a closed schema;
-- the `paths` object does not contain exactly `specs`, `references`, `specsArchive`, `workflows`, `toolchainPreset`, `principles`, `templates`, and `providers`;
-- a configured location has a non-ASCII path component ([ADR 0007](../decisions/0007-unicode-normalization.md)), is absolute, escapes the workspace, overlaps a forbidden location, or conflicts with another configured location; the one configurable nesting exception is `paths.specsArchive` beneath `paths.specs`; `paths.providers` must have the exact `.sddproviders.json` basename and must not equal or nest with a configured directory root or `.sddtoolkit.json`; the archive subtree is excluded from active feature discovery; the derived engine-owned `features/` child beneath `paths.workflows` is validated against its fixed ownership tree rather than treated as a peer root;
+- a configured location has a non-ASCII path component ([ADR 0007](../decisions/0007-unicode-normalization.md)), is absolute, escapes the workspace, overlaps a forbidden location, or conflicts with another configured location, `paths.specsArchive` beneath `paths.specs` being the one nesting exception; `paths.providers` lacks the exact `.sddproviders.json` basename or equals or nests with a configured directory root or `.sddtoolkit.json` ([F0004 §4](../features/F0004-BootstrapRootRegistryService.md#4-path-and-existence-contract) owns the complete collision set); the derived engine-owned `features/` child beneath `paths.workflows` is validated against its fixed ownership tree rather than treated as a peer root;
 - a workflow definition collides with reserved `features/`,
   any encountered definition is invalid or unaccounted, workflow IDs or logging
   shortcodes are duplicated, a referenced invocation/node/policy contract is
@@ -228,10 +228,23 @@ when:
 - an engine-owned numeric limit is negative, zero where prohibited, or above its engine safety maximum;
 - a reference traversal/decoder limit (entry count, directory depth, source/decoded byte totals, blocks, pages, cells, decoder time/memory, or archive expansion limits when applicable) is absent or exceeds the engine hard maximum;
 - a repository-discovery file/depth/time/memory limit is absent or exceeds the engine hard maximum;
-- the removed `promptCapture` field is supplied, or logging input attempts to
-  override fixed redaction, retention, or size policy;
 - a hardened workflow disables required plan or task approval without an explicitly selected non-interactive policy profile;
 - the post-composition effective merged preset policy conflicts with or weakens a compiler-locked path, command, capability, sandbox, network, resource, effect, or validator rule.
+
+Reader tests cover:
+
+- the exact current-directory file, ignored parent and child configurations, a missing file
+  (`ENGINE_CONFIG_READ_ERROR` and a nonzero exit), wrong type, symlink, 1,048,576 accepted
+  bytes and 1,048,577 rejected, short-read and growth enforcement, and no fallback;
+- decoding the repository example, reordered members, malformed JSON, a legacy `version`
+  member, and representative missing, unknown and wrong-kind members at each closed nesting
+  level, checked against the schema and all mapped to `ENGINE_CONFIG_PARSE_ERROR`;
+- `locate_config`, `read_config` and `decode_config` as separately tested steps
+  ([ADR 0032](../decisions/0032-engine-routines.md)); one read and decode per invocation;
+  immutable typed queries with no mutation or reread; semantic rejection left to the owning
+  consumer; release on success, rejection, cancellation, timeout and operational failure;
+- a packaged executable in a clean directory holding only its own valid `.sddtoolkit.json`,
+  needing no repository example, source tree, build cache or Zig toolchain.
 
 ### 9.3 Precedence
 
@@ -280,14 +293,13 @@ Content authority is domain-specific:
 
 Principle capture takes no configuration beyond `paths.principles`: the engine captures
 every semantic Markdown file in that root ([ADR 0015](../decisions/0015-specification-principle-review.md)).
-No filename category hint or selection table exists. Missing principle capture rejects a
-principle-capturing operation. No model, workflow prompt or mechanical `toolchain.yaml`
-supplies a selection table.
+No filename category hint or selection table exists, and no model, workflow prompt or mechanical
+`toolchain.yaml` supplies one. Missing principle capture rejects a principle-capturing
+operation.
 
-- The new engine calls this authority **principles**.
-- It fulfils the role constitution/memory material had in the predecessor workflow: overarching
-  project policy and guidance for code, architecture, project structure, security, validation,
-  observability, and user-interface work.
+- This authority is called **principles**: overarching project policy and guidance for code,
+  architecture, project structure, security, validation, observability, and user-interface work
+  (the predecessor workflow's constitution/memory material).
 - Version-control workflow material remains out of scope.
 - The configured root deliberately contains two separately typed lanes: the exact
   `toolchain.yaml` project principle is mechanical policy, while Markdown principle files are
@@ -300,11 +312,7 @@ supplies a selection table.
   `paths.toolchainPreset`; it is never decoded, chunked, cited, or sent to a model as free-text
   principle prose.
 - Every other accepted regular-file source in the root is normalized `*.md` semantic principle
-  material.
-- The source templates under `design/templates/` are design/init inputs only and are never a
-  runtime fallback.
-- Their filenames illustrate typical principle topics, but a Markdown principle body may be
-  arbitrary free text.
+  material; a Markdown principle body may be arbitrary free text.
 
 - The principle inventory nevertheless accounts for every encountered directory, regular file,
   link, and special node.
@@ -315,7 +323,9 @@ supplies a selection table.
   model-visible guidance; total inventory validation proves that separation rather than
   filtering the file before accounting.
 
-- `paths.templates` is a distinct inert root containing `*.template.md` files.
+- `paths.templates` is a distinct inert root containing `*.template.md` files. The source
+  templates under `design/templates/` are design/init inputs only, never a runtime fallback;
+  their filenames illustrate typical principle topics.
 - No bootstrap, `specify`, `plan`, `tasks`, or `implement` action reads, expands, or copies
   those files.
 - Only an explicit `sdde init` operation may copy a template into `paths.principles` under a
@@ -348,7 +358,6 @@ Resolution is explicit:
 - When prose appears to conflict with those authorities, the mechanical boundary still holds and
   a cited semantic diagnostic asks for a project-level decision.
 
-- The filename is no claim that the contents obey a schema, and it carries no category.
 - The model never chooses which files to open and never sees an operational principle path—only
   registered IDs, raw bounded spans, and citations; the Specify records request is the one
   exception ([17-specify.md](17-specify.md)).
@@ -387,7 +396,7 @@ contract > planning > runtime-only`.
 | Specification schema, business boundary, passive-literal scanner or renderer/parser | Regenerate and revalidate Specify. |
 | Toolchain, project mechanical layer, environment, portability, file-kind/path, parser, command, dependency, sandbox or capability policy | Return to Plan; reconcile previously published implementation when applicable under §24.5. |
 | Semantic principles | Recapture at the consuming gate, rebuild Plan's complete cited selection and invalidate affected plan/task approvals; do not change business requirements. |
-| Compatible logging/model binding or unrelated workflow definition | Retain the semantic stage; apply the validated runtime change, which a logging change takes from the next run. Changes are compared by bound `WorkflowId`, not inventory position. |
+| Compatible logging/model binding or unrelated workflow definition | Retain the semantic stage and apply the validated runtime change. Changes are compared by bound `WorkflowId`, not inventory position. |
 | Project/artifact root, bound workflow identity/graph, serializer or unsupported schema/renderer change | Block with `BOOTSTRAP_ADMINISTRATIVE_MIGRATION_REQUIRED`; no implicit conversion, pointer advance or hot swap. |
 
 - A planning-owned change discovered during Specify remains a distinct deferred planning
@@ -410,5 +419,5 @@ continuation (ADR 0009).
   together.
 - A document containing `version`, `schemaVersion`, or any other obsolete member is rejected as
   unknown.
-- F0001 does not infer, rename, discard, default, migrate, dual-read, or convert fields, and no
-  runtime or offline compatibility path is supported.
+- The reader does not infer, rename, discard, default, migrate, dual-read, or convert fields, and
+  no runtime or offline compatibility path is supported.

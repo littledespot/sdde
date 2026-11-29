@@ -106,7 +106,7 @@ first leg should end in one clarification form. It uses the hello-world configur
 | `g7-extract-classifications` | 2,369 + 233 | 2,369 + 290 |
 
 **Review by subject kind** (indicative). A subject is one requirement the review must decide, and each gets
-its own model call (12-model-boundary.md:410-412; `spec.workflow.yaml:582-584`).
+its own model call (12-model-boundary.md:388-390; `spec.workflow.yaml:582-584`).
 
 | Subject kind | Run A calls | Run A tokens | Run B calls | Run B tokens | Input per call |
 | --- | --- | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ received no call in either run, and why was not traced.
 
 - In both runs the 13th review call was the last subject. Its response took the run to 128,678 and 126,513,
   that is 3,678 and 1,513 over. An overshoot is fatal (ADR 0011:127-129), and a budget stop publishes nothing
-  (17-specify.md:150-152; ADR 0041 is on hold).
+  (17-specify.md:148-150; ADR 0041 is on hold).
 - After review the workflow raises the form with no further model call (`spec.workflow.yaml:126-136`,
   `:202-209`, `:992-1003`), unless a finding needs a localization call (`:582-596`), which was not reached.
 - At the measured means, 23,000 tokens before review and 8,050 per subject, 12 subjects fit under 125,000.
@@ -172,10 +172,10 @@ received no call in either run, and why was not traced.
 | Stage | Model calls | Each call carries | Bound on one call |
 | --- | --- | --- | --- |
 | Extraction | 2 per chunk | One chunk | A chunk is one Markdown block of at most 64 lines and 16 KiB (`src/adapters/parsers/markdown_reference.zig:48-59`; `src/domain/reference_ingestion.zig:14`; `src/actions/reference/prepare_reference_evidence.zig:243-255`) |
-| Reconciliation | Per partition, then per level of summaries | One partition's claims | `group-size: 8` claims (`spec.workflow.yaml:406`); the bound counts claims, not tokens (16-reference-ingestion.md:250) |
+| Reconciliation | Per partition, then per level of summaries | One partition's claims | `group-size: 8` claims (`spec.workflow.yaml:406`); the bound counts claims, not tokens (16-reference-ingestion.md:265) |
 | Source review | 1 per subject: 5 feature requirements, each signal, each conflict record | Every source's full text, and all claims, citations and exact texts; for every subject but a signal also the extraction review, dispositions, signals and conflicts (`src/domain/specification_support.zig:125-134`) | None |
 | Brief, entities | 1 each | Every source's full text and every signal group's requirements; entities also the brief | None |
-| Record generation | 1 per record group (17-specify.md:277-278) | Every source's full text, the group, and every principle file (17-specify.md:332-339) | None |
+| Record generation | 1 per record group (17-specify.md:273-274) | Every source's full text, the group, and every principle file (17-specify.md:329-336) | None |
 | Scenarios | 1 per record group with a scenario slot | Every source's full text and the group's requirements | None |
 | Repair | 1 per rejected unit | The unit and its context | The unit |
 
@@ -199,11 +199,11 @@ received no call in either run, and why was not traced.
 
 **The stops.**
 
-- One total budget per execution, with no default, set per project (ADR 0011 "Workflow token accounting"; design.md:229-232).
+- One total budget per execution, with no default, set per project (ADR 0011 "Workflow token accounting"; design.md:223-226).
   It doesn't change with the size of the source.
-- The engine doesn't count, predict or narrow a request (ADR 0011:52-53, :132-133; design.md:222-223), so a
+- The engine doesn't count, predict or narrow a request (ADR 0011:52-53, :132-133; design.md:216-217), so a
   workload that can't fit is found only after its tokens are spent.
-- 128 request-assignment counters per execution (22-repair.md:761-762), which Z_SPEC01:3771-3776 puts at
+- 128 request-assignment counters per execution (22-repair.md:773-774), which Z_SPEC01:3771-3776 puts at
   about 30 groups with source review and ten exact values.
 - Ingestion limits: 1 MiB a file, 8 MiB a corpus, 1,024 blocks a file (`reference_ingestion.zig:7-16`).
 - The provider's context window. Past it the call returns `context_limit` (ADR 0028:138). The largest
@@ -211,16 +211,16 @@ received no call in either run, and why was not traced.
 
 **Authority for the shape.**
 
-- One subject per review request: 12-model-boundary.md:410-412, and the user's standing rule "Never batch or
+- One subject per review request: 12-model-boundary.md:388-390, and the user's standing rule "Never batch or
   group source-review subjects" (SPEC01:537-538).
 - The whole source and the whole reference in a packet follow ADR 0013's default: "Complete evidence is
   retained when no deterministic rule proves a smaller scope" (:94-96). ADR 0016 adds that "Higher input token
   counts are acceptable; existing execution-budget enforcement remains" (:6-7) and that contexts "cannot filter
-  evidence" (:119-121). "Review receives the original source" (17-specify.md:458-459). No clause says in words
+  evidence" (:119-121). "Review receives the original source" (17-specify.md:441-442). No clause says in words
   that a review packet must hold every claim and citation.
 - Against that, the design asks for "a small typed assignment … the relevant evidence" (design.md:34-35),
-  "concrete, bounded assignments" (design.md:118), requests that contain "only what the current unit needs"
-  (12-model-boundary.md:58) and "bounded data" (AGENTS.md "LLM boundary"). No clause says what "bounded" means
+  "concrete, bounded assignments" (design.md:112), requests that contain "only what the current unit needs"
+  (12-model-boundary.md:49) and "bounded data" (AGENTS.md "LLM boundary"). No clause says what "bounded" means
   for a packet outside §16, and none defines ADR 0013's "deterministic rule" for a review subject or a record
   group.
 
@@ -253,7 +253,7 @@ Indicative, per run of the set; the conflict column is runs A and B.
 - **Set totals.** 669,188 tokens: 620,392 input (92.7%) and 48,796 output, of which 27,986 are thinking tokens.
   299,519 tokens (44.8%) went to the three runs that published nothing.
 - **Each schema is sent twice by contract.** The complete schema is system text in both response modes (before
-  25 November 2026; native is now the only mode), and native mode adds the provider projection (12-model-boundary.md:210-213; ADR 0014:13-20; JSON.md §2). The
+  25 November 2026; native is now the only mode), and native mode adds the provider projection (12-model-boundary.md:194-197; ADR 0014:13-20; JSON.md §2). The
   text copy holds the length bounds the projection can't carry, and §7 shows what those bounds do. Whether
   dropping the text copy changes the rejection rate is not measured.
 - **Principle files ride every record-generation call** by the user's decision D17.1 (ADR 0015:16-18). It was
@@ -276,7 +276,7 @@ Three mechanisms spend tokens to recover a rejected answer:
   the step's `retry-limit` (ADR 0030:187-190; 22-repair.md §22.6).
 - **Runaway re-send:** one identical re-send after an `output_limit` stop (ADR 0039).
 - **Atomic repair:** a separate model call that replaces one engine-selected unit, followed by full validation
-  (design.md:148-149; 22-repair.md:21; ADR 0033:224-227).
+  (design.md:142-143; 22-repair.md:21; ADR 0033:224-227).
 
 **Since 16 November 2026** (174 measured runs, 26 builds, 10,098,120 tokens; `measures.json` and
 `evaluation.json`). The period starts where every recorded repair is a model call.
@@ -348,7 +348,7 @@ rejections, each followed by a correction: 9 `DISAGREEING_ITEMS`, 3 `STRING_LENG
 - **Engine bookkeeping is sent.** Each citation in a review packet carries source, block, byte, line and column
   numbers and repeats its claim's text as `verbatim`, so a requirement is in the source text, its claim and its
   citation. The extraction review adds extractor IDs and byte ranges. ADR 0013:89-90 says projections publish
-  "only fields needed to interpret and cite the evidence", and 17-specify.md:348-349 keeps "citation
+  "only fields needed to interpret and cite the evidence", and 17-specify.md:343-344 keeps "citation
   coordinates, extractor metadata and redundant token IDs" native for authoring; F0100:764-766 gives review the
   source coordinates.
 - **Engine rules are sent in engine vocabulary.** `evidence_rules` holds `"supported":"claim_required"`, the
@@ -413,11 +413,11 @@ The practices are from Anthropic's guidance on
 | Send each call the evidence its decision needs | Extraction and reconciliation do. Every later call gets every source's full text, and review gets the whole reference; a conflict subject is told not to assess "unrelated generated fields or collections" and is still sent them | ADR 0013:94-96 allows a smaller scope only on a deterministic rule; SPEC01:525 bars truncating required evidence. **Decision** (§10 item 7) |
 | Ask each question once | One contradiction becomes 2 or 3 review subjects, one per conflict kind | ADR 0022:136-137. **Decision** (§10 item 3) |
 | Put the stable part first and cache it | Not used. The stable part is 89% of review characters, but the varying subject comes first in the payload | ADR 0028:116-117 and :181-183 put caching out of scope; cached tokens count in full, so the budget wouldn't move. Cost only (AGENTS.md "Model output, prompts and evidence") |
-| Several decisions over one context in one call | Not done | Ruled out for source review: SPEC01:537-538; 12-model-boundary.md:410-412 |
-| Reduce a large corpus in levels | Done for reconciliation (groups of 8, then summaries). Not for review or record generation | 16-reference-ingestion.md:250 |
-| Count before sending | Not done | Ruled out: ADR 0011:52-53, :132-133; design.md:222-223; SPEC01:524 |
+| Several decisions over one context in one call | Not done | Ruled out for source review: SPEC01:537-538; 12-model-boundary.md:388-390 |
+| Reduce a large corpus in levels | Done for reconciliation (groups of 8, then summaries). Not for review or record generation | 16-reference-ingestion.md:265 |
+| Count before sending | Not done | Ruled out: ADR 0011:52-53, :132-133; design.md:216-217; SPEC01:524 |
 | A limit that tracks the work | One fixed total per project | ADR 0011; "no larger token budget: a budget failure is fixed at its cause, such as review cost" (SPEC01:523-525) |
-| Don't re-send fixed context with every call | The principle files ride every record-generation call, and every schema is sent twice | D17.1 (ADR 0015); 12-model-boundary.md:210-213. **Decision** (§10 item 4 reverted; item 6 dropped) |
+| Don't re-send fixed context with every call | The principle files ride every record-generation call, and every schema is sent twice | D17.1 (ADR 0015); 12-model-boundary.md:194-197. **Decision** (§10 item 4 reverted; item 6 dropped) |
 | Keep instructions, evidence and the question apart, with the question last | Instructions sit in up to eight places and the review payload opens with the question (§7) | F0100:764-766; ADRs 0016 and 0023. **Decision** (§10 item 5) |
 | Half-price asynchronous batches | Not used; each step needs the previous step's result | ADR 0028:181-183. Cost only |
 
@@ -526,11 +526,11 @@ status line so the references above still hold; its build and review record was 
      and ADR 0016's packet guidance, and a packet shape change advances each closed contract it touches (ADR 0030
      "Versions").
 6. **Change D: no principle files in Spec. Dropped** 26 November 2026 (user: "update the documentation as per
-   recommendation"). The principle files stay in the records request (D17.1; ADR 0015:16-18; 17-specify.md:332-339).
+   recommendation"). The principle files stay in the records request (D17.1; ADR 0015:16-18; 17-specify.md:329-336).
    - **Why:** removal has no quality case. Leakage is 0 in every output observed (Q17's nine runs and 20 replays, and the
      publications since). Spec is built so a principle can't become content: the records prompt says principles "are not
      sources", records cite only source claims, and a principle supplies no passive literal or exact value
-     (17-specify.md:337-339). And removal could lose quality: a story that names a term a principle defines (a UI
+     (17-specify.md:334-336). And removal could lose quality: a story that names a term a principle defines (a UI
      principle's colour, say) would reach the model without its definition. No run covers that case, since AGENTS.md keeps
      story values out of case principle files.
    - **Gap that remains:** only the records call carries the files; the scenarios call writes a criterion for the same
@@ -540,13 +540,13 @@ status line so the references above still hold; its build and review record was 
 7. **Change E, and the decision it needs: what "bounded" means for the evidence a call carries.** Not scheduled.
    - **Missing authority:** ADR 0013:94-96 and ADR 0016:119-121 keep complete evidence in every packet unless
      "a deterministic rule proves a smaller scope", and no clause defines that rule. design.md:34-35,
-     design.md:118 and 12-model-boundary.md:58 ask for the relevant evidence only. Neither side is quantified.
+     design.md:112 and 12-model-boundary.md:49 ask for the relevant evidence only. Neither side is quantified.
    - **Why a local reading is unsafe:** either reading changes every review, generation and scenario request,
      and SPEC01:525 bars truncating required evidence.
    - **Smallest decision:** whether the claims the engine assigns to a call, with their validated citations,
      are that deterministic rule, so that a call for one group or one subject carries the source chunks and
      derived evidence those claims cite, and a feature-wide call keeps the whole reference
-     (17-specify.md:458-459). If yes, it is recorded in an ADR amending 0013 and 0016.
+     (17-specify.md:441-442). If yes, it is recorded in an ADR amending 0013 and 0016.
    - **Owners if decided:** `sources` (`src/domain/model_evidence.zig:79-81`) and its three callers;
      `packetForContext` (`src/domain/specification_support.zig:105-160`), which already leaves four members
      out for signal subjects (`:128-134`).
@@ -577,11 +577,11 @@ status line so the references above still hold; its build and review record was 
      subject can localize a false conflict (likely, unmeasured). The rule covers the conflict branch only: with no
      conflict held (the no-eligible-claim branch) several feature subjects can still each raise a form about one missing
      decision. No case shows it.
-   - **Closed reading** (27 November 2026, same instruction): the amended 12-model-boundary.md:745-748 needs no edit. Its
+   - **Closed reading** (27 November 2026, same instruction): the amended 12-model-boundary.md:707-710 needs no edit. Its
      exhaustive projection concerns successful publication, which a first pass over a conflict never reaches.
    - **Hardening: decided and built 27 November 2026** (user: "update docs with recommendations", then "implement the
      option (b) hardening", after the preflight of that day). It fixes no output defect; it removes representable illegal
-     states (AGENTS.md:193-194) and covers a recovery path end to end (28-testing.md:557-558). Closed. Built as scoped
+     states (AGENTS.md:193-194) and covers a recovery path end to end (28-testing.md:561-562). Closed. Built as scoped
      below, with these results:
      - **Built:** `build` rejects a pass other than `first` off a readiness projection (`required_authority.zig:186-187`);
        `admittedValidation` rejects a review whose pass is not `passFor(projection)`, beside its projection comparison and
@@ -628,7 +628,7 @@ status line so the references above still hold; its build and review record was 
        - One scripted scenario with two false conflict groups that share no claim (groups that share one are refused,
          item 13), each judged `candidate_omission` and repaired in turn through the runner, ending published. It is the
          first scenario to hold a conflict in a follow-on pass, and it is appended to its group so no other scenario's
-         projection offsets shift (e2e.md:773-777). It needs a source of at least four model claims and scripted findings
+         projection offsets shift (e2e.md:736-740). It needs a source of at least four model claims and scripted findings
          for feature subjects in a dependent pass over a held conflict.
        - `reviewPass` gets its extraction-owned readiness permit case. The scripted `.empty` scenario already exercises
          that permit end to end.
@@ -642,7 +642,7 @@ status line so the references above still hold; its build and review record was 
        (AGENTS.md:196-198; `fixes/Z_SPEC01.md:619`). About 31 test call sites and one fixture
        (`src/test_fixtures/source_loss_calibration.zig:425`) move to `projectFor(..., .first)`.
      - **Decided (3): documentation.** F0100 §3.10's sentence that a resolved conflict "gets no readiness review" was
-       corrected on 27 November 2026: a pending source repair's dependent review still runs (22-repair.md:473-475,
+       corrected on 27 November 2026: a pending source repair's dependent review still runs (22-repair.md:474-476,
        ADR 0023:132). The two rejections went into the Rejects lines of 13-10 (:48-49) and 13-05 (:304) with the code,
        not before it: an action's Rejects line states what the code does.
      - **Decided (4): no ADR amendment.** The checks enforce ADR 0023's definition (the runner's pending repair selects
@@ -677,9 +677,9 @@ status line so the references above still hold; its build and review record was 
     Decision 2. Closed. Untested: a reading with an unmatched backtick, a reading that starts with a span, and an
     escaped first backtick.
 12. **Stale status text. Fixed** 27 November 2026: F0100:28-30, :221-223, :975-976, :985-986, :1293-1294 and
-    :1559-1560 and design.md:1145 now say generation uses a reference conflict's answer and no other answer (ADR
+    :1559-1560 and design.md:1096 now say generation uses a reference conflict's answer and no other answer (ADR
     0025:3-6); the sentence "Response acceptance and applicability remain open" at F0100:215 was deleted, since :221-223
-    states it. F0100:117-118 was still true and is unchanged. Closed. design.md:1145 does not name the response-owned
+    states it. F0100:117-118 was still true and is unchanged. Closed. design.md:1096 does not name the response-owned
     passive literals that ADR 0025:5 and F0100:29, :1560 name.
 13. **Decided (a) 26 November 2026 (user: "item 13 accept a"): conflict groups that share a claim stop the first leg at
     `repair-source`, so no form is raised. Accepted as a valid model limitation and an unmet criterion; no engine
@@ -700,7 +700,7 @@ status line so the references above still hold; its build and review record was 
     which would help only a `candidate_omission` verdict (1 of 3 then) and needs authority work first (`22-repair.md`,
     ADR 0046, a rule for the repair target). **Known contract gap, not fixed:** the reconciliation guidance says
     "overlapping groups are allowed" (`design/workflows/spec/reconciliation-dispositions.prompt.md:5`) and
-    12-model-boundary.md:877 says overlapping groups preserve many-to-many links, while the group repair refuses a target
+    12-model-boundary.md:839 says overlapping groups preserve many-to-many links, while the group repair refuses a target
     that overlaps another group; no clause covers repairing one of two overlapping groups. **Reopened by** a one-group
     first-leg launch of the conflict case, or a false group overlapping another in a different domain.
     - **Reopened 27 November 2026** by that condition: the first leg raised one select form in 3 of the 10 launches since
@@ -715,13 +715,13 @@ status line so the references above still hold; its build and review record was 
       - **The second pair** was declared in 8 of the 12 samples (7 of 10 first legs, 1 of 2 second legs). Its verdict was
         `candidate_invalid` in 7 and `candidate_omission` in 1; the intended pair was `conflicting` in 11 of 11 reviews.
         `support.prompt.md:7-9` names "compatible requirements labelled conflicting" under `candidate_omission`, and
-        17-specify.md:458-459 calls stranded supported content candidate loss; `candidate_invalid` ("an invented assertion",
-        `support.prompt.md:13-14`) also fits, and 12-model-boundary.md:975 and :983 split on whether the original obligation
+        17-specify.md:441-442 calls stranded supported content candidate loss; `candidate_invalid` ("an invented assertion",
+        `support.prompt.md:13-14`) also fits, and 12-model-boundary.md:964 and :907 split on whether the original obligation
         survives ("invent" is in 6 of the 7 `candidate_invalid` details, a substring count). So the wrong-type verdict is
         a departure from an explicit clause (likely, `model_noncompliance`, which the evaluations of
         `2026-11-26T21-50-24Z`, `T22-03-24Z`, `T22-38-42Z`, `T22-58-20Z` and `T23-12-36Z` record), with `prompt_conflict` the
         alternative; neither is tested. `candidate_omission` also asks for more than `candidate_invalid`: `missing_obligation`
-        in the finding and a separate loss call that returns evidenced comparisons (12-model-boundary.md:840-846; the
+        in the finding and a separate loss call that returns evidenced comparisons (12-model-boundary.md:802-808; the
         `candidate_omission` launch `2026-11-25T22-20-10Z` ran it as `g13-assess-source-loss-model`). Whether that explains
         the split is speculative.
       - **After an answer.** The answered second leg's first generation call (`g17-g8-generate-brief-gen`) received the
@@ -791,7 +791,7 @@ status line so the references above still hold; its build and review record was 
           (`required_authority.zig`), and `candidate_invalid` is `invalid_content` with no support.
         - **Decision: the finding type for a dismissed label. Decided 27 November 2026: A.** Narrow the schema view for
           reconciliation records so the repairable type is the only dismissal. It follows the design's classification
-          (16-reference-ingestion.md §16.4, 17-specify.md:458-459) and its narrowing rule (12-model-boundary.md:89-91,
+          (16-reference-ingestion.md §16.4, 17-specify.md:441-442) and its narrowing rule (12-model-boundary.md:80-82,
           ADR 0023 "Source-preservation review"); the cost is the heavier `candidate_omission` answer above. Not taken: **B** let `candidate_invalid`
           on a conflict subject name its own record (it contradicts that classification and amends 22-repair.md);
           **C** tighten the prompt (AGENTS.md "Model output, prompts and evidence").
@@ -825,7 +825,7 @@ status line so the references above still hold; its build and review record was 
         asking the real question despite a dismissed group (ADR 0017:29-30).
 14. **The E2E harness never started a second leg. Built** 27 November 2026 (user: "fix the harness leg chaining").
     `answer.after` (`test/harness/e2e/answer.zig`) decides what a finished leg does next and `cli.zig` acts on it
-    (e2e.md:345-355). The chain ran in 2 of the 2 launches that paused after it; `2026-11-26T21-54-45Z`, which paused
+    (e2e.md:309-325). The chain ran in 2 of the 2 launches that paused after it; `2026-11-26T21-54-45Z`, which paused
     before it, had no second leg for this cause. Closed.
 15. **Decided 27 November 2026 (user: "approve the replay screen and accept the three amendments"), built the same day: a replay
     screen and three changes for the conflict case's path to a published run.** Proposed the same day (user: "update the
@@ -961,7 +961,7 @@ status line so the references above still hold; its build and review record was 
       a clarification-expected run. Research of that day (code and design, not executed): since A the review has judged the
       false pair `candidate_omission` 2, `conflicting` 2 and `inconclusive` 1 times (`candidate_invalid` 7 before A), and the
       real pair `conflicting` in all 11 reviews. Only `candidate_omission` publishes. `inconclusive` ends the run `invalid`
-      (a conflict is established only by a `conflicting` review, `required_authority.zig:536-554`; 22-repair.md:50-52). Two
+      (a conflict is established only by a `conflicting` review, `required_authority.zig:536-554`; 22-repair.md:48-50). Two
       `conflicting` verdicts raise two forms, and answering the real one drops the false conflict (change 3) while its form
       stays open: refresh never infers a closure (`clarification_refresh.zig`), any open record pauses the run, and published
       state rejects an open Spec form (`specification_state.zig:121`). Answering both forms applied neither answer until
@@ -975,7 +975,7 @@ status line so the references above still hold; its build and review record was 
         wins. Never a user-answered or cancelled record, another stage or another subject; no state version change. Amended:
         ADR 0025 (amends list, flow step 6, "The answered reconciliation"), 13-03, 13-05 (`RefreshClarificationsAction`,
         `BuildResolvedClarificationNeedsAction`), 23-rendering.md §23.2. Fixed in passing: the stale `clarification-state/v3`
-        at 24-workflow-state.md:39.
+        at 24-workflow-state.md:55.
       - **Tests.** The answer step records the dropped conflict's subject, key and response, and none for answered or
         disjoint conflicts; the refresh closes the open Specify form only (the answered form, another subject, another
         stage, a cancelled form and a form of an unheld response are untouched or rejected, a need wins); the authority and
@@ -1075,7 +1075,7 @@ status line so the references above still hold; its build and review record was 
       - **Description version.** The request description records the rule as `listings` and takes
         `model-request-debug/v23`, as every earlier recorded rule did (ADR 0019); v22 captures are refused by
         `Description.decode`. **Consequence:** the three captured failing calls are v22, which the replay tools refuse
-        (`e2e-call` needs "a complete current-format debug/trace request capture", e2e.md:93-96), and a run directory is
+        (`e2e-call` needs "a complete current-format debug/trace request capture", e2e.md:97-100), and a run directory is
         immutable evidence, so no replay screen of them is possible. The correction's effect is measured by the live set
         below, whose launches write v23 captures. The freeze (`request_projection.zig`) omits `listings`, so it still
         proves model input unchanged.
@@ -1144,7 +1144,7 @@ status line so the references above still hold; its build and review record was 
         on `71b27b0d`), and a second leg spends about 26,000 before generation. So a second leg that goes straight to
         generation is about 73,000 to 93,000 tokens, and one that repeats review and repair about 115,000 to 135,000
         against the 125,000 budget.
-    - **Step 0: a paired replay screen** (billed; the user's approval; e2e.md:59-91). Replay the retained brief call
+    - **Step 0: a paired replay screen** (billed; the user's approval; e2e.md:62-95). Replay the retained brief call
       (call 8 of `2026-11-27T08-49-21Z`) ten times an arm with the captured model and effort: as captured; with source
       line 9 removed from `sources`; and with a structured list of the superseded claims added. About 120,000 tokens in
       all. Decision value: if the captured arm asks again and an edited arm does not, the input is the cause and the
@@ -1189,7 +1189,7 @@ status line so the references above still hold; its build and review record was 
     - **Change 1: what generation reads after an answer.** The `sources` text sent to generation omits a line when every
       claim that cites it was superseded by an applied answer (the shape the screen chose; above).
       Owner: generation's source projection (`specification_session.zig:365`, `scenario_request.zig:123`). Amends
-      17-specify.md:430-433 and adds a clarifying line to ADR 0025:196-201. Removes: the second form after an answer (3
+      17-specify.md:427-430 and adds a clarifying line to ADR 0025:196-201. Removes: the second form after an answer (3
       of 3).
       - Mitigation, part of the rule: a supersession the model proposed changes nothing, so a wrong one hides no source
         text. Only a decision the user made removes a line, and a line that also carries a retained claim stays. A run
@@ -1200,7 +1200,7 @@ status line so the references above still hold; its build and review record was 
     - **Change 2: the scope of a dependent pass.** It reviews the conflict records and every record the pending repair
       created or changed. A repair whose change set cannot be bounded (an extraction-owned repair, which rebuilds the
       reconciliation) keeps the full projection. Owner: `specification_authority.projectRecords` and
-      `required_authority`'s `Pass`. Amends ADR 0023:56-58, F0100 §3.10 and 22-repair.md:475-480. Removes: the budget
+      `required_authority`'s `Pass`. Amends ADR 0023:56-58, F0100 §3.10 and 22-repair.md:476-481. Removes: the budget
       stop and the feature forms after a repair. Expected, not measured: a first leg that draws the overlap ends on one
       form at about 77,000 tokens (two reviews after the repair).
       - Mitigations, part of the rule: the scope is the repair's change set, computed natively, so nothing the model
@@ -1226,12 +1226,12 @@ status line so the references above still hold; its build and review record was 
         from its own claim set (likely sound; no case shows it), and the report should say when it happens.
     - **Order.** Step 0, then the three changes as one change set, then one live set of the conflict case (the ruled
       proof route). The development cases' requests should be byte-identical; a request-projection freeze confirms it.
-    - **Withdrawn.** A cross-subject identity contract (12-model-boundary.md:651-654 withholds answer sharing across
+    - **Withdrawn.** A cross-subject identity contract (12-model-boundary.md:613-616 withholds answer sharing across
       subjects pending "an explicitly approved membership/applicability contract") was recommended earlier that day as
       the common root. The code read afterwards shows the three narrower changes cover every stop on record without it.
     - **Recorded limits, not proposed** (clauses and code located by the design and code lookups of that day; not all
       re-read).
-      - Nothing checks a clarification that generation raises. 12-model-boundary.md:527-529 says the model's variant
+      - Nothing checks a clarification that generation raises. 12-model-boundary.md:490-492 says the model's variant
         alone does not admit a need, ADR 0023:50 removed the review that §12.8.1 relied on, and the code turns the
         variant into a form (`src/actions/clarification/build_specification_clarification_need.zig`).
       - A form that generation raises cannot be resolved. Only a conflict's option choice is applied

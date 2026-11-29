@@ -5,9 +5,9 @@ boundaries under [§6](../06-pipeline-nodes.md). Results remain execution-local 
 whole-workflow publication; [§25](../25-publication.md) and the clarification exception apply.
 
 One entry per registered operation; reads and writes are its action's `NodeContract` data keys.
-Where the registered workflow step that wraps the action declares different keys or parameters,
-a **Registered step** line gives the step's, which is what a workflow definition must match.
-The request-preparation parameters are required `slot` and `prompt`, and optional `context`,
+Where the binding that wraps the action declares different keys or parameters, a **Registered
+step** line gives the binding's: for a workflow step, what a workflow definition must match; for
+a `request-model` stage, what the kernel's stage binding declares. The request-preparation parameters are required `slot` and `prompt`, and optional `context`,
 `protocol-prompt`, `result-schema`, `composition-part` and `input`
 ([`model_request_workflow.zig`](../../../src/application/model_request_workflow.zig)); a
 definition supplies exactly one of `result-schema` or `composition-part`, and
@@ -16,15 +16,9 @@ definition supplies exactly one of `result-schema` or `composition-part`, and
 without a workflow step: `check-workflow-token-budget` and `reconcile-workflow-token-usage`
 are called inside the runner's token accounting, and `build-immutable-unit-owner-id` has no
 production caller.
-[§12](../12-model-boundary.md) owns the model boundary and
-[model-request-operations.md](../model-request-operations.md) the request lifecycle these
-operations implement. Under [ADR 0030](../../decisions/0030-engine-owned-model-request.md)
-the request-lifecycle entries below (attempt accounting, provider operation, authorization,
-phase check, invocation, observation, completion, admission, correction, re-send, closure and
-termination) are the **stages** of one `request-model` step, which the Spec workflow and the
-packaging fixture use. A stage is a native binding held by the `request-model` registry entry,
-not an operation a workflow can select: a definition that names a stage's ID fails to compile.
-Entries marked "Proposed, no code" are named elsewhere but have no registered operation.
+[§12](../12-model-boundary.md) owns the model boundary. The request-lifecycle entries below are
+the **stages** of one `request-model` step; [model-request-operations.md](../model-request-operations.md)
+owns their rules, including that no stage is workflow-selectable.
 
 The runner has one seam beside the stages: an optional stage gate, consulted before each stage
 of a `request-model` step, that a caller such as the provider compatibility probe uses to end a
@@ -87,7 +81,7 @@ and an architecture test pins that.
 - **Owner:** [`src/actions/model/advance_model_attempt_accounting.zig`](../../../src/actions/model/advance_model_attempt_accounting.zig)
 - **Reads:** `model_request_identity_ledger` · **Writes:** runner accounting transition `increment_model_attempt` · **Side effect:** `none`
 - **Does:** Proposes the next model attempt for a live request: the initial attempt once, a correction only within the step's `retry-limit` ([§22.7](../22-repair.md#227-repair-retry-limit-and-escalation)), and a runaway re-send without counting against it ([ADR 0039](../../decisions/0039-configured-temperatures-and-runaway-resend.md)).
-- **Registered step:** [`model_attempt_workflow.zig`](../../../src/application/model_attempt_workflow.zig) reads `model_request_identity_ledger`, `prepared_model_request`, writes `accounted_model_attempt` and takes the required `retry-limit` parameter, within the step's maximum ([model-request-operations.md](../model-request-operations.md) "Retry limit").
+- **Registered step:** the `advance-attempt` stage ([`model_attempt_workflow.zig`](../../../src/application/model_attempt_workflow.zig)) reads `model_request_identity_ledger`, `prepared_model_request` and writes `accounted_model_attempt`; its contract declares the `request-model` step's `retry-limit` and its one maximum ([model-request-operations.md](../model-request-operations.md) "Retry limit").
 - **Rejects:** `ModelRetryLimitExhausted`, `InvalidAttemptClassification`, `ModelAttemptAccountingRevisionConflict`, `ModelRequestUnavailableForAttempt`, `ModelRequestLedgerRevisionConflict`.
 
 ## `CheckWorkflowTokenBudgetAction` (`check-workflow-token-budget`)
@@ -130,8 +124,9 @@ and an architecture test pins that.
 
 ## Lifecycle steps
 
-These steps bind the two lifecycle actions above to fixed transitions; their rules are in
-[model-request-operations.md](../model-request-operations.md). Each has side effect `none`.
+These `request-model` stages bind the two lifecycle actions above to fixed transitions; their
+rules are in [model-request-operations.md](../model-request-operations.md). Each has side effect
+`none`.
 
 ## `provider_operation_workflow.Assign` (`assign-provider-operation`)
 
@@ -259,15 +254,10 @@ Proposed, no code: select the bounded known context for a unit ([§12](../12-mod
 
 Proposed, no code: build a unit's deterministic initial guidance packet ([§12](../12-model-boundary.md)).
 
-> **ADR 0033 (implemented).** The repair entries below are domain functions inside
-> [ADR 0033](../../decisions/0033-generic-repair-operations.md)'s four generic repair operations
-> (`authorize-repair`, `build-repair-input`, `parse-repair`, `merge-repair`), whose per-owner
-> variants are specified once, in [Generic repair operations](#generic-repair-operations) below.
-
 ## Generic repair operations
 
-Four registered operations replace the 29 per-owner repair operations of the Specify
-definition ([ADR 0033](../../decisions/0033-generic-repair-operations.md)). Each is **one
+Four registered operations serve every repair owner, and no per-owner repair operation is
+registered ([ADR 0033](../../decisions/0033-generic-repair-operations.md)). Each is **one
 registered contract made of closed variants**, one per owner it serves, selected at compile
 time by the required enumeration parameter `owner`
 ([ADR 0030](../../decisions/0030-engine-owned-model-request.md), "Contract variants"). The
@@ -291,10 +281,8 @@ an owner with no variant rejects at compilation.
   the owner, the compiler checks it. Otherwise the owner's binding reads only its own native
   facts, and a mismatch is a terminal runner rejection, never a routable outcome. Retry identity
   is the compiled step instance, so two steps using one operation keep separate counters.
-- **Retry.** Only merges retry. The `reference-text` and `reference-extraction` merges forbid
-  `retry-limit`. The others require it, within their variant's maximum: `reference-reconciliation`
-  128, `source-omission-extraction` 1, `source-omission-reconciliation` 1, `specification-unit`
-  64, `specification-support` 2 ([§22.7](../22-repair.md#227-repair-retry-limit-and-escalation)).
+- **Retry.** Only merges retry; the [`merge-repair`](#merge-repair) table gives each variant's
+  `retry-limit` rule and maximum ([§22.7](../22-repair.md#227-repair-retry-limit-and-escalation)).
 - **Source omission.** The current native pre-generation phase witness is checked inside
   authorize, input and both merges whatever `owner` says. Its authorize `ok` selects the
   extraction branch and `more` the reconciliation branch; each branch merges through its own
@@ -388,22 +376,15 @@ the keys they replace, their authorization or repair key and the shared inputs
 (`citable_reference_inputs`, `reference_passive_literals`, and for the
 specification owners `accounted_reference_reconciliation`).
 
-## `CreateRepairAuthorizationAction`
+## Repair domain functions
 
-Proposed, no code: bind one closed repair operation to current values, preconditions and cited rules ([§22](../22-repair.md)).
+The repair responsibilities below are domain functions inside the generic operations above,
+not registered operations ([ADR 0033](../../decisions/0033-generic-repair-operations.md)). Each
+owner reuses the shared [`atomic_repair.Contract`](../../../src/domain/atomic_repair.zig), which
+supplies the `Contract` functions named here; no `…Action` exists for them.
 
-## `BuildAtomicRepairGuidanceAction`
-
-Proposed, no code: explain exactly the authorized change from bound rule values ([§12](../12-model-boundary.md)).
-
-## `ValidateRepairEnvelopeAction`
-
-Proposed, no code: check a repair candidate against its retained authorization and current revision ([ADR 0006](../../decisions/0006-minimal-model-response.md)).
-
-## `ValidateRepairScopeAction`
-
-Proposed, no code: prove a repair touches only authorized pointers and update repair accounting ([§22](../22-repair.md)).
-
-## `MergeAtomicRepairAction`
-
-Proposed, no code: compare-and-swap one authorized repair into the candidate ([§12](../12-model-boundary.md), [§22](../22-repair.md)).
+- **Authorization**, in `authorize-repair` (`Contract.authorize`, `authorizeInsert`, `authorizeDelete`): bind one closed repair operation to current values, preconditions and cited rules ([§22](../22-repair.md)).
+- **Repair guidance**, in `build-repair-input` (`Contract.packet`, `packetPresenting`): explain exactly the authorized change from bound rule values ([§12](../12-model-boundary.md)).
+- **Response check**, in `parse-repair` (`Contract.parse`, `checkRequest`): check a repair candidate against its retained authorization ([ADR 0006](../../decisions/0006-minimal-model-response.md)).
+- **Scope check**, in `merge-repair` (`Contract.checkMerge`): prove a repair touches only authorized pointers, at the authorized revision and old value, and propose its repair-accounting transition for the runner ([§22](../22-repair.md)).
+- **Merge**, in `merge-repair` (the owner module's own `merge`): compare-and-swap one authorized repair into the candidate ([§12](../12-model-boundary.md), [§22](../22-repair.md)).

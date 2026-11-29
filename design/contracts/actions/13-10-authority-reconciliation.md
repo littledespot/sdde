@@ -63,7 +63,8 @@ into clarification needs is `build-required-authority-clarification-needs`
 - **Reads:** `required_authority_ledger`, `required_authority_observations` · **Writes:** `required_authority_result` · **Side effect:** `none`
 - **Does:** Give each requirement exactly one outcome (resolved, explicit not-applicable or
   explicit exception; clarification required; upstream rework; administrative block) and any
-  candidate defect, and set the continuation: all resolved, invalid, needs user or blocked.
+  candidate defect, and set the continuation: `all_resolved`, `invalid`, `needs_user` or
+  `blocked`.
 - **Rejects:** `InvalidRequiredAuthority`.
 
 ## `ValidateRequiredAuthorityReconciliationAction` (`validate-required-authority-reconciliation`)
@@ -74,7 +75,7 @@ into clarification needs is `build-required-authority-clarification-needs`
   `required_authority_result` · **Writes:** `required_authority_gate` · **Side effect:** `none`
 - **Does:** Rebuild the result from current native inputs and compare it, so no earlier ledger
   or result certifies a newer revision; it is the sole writer of `required_authority_gate`.
-- **Rejects:** outcome `invalid` for a candidate defect, `needs-user` for clarification gaps,
+- **Rejects:** outcome `invalid` for a candidate defect, `needs_user` for clarification gaps,
   `blocked` for upstream rework, an administrative block or `InvalidRequiredAuthority`.
 
 ## `RetireRequiredAuthorityProjectionAction` (`retire-required-authority-projection`)

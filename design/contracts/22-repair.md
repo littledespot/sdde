@@ -12,11 +12,11 @@ repair or upstream regeneration on its own. Native defect validators retain thei
 blocked outcomes; valid citations or model-assisted comparisons do not establish
 semantic corroboration. A genuine native authority gap remains typed, never an
 automatic upstream rebuild after generation. Pre-generation source repair and
-native generation/protocol repair remain distinct authorized operations. Under
-[ADR 0033](../decisions/0033-generic-repair-operations.md) (implemented),
-"distinct" means distinct authorization categories and owners, each with its own rules
-and phase witness. Both run through the four generic repair operations, with distinct
-`owner` values, not distinct operation IDs.
+native generation repair are distinct authorized repairs: under
+[ADR 0033](../decisions/0033-generic-repair-operations.md), distinct authorization categories
+and owners, each with its own rules and phase witness, running through the four generic repair
+operations with distinct `owner` values, not distinct operation IDs. Protocol correction is no
+repair: it is a stage of the `request-model` step (§22.6).
 
 An atomic repair changes the smallest independently valid IR unit associated with one diagnostic. It is not necessarily one character. The unit may be:
 
@@ -30,11 +30,9 @@ An atomic repair changes the smallest independently valid IR unit associated wit
 - one complete file only when a parser/tool cannot localize the failure;
 - one explicitly declared coupled group of pointers within one authorized IR record or one authorized file when those pointers cannot be valid separately.
 
-Atomicity means unrelated valid units cannot change. [§16.4](16-reference-ingestion.md#false-conflict-repair-boundary)
-permits one native-bound conflict-relation group: the selected conflict record, its group and the dispositions
-of the claims no other record holds. A claim another record holds keeps its other relation, and a record all of whose
-claims another record holds, or a replacement group naming only such claims, authorizes no repair. No other
-cross-record repair is authorized.
+Atomicity means unrelated valid units cannot change.
+[§16.4](16-reference-ingestion.md#false-conflict-repair-boundary) permits one native-bound
+conflict-relation group; no other cross-record repair is authorized.
 
 Execution-private pre-generation repair of source-backed candidate omissions is
 permitted. The owning contract must establish a
@@ -89,13 +87,14 @@ not exist.
 Under [ADR 0020](../decisions/0020-derived-exact-reference-lineage.md#native-exact-value-recognition)
 there are no model-authored exact-copy selections. Fixed replacements type exact values
 in prose. Their retained native request scope derives eligible occurrences from
-the authorization's current snapshot and effective-evidence bounds, never a sibling
-or broader authoring catalogue. Raw-byte contextual recognition precedes canonical
-normalization, old-value/revision merge checks and no-progress comparison. It may
-derive `E` while `S` stays fixed, but the replacement still preserves its authorized
-effective evidence and citations. Ambiguous recognition rejects the whole field;
-missing or stale native scope is an engine rejection, not permission for a model
-to choose a handle. Composition correction and retry limits remain unchanged.
+the authorization's current snapshot and effective-evidence bounds, never a sibling,
+a broader authoring catalogue or a retry, which cannot enlarge the bound. Raw-byte
+contextual recognition precedes canonical normalization, old-value/revision merge checks
+and no-progress comparison. It may derive `E` while `S` stays fixed, but the replacement
+still preserves its authorized effective evidence and citations. Ambiguous recognition
+rejects the whole field; missing or stale native scope is an engine rejection, not
+permission for a model to choose a handle. This adds no composition-correction or retry
+allowance.
 
 A lost obligation outside that association has an explicit unresolved-association
 outcome and blocks; no membership-changing rebuild permission exists, and the
@@ -155,7 +154,7 @@ Response admission applies the assigned comparison IDs' `exact_members` choice
 correction stays terminal under this required policy. Native admission
 still rejects missing, duplicate, foreign or stale comparisons and
 invalid source joins or native collection identities, including a changed obligation
-binding. The closed response rejects the superseded `members` field; no reader,
+binding. The closed response rejects a `members` field; no reader,
 correction or normalization fills member IDs into rejected responses. It derives
 attribution backwards through the bound path: preserved input and lost output
 establish the boundary's owner; lost input
@@ -217,8 +216,10 @@ Configuration and environment errors never consume LLM repair attempts.
 
 ### 22.3 Repair authorization
 
-- `CreateRepairAuthorizationAction` creates an immutable authorization after diagnostic ordering
-  and selection actions have run.
+- The owner's `authorize-repair` variant creates an immutable authorization
+  (`atomic_repair.Contract.authorize`, `authorizeInsert` or `authorizeDelete`;
+  [ADR 0033](../decisions/0033-generic-repair-operations.md)) after diagnostic ordering and
+  selection have run.
 - It copies the exact `compiledEnginePolicyStateId`, stable diagnostic code/rule IDs,
   validator-contract ID, discriminated mechanical authority provenance (preset, platform policy,
   or engine contract), and complete typed rule values used by that diagnostic into the
@@ -293,14 +294,21 @@ criterion for a claim a behaviour statement names is written by the scenarios re
 an initial generation, never inserted by repair. The engine fixes its kind, its authored
 selection `S` (its slot's one claim) and the batch's source group; the response is its
 content only. A defect in a written criterion's text takes the field-level value repair above,
-which never changes that association. The repair's evidence bound for such a criterion is
-`S` plus the values its claim holds, not set equality
-([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3). A
-criterion's absent `given` holds no value to repair, so it is no repair target, and a repair
-neither adds a Given nor removes one; a held Given is repaired as any other text field is,
-by `replace`. No repair inserts or replaces a whole criterion or
+which never changes that association; its evidence bound is `S` plus the values its claim
+holds, not set equality. A criterion's absent `given` holds no value to repair, so it is no
+repair target, and a repair neither adds a Given nor removes one; a held Given is repaired as
+any other text field is, by `replace`. No repair inserts or replaces a whole criterion or
 inserts an edge case, and a claim without its criterion after the merge is an engine
 defect that takes no repair.
+
+Across §22, repairs of typed specification content use the
+[§7.1](07-domain-representations.md#71-shared-types) text wire, and Specify's
+coverage rule is owned by
+[F0100 §5.7](../features/F0100-SpecWorkflow.md#57-generation-coverage-and-repair):
+its mechanical claim/token coverage defects have no independently supported repair
+target and block, and an
+[ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) scenario gap takes no
+repair either: the claim-bound slots above leave it unreachable.
 
 The repair algebra is closed:
 
@@ -316,21 +324,13 @@ The repair algebra is closed:
 
 ### 22.4 Repair request and response
 
-Every repaired text value
-passes the same [composition policy](text-field-composition.md) as initial
-authoring and readback. A replacement canonically equal to the rejected old value
-ends in the shared typed exhaustion `unchanged_repair`, defined in the
-[composition contract](text-field-composition.md#repair-and-reporting); it adds no
-route-specific rule or retry allowance.
-
-Composition defects (required prose, prohibited insertions and embedded insertion
-syntax) are not repair targets. They are rejected at response admission and
-corrected through the existing bounded protocol correction with the complete
-original request, as defined in the
-[composition contract](text-field-composition.md#composition-defects-are-corrected-as-a-unit);
-repair responses apply the same admission rule within their own request's
-correction bound. A statement record that ADR 0038 Decision 5 deletes natively is
-exempt from both: its text defect is neither rejected nor repaired.
+Every repaired text value passes the same [composition policy](text-field-composition.md)
+as initial authoring and readback. Composition defects are never repair targets: they are
+corrected at response admission
+([composition contract](text-field-composition.md#composition-defects-are-corrected-as-a-unit)),
+and a replacement canonically equal to the rejected old value ends in the shared typed
+exhaustion `unchanged_repair`
+([composition contract](text-field-composition.md#repair-and-reporting)).
 
 The repair guidance contains:
 
@@ -343,27 +343,30 @@ The repair guidance contains:
 - the exact replacement schema;
 - the instruction that unrelated fields must not be returned or changed.
 
+The packet requests only the selected replacement. Its domain guidance omits engine-only
+insertion positions, absent optional metadata and unrelated constraints; the native
+authorization, evidence, current values and dependencies stay intact.
+
 **Focused-review repair.** All produced findings are
 individually validated before the next native subject is requested. A
 source-preservation comparison returns every bound comparison in one call; exact
 complete native membership is checked before appending any member, and partial,
-duplicate, foreign or misbound responses cannot contribute coverage. A membership defect
-found at response admission ([§12.2](12-model-boundary.md#122-initial-guidance-packet)'s
-`exact_members` choice, with a native count for reconciliation dispositions and the
-source-omission conflict-group repair) takes the bounded protocol correction of the complete
-response; it is never an insertion, deletion or repair target
+duplicate, foreign or misbound responses cannot contribute coverage. Two defects are found
+at response admission and take the bounded protocol correction of the complete response,
+never an insertion, deletion or repair target: a membership defect
+([§12.2](12-model-boundary.md#122-initial-guidance-packet)'s `exact_members` choice, with a
+native count for reconciliation dispositions and the source-omission conflict-group repair),
+and, in the dispositions request and the conflict-group repair request, a conflict group that
+names a claim not disposed `conflicting` (`group_member_not_conflicting`, ADR 0046 Decision 7)
 ([ADR 0023](../decisions/0023-advisory-post-generation-review.md#assignment-membership-at-response-admission-18-october-2026),
-[ADR 0046](../decisions/0046-complete-dispositions-at-admission.md)). A conflict group that names a claim not disposed
-`conflicting` (`group_member_not_conflicting`, ADR 0046 Decision 7) is likewise found at response admission, in the
-dispositions request and the conflict-group repair request, and takes the same bounded correction of the complete
-response. Native ledger order owns canonical ordering.
+[ADR 0046](../decisions/0046-complete-dispositions-at-admission.md)). Native ledger order owns
+canonical ordering.
 A mechanically invalid finding may use the existing selected-value/field atomic
 repair while other subjects remain pending; valid produced siblings remain
 unchanged and future pending subjects do not produce missing-finding defects.
 Authorization binds the current diagnostic, typed subject, original value,
 revision and dependencies. An admitted negative or inconclusive finding remains
-review data; repair cannot change its verdict. Protocol correction stays on the
-same request assignment and selected schema. The collection's first admitted
+review data; repair cannot change its verdict. The collection's first admitted
 native-candidate origin stays fixed through later findings and repairs, while each
 finding retains its own origin. A selected repair changes only its target's origin,
 never inventing a call for another field. Native detail/evidence repair remains
@@ -375,10 +378,10 @@ not clear another. Selection derives from retained canonical findings, not a
 second obligation queue. Revalidate after every comparison or repair and do not
 request another review assignment while a current omission awaits localization.
 Complete membership, evidence and relationship
-validation run before reconciliation, publication or clarification. The existing
-runner owns request retirement and the §22.7 retry allowances, and
-[§12.7](12-model-boundary.md#127-workflow-defined-model-operations) owns token accounting;
-successful independent work does not reset an unresolved target or replenish the budget.
+validation run before reconciliation, publication or clarification. Retry allowances are
+§22.7's and token accounting
+[§12.7](12-model-boundary.md#127-workflow-defined-model-operations)'s; successful independent
+work does not reset an unresolved target or replenish the budget.
 
 Source-ID selection repairs project the diagnostic's native eligibility rule
 through the shared [§12.2 schema restrictions](12-model-boundary.md#122-initial-guidance-packet).
@@ -404,17 +407,14 @@ model repair or user clarification.
 
 Unavailable passive diagnostics identify the rejected selection and location.
 Invalid canonical exact occurrences or native scope reject at their authority
-owner; they are not model-authored exact choices. Existing native evidence choices drive schema narrowing (§12.2)
-and concise corrective guidance: state validation failed, name unavailable
-alternatives, and identify source-backed text or permitted references as
-appropriate. A value-only repair preserves its bound explicit support and
-effective evidence under [ADR 0020](../decisions/0020-derived-exact-reference-lineage.md);
-it cannot borrow an exact choice from a sibling or enlarge its bound on retry.
-The same choice-guidance owner handles both reference kinds; when neither is
-permitted, explicitly request source-backed text strings.
-Keep the rejected value once when
-its containing field adds no other content; retain record siblings when needed for meaning.
-This does not grant new repair targets, semantic reassessment or additional retries.
+owner; they are not model-authored exact choices. Existing native evidence choices drive
+schema narrowing (§12.2) and concise corrective guidance: state validation failed, name
+unavailable alternatives, and identify source-backed text or permitted references as
+appropriate; a value-only repair keeps the §22.1 bounds. The same choice-guidance owner
+handles both reference kinds; when neither is permitted, explicitly request source-backed
+text strings. Keep the rejected value once when its containing field adds no other content;
+retain record siblings when needed for meaning. This does not grant new repair targets,
+semantic reassessment or additional retries.
 
 Specification generation uses the unit's configured authoring prompt (§17.3).
 Native unit repair uses the configured repair prompt and the field's semantic
@@ -434,7 +434,7 @@ Evidence repair obtains the diagnostic and permitted references from their exist
 validator/registry. The request builder projects those facts; it does not revalidate
 citations or select supporting evidence. Registry/selection integrity failures remain
 engine failures. The projected facts reach repair and reports; they are not a second
-persisted authority. JSON/schema correction (§22.6) does not replace native evidence
+persisted authority. Protocol correction (§22.6) does not replace native evidence
 repair, change retry limits, reconsider verdicts or persist new policy.
 
 Example:
@@ -447,8 +447,9 @@ Valid response:
 
 - The response cannot include a pointer, operation kind, or extra replacement.
 - Each operation has a distinct closed response schema.
-- ADR 0006 removes echoed authorization, diagnostic and revision metadata from model output; the
+- Under ADR 0006, model output echoes no authorization, diagnostic or revision metadata; the
   engine retains and checks those facts through the exact repair-call association before merge.
+  A metadata echo or a whole-candidate wrapper rejects against the selected schema.
 - Group replacements are keyed by engine-assigned `targetId`, never paired by array position,
   and the exact authorized key set is required.
 
@@ -518,7 +519,6 @@ also truncates the unfinished member name, for example `{"find{"findings":…}`.
 - The key scan then ends at the first quote or backslash after `name`. A backslash
   rejects; a quote must be followed, after JSON whitespace, by a colon.
 - The strict remainder parse still owns the validity of every key byte.
-- The candidate records `removed_partial_field_prefix`.
 - The string-value opener still requires the exact name.
 
 Remove that one prefix and strictly parse the entire remainder. Accept normalization
@@ -560,58 +560,64 @@ When a model response fails JSON decoding or its bound result schema, no valid
 IR is available. The same continuation applies when sealed provider evidence establishes `missing_final_text`
 after wire, association and usage validation. Reasoning is never answer text;
 no empty candidate, adapter retry or blanket provider-failure retry is introduced.
-The YAML-declared protocol-retry builder prepares a narrowly
-defined response-level correction containing:
+The protocol-correction stage of the `request-model` step (`build-protocol-retry`, action
+`build-model-protocol-retry`) prepares a narrowly defined response-level correction containing:
 
-- the original schema;
+- the original schema, whole: it retains every alternative and every constraint that schema
+  syntax can express, syntax correction uses it too, and correction repeats no schema subtree;
 - the exact rejected response, retained through its original invocation
   association and supplied as untrusted evidence;
 - the latest native validation error in the **model-visible correction guidance**:
   decoder reason, position and available object/key context, or schema rejection
   reason and JSON Pointer. Recording the error only in logs is insufficient.
-  Duplicate-field diagnostics identify the first and repeated key locations
-  without inferring a repair or accepting changed data;
+  Duplicate-field diagnostics identify the first and repeated key locations and carry the
+  decoder's brief explanation that property names are unique within one object, without
+  inferring a repair or record boundaries, choosing which value survives, or accepting
+  changed data;
 - no request to reconsider semantics;
 - for schema rejection, the expected candidate JSON Pointer and value/parent scope,
   a distinct JSON Pointer locating the exact expected node in the complete selected
   schema, and concise schema-derived immediate fields, required fields and allowed
-  discriminator values. The single complete schema retains every alternative and
-  every constraint that schema syntax can express; [§12.2](12-model-boundary.md#122-initial-guidance-packet)
-  owns the admission constraints that stay native, and `duplicate_member`, `equal_items`,
-  `disagreeing_items` and `group_member_not_conflicting` are reported with parent scope on the enclosing array.
-  A `missing_member` correction also names the first omitted member (`member`), and a
-  `shared_member` correction, located at
-  the partly taken record and offering its shape, names its exclusive and owning kinds
-  (`exclusive`: `kind_property`, `kinds` and `owning`) and lists every taken value's
-  naming in such records (`shared`; SPEC01 D16.1 and D16.2, 2 November 2026). An
-  `enum_mismatch` correction for an integer ID choice names the rejected value
-  (`rejected`: the response's own integer, captured at admission) and lists the choice's
-  allowed IDs (`allowed`: taken from the compiled choice and never hard-coded) (SPEC01
-  D13.6, 12 November 2026); a string enumeration keeps its correction. An `equal_items`
-  correction, located at the first item of the first equal set, names the key and the compared
-  properties of the rule and lists, for each equal set, the key of every item in it (`equal`:
-  `key`, `compared` and `sets`; ADR 0038 Decision 3). A `disagreeing_items` correction, located at
-  the first item that a later one disagrees with, names the list and the agreed property of the
-  rule and lists, for each group of values that the same items list yet disagree on, those values
-  and the JSON Pointer of every item that lists them, in response order (`agreement`: `property`,
-  `agree` and `sets` of `values` and `items`; ADR 0036 Decision 7). A `group_member_not_conflicting` correction,
-  located at the first group item that lists a claim the response disposes otherwise, names that claim as `member`; the
-  rejected response travels with the correction (ADR 0046 Decision 7). No other correction changes. A wholly taken record is never corrected: the records validator deletes it natively
-  (`repeated_statement`, ADR 0038 Decision 5), without judging its text, unless it holds
-  the only copy of an exact value, which keeps it and its text under the usual rules. Correction does not repeat schema subtrees. Syntax correction uses that
-  same complete schema. Guidance never selects a semantic branch, moves fields or
-  synthesizes values. For an integer-enum rejection, guidance uses the exact schema locator and a short integer-type outline;
-  the allowed IDs travel in `allowed`, never in the outline.
+  discriminator values ([§22.6.1](#2261-child-object-requirements) adds required names to
+  immediate child-object descriptors only).
 
-[§22.6.1](#2261-child-object-requirements) adds required names to immediate
-child-object descriptors only.
+Guidance never selects a semantic branch, moves fields or synthesizes values.
+[§12.2](12-model-boundary.md#122-initial-guidance-packet) owns the admission constraints that
+stay native. The following rejections' corrections also carry the listed fields; other
+corrections carry only the contents above:
+
+- `duplicate_member`, `equal_items`, `disagreeing_items` and `group_member_not_conflicting`
+  are reported with parent scope on the enclosing array.
+- `missing_member` also names the first omitted member (`member`).
+- `shared_member`, located at the partly taken record and offering its shape, names its
+  exclusive and owning kinds (`exclusive`: `kind_property`, `kinds` and `owning`) and lists
+  every taken value's naming in such records (`shared`; SPEC01 D16.1 and D16.2, 2 November
+  2026).
+- `enum_mismatch` for an integer ID choice names the rejected value (`rejected`: the
+  response's own integer, captured at admission) and lists the choice's allowed IDs
+  (`allowed`: taken from the compiled choice and never hard-coded). Its guidance uses the
+  exact schema locator and a short integer-type outline; the allowed IDs travel in
+  `allowed`, never in the outline (SPEC01 D13.6, 12 November 2026). A string enumeration
+  keeps the ordinary correction.
+- `equal_items`, located at the first item of the first equal set, names the key and the
+  compared properties of the rule and lists, for each equal set, the key of every item in it
+  (`equal`: `key`, `compared` and `sets`; ADR 0038 Decision 3).
+- `disagreeing_items`, located at the first item that a later one disagrees with, names the
+  list and the agreed property of the rule and lists, for each group of values that the same
+  items list yet disagree on, those values and the JSON Pointer of every item that lists them,
+  in response order (`agreement`: `property`, `agree` and `sets` of `values` and `items`;
+  ADR 0036 Decision 7).
+- `group_member_not_conflicting`, located at the first group item that lists a claim the
+  response disposes otherwise, names that claim as `member` (ADR 0046 Decision 7).
+
+A wholly taken record is never corrected: the records validator deletes it natively
+(`repeated_statement`, ADR 0038 Decision 5), without judging its text, unless it holds
+the only copy of an exact value, which keeps it and its text under the usual rules.
 
 - The builder owns no retry counter or limit.
 - Each correction returns to the `advance-attempt` stage of its `request-model` step, whose
-  compiler-validated `retry-limit` owns further attempts of that assignment (§22.7).
-- [§22.7](#227-repair-retry-limit-and-escalation) states the
-  [ADR 0030](../decisions/0030-engine-owned-model-request.md) `request-model` counting, which
-  the Specify definition uses; the correction content and its rules here are unchanged.
+  compiler-validated `retry-limit` owns further attempts of that assignment
+  ([§22.7](#227-repair-retry-limit-and-escalation)).
 - The [§12.7](12-model-boundary.md#127-workflow-defined-model-operations) token budget
   accounts every request and correction. Native finding-evidence validation and repair
   exhaustion remain terminal.
@@ -628,7 +634,7 @@ missing-answer diagnostic with a concise request for the complete assigned respo
 There is no rejected body to attach: do not substitute reasoning, an empty string or
 an older response. The existing admission and retirement owners consume this sealed
 evidence without decoding a nonexistent candidate. Provider-operation failure remains
-recorded; explicit request closure remains failed/invalid unless a later response
+recorded; request closure remains failed/invalid unless a later response
 passes ordinary admission. Missing answers, JSON and schema failures share one
 assignment allowance, including selected native-repair parents; each exchange is accounted
 before continuation under §12.7's budget.
@@ -638,20 +644,21 @@ limit and completed execution count alongside the last response diagnostic. It i
 a typed terminal rejection, never an ordinary YAML outcome that could continue
 to success or `needs_user`. A retry allowance that cannot be admitted, or whose exhaustion
 cannot be described, is not an exhaustion: the runner stops on its own authority with the
-`retry_admission` reason ([§6](06-pipeline-nodes.md#runner-rejection-reasons)). If JSON decoding or schema validation still fails when correction is unavailable
-or exhausted, the run reports an error, exits nonzero and publishes nothing
+`retry_admission` reason ([§6](06-pipeline-nodes.md#runner-rejection-reasons)). If JSON
+decoding or schema validation still fails when correction is unavailable or exhausted, the
+run reports an error, exits nonzero and publishes nothing
 ([§12.8.1](12-model-boundary.md#1281-clarification-admission-and-candidate-failure-precedence)'s
-precedence table). A correction that passes admission
-may continue through the remaining domain validators; a recovered earlier rejection
-is not itself a publication veto. Whole-stage regeneration is not used.
+precedence table). A correction that passes admission may continue through the remaining
+domain validators; a recovered earlier rejection is not itself a publication veto.
+Whole-stage regeneration is not used.
 
 #### 22.6.1 Child-object requirements
 
-Extend the existing schema-derived correction outline at one boundary: every immediate field
-descriptor whose compiled type is `object` also lists that object's required
-property names, in compiled order. Derive these names in the shared schema
-projection; the protocol builder consumes the result without inspecting candidates
-or selecting additional diagnostics. Reuse the existing required-field projection.
+In the schema-derived correction outline, every immediate field descriptor whose compiled
+type is `object` also lists that object's required property names, in compiled order. The
+shared schema projection derives these names, reusing the existing required-field
+projection; the protocol builder consumes the result without inspecting candidates or
+selecting additional diagnostics.
 
 - This annotation is nonrecursive. It contains names, not child schema subtrees,
   synthesized examples or a second complete schema. No new configurable depth,
@@ -668,14 +675,12 @@ or selecting additional diagnostics. Reuse the existing required-field projectio
   part or narrowed repair response. Never widen a replacement into its parent
   candidate or import sibling schemas, fields, data or authority.
 
-All other §22.6 behavior remains unchanged, including complete-response correction,
-schema/native validation, request ownership, accounting and terminal rejection.
-This grants no new repair capability and does not claim improved model compliance.
+This annotation grants no repair capability and claims no improved model compliance.
 
 #### 22.6.2 Explicit error guidance
 
-Extend the existing `build-model-protocol-retry` action, not the set of repair
-actions. Its single responsibility remains preparing the corrected request.
+The protocol-correction stage's `build-model-protocol-retry` action, not a repair action,
+owns this guidance; its single responsibility is preparing the corrected request.
 
 - State explicitly that the previous response failed JSON decoding, schema
   validation or final-answer admission. Preserve the typed diagnostic and its
@@ -701,9 +706,8 @@ actions. Its single responsibility remains preparing the corrected request.
   diagnostic kind/reason and location/context, including schema scope/locator
   where applicable and, for an integer ID choice, the rejected value (a moved ID is a
   different diagnostic and gets no repetition notice). An attempt ordinal alone proves no
-  recurrence. Same diagnostic
-  does not prove identical response bytes, and different errors receive only the
-  current error guidance.
+  recurrence. Same diagnostic does not prove identical response bytes, and different
+  errors receive only the current error guidance.
 - The request handoff owns a copy of the rejection addressed by each prepared
   correction. It compares the next native rejection only after matching provider
   evidence to that exact prepared request, and passes the confirmed fact to the
@@ -715,27 +719,28 @@ actions. Its single responsibility remains preparing the corrected request.
 These rules apply to every admitted response shape, including configured parts
 and selected native-repair responses. They do not make native semantic defects,
 user clarifications, transport failures, invalid associations or runner failures
-eligible for protocol correction. Existing authorization, full validation, retry
-identities/limits, token accounting and terminal no-publication rules remain in
-force. See [request-level tests](28-testing.md#284-model-fault-injection-tests).
-Improved model compliance still requires separately approved live measurement.
+eligible for protocol correction, and they change no authorization, full validation, retry
+identity or limit, token accounting or terminal no-publication rule. See
+[request-level tests](28-testing.md#284-model-fault-injection-tests). Improved model
+compliance still requires separately approved live measurement.
 
 ### 22.7 Repair retry limit and escalation
 
 Successful repair progress is independent of another target's retry allowance:
 
-- Each retry-capable operation instance still declares `retry-limit` in YAML.
-  Atomic repair requests and repair merges count visits by compiled operation and
-  native defect key. "Compiled operation" means the expanded compiled step instance
-  ([ADR 0033](../decisions/0033-generic-repair-operations.md)). Two steps that use the same
-  generic repair operation therefore keep separate counts. Ordinary model requests count visits by compiled operation
-  and immutable assignment; other operations retain invocation-wide counts. Under
-  [ADR 0030](../decisions/0030-engine-owned-model-request.md), the
-  compiled operation for every model request, ordinary, atomic repair or dependent, is its
-  `request-model` step. Each keeps its counting scope: assignment, native defect key, or the
-  pending native parent key. Protocol correction and its accounting become engine-run stages
-  of that step, not YAML-selected operations, and the step's declared `retry-limit` bounds
-  further attempts; repair stays explicit YAML.
+- Each retry-capable operation instance declares `retry-limit` in YAML. "Compiled
+  operation" means the expanded compiled step instance
+  ([ADR 0033](../decisions/0033-generic-repair-operations.md)), so two steps that use the same
+  generic repair operation keep separate counts. Under
+  [ADR 0030](../decisions/0030-engine-owned-model-request.md), the compiled operation of every
+  model request, ordinary, atomic repair or dependent, is its `request-model` step, whose
+  declared `retry-limit` bounds its protocol corrections; correction and its accounting are
+  engine-run stages of that step, while repair stays explicit YAML. Counting scopes:
+  - ordinary model requests count visits by compiled operation and immutable assignment;
+  - atomic repair requests and repair merges count by compiled operation and native defect
+    key;
+  - required dependent requests also bind their pending native parent key;
+  - other operations retain invocation-wide counts.
 - An assignment is identified by execution, immutable unit, model operation and purpose, excluding request ordinal. Context followups
   retain their parent's assignment and native followup ordinal. Equal payload
   bytes do not merge unrelated units. Reassignment cannot reset history.
@@ -743,10 +748,9 @@ Successful repair progress is independent of another target's retry allowance:
   text, error kind/location, or syntax alone does not grant a new allowance.
   Independent assignments have independent allowances; prior counts remain for
   the execution. This changes no semantic validation or publication authority.
-- Required dependent requests additionally bind their pending native parent key.
-  Distinct rebuilding units can continue; repeating the same unit under the same
-  parent retains its allowance. Atomic repair requests keep the native defect
-  allowance, including schema-valid unsuccessful replacements.
+- Distinct rebuilding units under one pending parent can continue; repeating the same
+  unit under the same parent retains its allowance. Atomic repair requests keep the
+  native defect allowance, including schema-valid unsuccessful replacements.
 - A defect key identifies the original candidate scope, stable authorized target and
   closed validator-owned diagnostic family. Mutable values, request IDs, authorization
   IDs and revisions cannot create a new allowance. Native occurrence identities
@@ -759,27 +763,28 @@ Successful repair progress is independent of another target's retry allowance:
   facts with their candidate delta. The runner validates that transition before applying
   it and owns all counters. Domain owners never grant retries or reset accounting.
 - Pre-generation semantic omission progress requires complete dependent rebuilding
-  and admitted review.
-  Required child repairs may run while that validation is pending; resolving a child
-  restores the pending parent, without declaring the semantic defect resolved.
-  Rebuilding requests use that native pending parent's key and immutable assignment;
-  initial review attempts cannot consume their allowance. Repeated requests and
-  corrections for the same parent/assignment retain their counts. The runner's native repair phase supplies this association,
-  never a model value or a new request ordinal.
+  and admitted review. Required child repairs may run while that validation is pending;
+  resolving a child restores the pending parent, without declaring the semantic defect
+  resolved. Rebuilding requests use that native pending parent's key and immutable
+  assignment; initial review attempts cannot consume their allowance. Repeated requests
+  and corrections for the same parent/assignment retain their counts. The runner's native
+  repair phase supplies this association, never a model value or a new request ordinal.
 - Each native scope freezes its finite target/family population at first authorization;
   model replacements cannot enlarge it. One execution holds at most 128 distinct keys,
   across every native scope, and at most 128 request-assignment counters, one for each compiled
   step and request assignment (`maximum_population` in `workflow_retry.zig`): a run that creates
   more is a runaway whatever its token budget, and a new member past the bound is a typed
   `PopulationError` refusal that never weakens a policy and reports as `repair_key_population`
-  or `request_assignment_population` ([§6](06-pipeline-nodes.md#runner-rejection-reasons)). Both use the existing runner-owned retry state and report projections,
-  never a builder/provider counter. The compiler uses these bounds and declared per-operation
+  or `request_assignment_population` ([§6](06-pipeline-nodes.md#runner-rejection-reasons)).
+  Both use the existing runner-owned retry state and report projections, never a
+  builder/provider counter. The compiler uses these bounds and declared per-operation
   allowances to retain a finite execution guard, including pure loops. The compiler's
   1,024-step expansion ceiling does not change per-operation retry or token budgets.
 - Protocol corrections retain the same logical request and selected defect allowance.
   A new authorization cannot erase earlier failures, and no target, correction or fix
   resets the §12.7 token budget.
-- Exhaustion blocks/fails without changing validation or broadening repair scope.
+- Exhaustion fails (a terminal `retry_limit` rejection) without changing validation or
+  broadening repair scope.
 
 Exhaustion returns:
 
@@ -827,12 +832,3 @@ If `task-a -> task-b -> task-a`, the diagnostic includes the cycle and selects o
 #### Scope expansion
 
 A code repair requires an undeclared second file. This is not treated as a larger code repair. It is a task/plan scope defect and blocks implementation until the upstream artifact is corrected.
-
-Across §22, repairs of typed specification content use the
-[§7.1](07-domain-representations.md#71-shared-types) text wire, and Specify's
-coverage rule is owned by
-[F0100 §5.7](../features/F0100-SpecWorkflow.md#57-generation-coverage-and-repair):
-its mechanical claim/token coverage defects have no independently supported repair
-target and block, and an
-[ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) scenario gap takes no
-repair either: the claim-bound slots above leave it unreachable.

@@ -9,6 +9,14 @@ Part of the [proposed design](../design.md#10-development-environment-presets), 
   `<paths.principles>/toolchain.yaml` project layer may inherit.
 - [§10.9](#109-legacy-preset-source-material) owns the status of the
   `design/toolchainPresets/` source material; runtime bootstrap never loads it.
+- The `prepare-toolchain` stage inventories the configured root completely and rejects the whole
+  registry for any entry outside [F0003 §3.1](../features/F0003-Toolchain.md#31-package-layout-and-limits)'s
+  layout; it ignores no entry. Selection resolves only exact preset ID/version references after
+  every candidate validates. No filename alone creates preset identity.
+- Proposed (not built): a YAML/JSON candidate that is not a closed v1 preset produces a stable
+  inventory diagnostic; platform metadata is ignored only through a locked engine rule. The
+  implemented contract instead rejects the whole registry
+  ([F0003 §3.1](../features/F0003-Toolchain.md#31-package-layout-and-limits)).
 
 **Current authoring boundary:** [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract)
 documents the implemented
@@ -16,30 +24,21 @@ closed package/project shapes and stable union of registered policy IDs. The ric
 policy concepts below are proposed design, not additional currently accepted YAML
 fields.
 
-- Runtime bootstrap performs a bounded, completely accounted inventory of the configured root, but
-  resolves environments only by exact configured preset ID/version after each candidate has been
-  classified and validated.
-- A YAML/JSON candidate that is not a closed v1 preset produces a stable inventory diagnostic;
-  platform metadata is ignored only through a locked engine rule.
-- No filename alone creates preset identity.
-
 React, Node, Java, and .NET should not be four flat, monolithic alternatives. React is a framework, Node is a runtime, Java is a language/ecosystem, and .NET is a runtime/toolchain. Presets must therefore be composable.
 
 ### 10.1 Preset identity and composition
 
 [View the Preset identity and composition sample](../code.md#preset-identity-and-composition).
 
-- Every preset package parses as YAML 1.2 and is validated against its closed versioned
-  contract, which [toolchain-preset-v1.schema.json](../schemas/toolchain-preset-v1.schema.json)
-  documents (runtime code does not load the schema file): closed objects, explicit required
-  fields, enums, anchored patterns, and exact `MAJOR.MINOR.PATCH` version validation.
-- The project `toolchain.yaml` layer uses its own closed schema and pins exact preset package
-  identities/versions; ranges and implicit `latest` are invalid.
-- Preset `layer` is one of `language`, `runtime`, `framework`, `build`, `test`, or
-  `environment`; project-specific inheritance and overrides belong only to the separately typed
-  project toolchain layer and are not a package kind.
-- The inherited composition graph must be acyclic; a preset identity may occur only once in its
-  transitive closure, and conflicting versions of one ID are an error.
+- [F0003 §3.2–§3.3](../features/F0003-Toolchain.md#32-exact-schemas) owns the preset and project
+  YAML 1.2 contracts (documented by
+  [toolchain-preset-v1.schema.json](../schemas/toolchain-preset-v1.schema.json) and
+  [project-toolchain-v1.schema.json](../schemas/project-toolchain-v1.schema.json), which runtime
+  code does not load): exact `MAJOR.MINOR.PATCH` package references with no range or implicit
+  `latest`, the closed `layer` enum, and an acyclic closure holding each identity once with no
+  conflicting versions.
+- Project-specific inheritance and overrides belong only to the separately typed project
+  toolchain layer and are not a package kind.
 - Layer-order constraints and every field's merge operator are schema-defined, so list position
   cannot silently change policy meaning.
 
@@ -326,13 +325,21 @@ Preset compilation uses one portable matching contract:
 
 ### 10.9 Legacy preset source material
 
-- `design/toolchainPresets/` and its `_structure.yaml` are historical design/source material
-  reviewed by [F0003 §5](../features/F0003-Toolchain.md#5-detailed-_structureyaml-review);
+- `design/toolchainPresets/` and its `_structure.yaml` are historical design/source material;
   runtime bootstrap never loads those source locations and has no packaged-example fallback.
-- `_structure.yaml` inventories framework identity, package, build, test, path, quality, and
-  AST concerns. It is a seed, not a v1 schema: its “mandatory” rules exist only in comments,
-  unresolved `<!-- IMPLEMENT -->` values are valid YAML strings, commands are raw strings, and
-  AST resources are incompletely identified.
+- `_structure.yaml` is a useful checklist of framework identity, package, build, test, path,
+  quality and AST concerns. It is a seed, not a v1 schema: requiredness exists only in comments,
+  every `<!-- IMPLEMENT -->` marker is a valid YAML string, and it defines no unknown-field,
+  duplicate-key, conditional, supported-version or per-field merge policy; `version: "1.0"`
+  carries no package identity, exact version, layer, project-binding, dependency or override
+  contract; it nests language under build; and §10.2–§10.5 record its discovery, path, command
+  and AST gaps.
+- The sibling examples are inconsistent source evidence, not a union to accept. They combine
+  layers in monoliths, add undeclared `protection`, `test.runner` and `build.language.name`,
+  alternate grammar values between scalars and untagged objects, use brace globs outside the
+  §10.8 grammar, contain shell redirection, glob expansion, nested quoting and unproven `npx`
+  behaviour, declare E2E locations without commands, and include package-add commands that do
+  not prove manifest mutation.
 - A v1 preset and the project `toolchain.yaml` layer must instead pass their respective closed,
   versioned contracts; unresolved placeholders and missing mandatory values are rejected in both
   mechanical lanes. This placeholder rule does **not** apply to semantic Markdown principle
@@ -341,13 +348,17 @@ Preset compilation uses one portable matching contract:
   policy, and none satisfies the current package contract merely by being present. They lack the
   current `schema`, `package`, `layer`, `extends` and `policies` contract; the richer
   `apiVersion`/`metadata` illustration in sample 15 is also proposed policy notation, not an
-  alternative accepted YAML shape. Several contain shell redirection, glob expansion, or nested
-  quoting.
-- Bootstrap therefore rejects these legacy shapes with `PRESET_LEGACY_SCHEMA_UNSUPPORTED` and
-  never silently upgrades them: it has no migration reader, conversion, aliasing or fallback.
-  Runtime packages must be authored and validated explicitly against F0003 before
-  installation. F0003 §5 retains the separate offline migration proposal; it is not an
-  implemented runtime path.
+  alternative accepted YAML shape.
+- A legacy-shaped document installed beneath the registry fails the closed contract like any
+  other document (`InvalidToolchain`,
+  [13.1](actions/13-01-bootstrap-configuration.md#preparetoolchainaction-prepare-toolchain)); the engine never
+  silently upgrades it and has no migration reader, conversion, aliasing or fallback. Runtime
+  packages are authored and validated explicitly against F0003 §3 before installation. A
+  separate offline migration may accept an explicitly selected legacy source; it is a proposal,
+  not a runtime path.
+- Proposed (not built): bootstrap rejects these legacy shapes with the distinct
+  `PRESET_LEGACY_SCHEMA_UNSUPPORTED`. The implemented contract instead reports
+  `InvalidToolchain` ([13.1](actions/13-01-bootstrap-configuration.md#preparetoolchainaction-prepare-toolchain)).
 
 The complete source-material treatment is:
 

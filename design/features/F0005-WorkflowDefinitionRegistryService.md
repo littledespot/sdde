@@ -53,7 +53,7 @@ The one feature outcome is built by separate owners:
 | Workflow loader steps | Derive the reserved layout, inventory every in-scope entry, capture definition bytes, decode YAML 1.2, validate the closed schema, and totally account for the inventory. |
 | Workflow compiler steps | Resolve registered contracts and compile one validated immutable graph per schema-valid definition. |
 | Registry steps | Index all compiled graphs and prove global uniqueness and total coverage. |
-| Fixed startup routine | Run those steps in order, each taking only the port it uses, and stop on a typed failure or cancellation. Under ADR 0032 it is a typed engine routine run by the composition root; AC 17's "uses only runner-owned bindings" means "reached only through the composition root". |
+| Fixed startup routine | Run those steps in order, each taking only the port it uses, and stop on a typed failure or cancellation. Under ADR 0032 it is a typed engine routine reached only through the composition root ([13.1](../contracts/actions/13-01-bootstrap-configuration.md) catalogues its steps). |
 | Pipeline runner | Invoke nodes, validate/apply deltas, own intermediates, and destroy rejected candidates. Values inside an ADR 0031 stage action are function-local; the runner owns its edge inputs and outputs. |
 | Composition root | Register concrete generic operation implementations in the single operation registry and run the fixed nonselectable startup routine. |
 | Registry service | Own and expose only the final immutable validated identity-free registry. |
@@ -77,24 +77,12 @@ query, mutable map, copied projection, reload, or fallback API.
 
 ## 2. Increment boundary
 
-The workflow-authority media boundary:
+The workflow-authority media boundary captures exact `*.workflow.yaml` definitions and only
+the bounded workflow resources they declare, under Section 3.1's parser contract and Section
+3.3's resource aliases. Workflow fixtures, parser tests, runtime tests and clean-package smoke
+inputs use the same YAML contract.
 
-- classifies and captures exact `*.workflow.yaml` definitions and only the
-  bounded workflow resources explicitly declared by those definitions;
-- uses the private bounded YAML 1.2 syntax adapter for infrastructure-only
-  reuse without merging toolchain and workflow domain contracts;
-- exposes a narrow workflow-definition parser port and composition-root adapter;
-- converts parser-library values once into a workflow-owned raw value passed to
-  the closed schema-validation boundary, then resolves each concise resource
-  alias to one captured workflow-root-relative resource; and
-- uses the YAML contract for workflow fixtures, parser tests, runtime tests,
-  and clean-package smoke inputs.
-
-The loader/compiler/registry split and fixed startup coordination use the
-concise definition and single operation registry exclusively for transport,
-registered input, and typed routine steps.
-
-It begins with:
+The increment begins with:
 
 - F0004's validated immutable `BootstrapRootRegistry` and exact
   `workflow_authority` capability;
@@ -104,7 +92,7 @@ It begins with:
   and
 - the compiler-owned limits in Section 4.
 
-It ends with either:
+It ends with one of:
 
 - one service owning the completely validated identity-free registry plus its
   inventory, graph, and registry validation evidence; or
@@ -404,8 +392,7 @@ constant; no workflow configuration can override it.
 
 - Transitions have no independent policy knob.
 - The seven closed outcome tags and unique `(workflowStepId, outcomeTag)` mapping key
-  bound a 1,024-step graph to 7,168 transitions. Six outcomes permit matching terminals;
-  `more` must target another step.
+  bound a 1,024-step graph to 7,168 transitions.
 - Zero definitions is a valid variable-size registry; a later selection against it
   returns the ordinary typed unknown-workflow diagnostic.
 
@@ -430,9 +417,7 @@ directory elsewhere has no reserved status. Normalization, case-fold,
 portable-name, or physical aliases of a reserved child are rejected rather
 than treated as another spelling.
 
-The filesystem loader reuses the inventory's single reserved-child rule. Regression
-tests cover ordinary directory traversal, nested names,
-reserved-root rejection, and unregistered-file rejection in the packaged engine.
+The filesystem loader reuses the inventory's single reserved-child rule.
 
 - The engine recursively encounters every other directory, regular file, symlink, and
   special node without following links.
@@ -447,39 +432,23 @@ reserved-root rejection, and unregistered-file rejection in the packaged engine.
 
 ## 6. Deterministic loading and total accounting
 
-The loader follows the governing action sequence without combining owners:
+The loader runs the startup steps catalogued in
+[13.1](../contracts/actions/13-01-bootstrap-configuration.md#workflow-authority-and-registry),
+in their order and without combining owners; 13.1 owns each step. Across them:
 
-1. build and validate the workflow-authority layout;
-2. enumerate a bounded unordered no-follow inventory, excluding only reserved
-   descendants;
-3. normalize every encountered root-relative path;
-4. reject the complete duplicate, normalization, case-fold, portable-name,
-   physical-alias, and reserved-name collision set;
-5. sort once by normalized Unicode-scalar path;
-6. assign contiguous one-based inventory-local ordinals;
-7. classify every entry by node kind, reserved ownership, and exact media
-   policy;
-8. capture every definition through its exact no-follow descriptor while
-   proving stable identity, regular-file type, and length under both byte
-   ceilings;
-9. decode each definition capture through the one YAML 1.2 document contract and
-   schema-validate it,
-   including local step-ID and per-step parameter-ID uniqueness, without
-   inferring identity from its filename;
-10. resolve the complete declared-resource union against the same normalized
-    inventory, reject undeclared or multiply classified regular files, and
-    capture each resource once through its exact no-follow descriptor under
-    the per-resource and aggregate byte ceilings;
-11. build exactly one terminal account for every ordinal; and
-12. validate the complete `WorkflowAuthorityInventory` before compilation.
-
-- A capture that grows, shrinks, changes identity/type, exceeds a limit, ends short, or
-  cannot be read completely is blocking.
-- Parse or schema failure is also blocking.
-- A directory, reserved child, captured definition, and captured declared resource each
+- Loading is deterministic: normalization rejects the complete duplicate, normalization,
+  case-fold, portable-name, physical-alias and reserved-name collision set, the inventory is
+  sorted once by normalized Unicode-scalar path, and entries take contiguous one-based
+  inventory-local ordinals.
+- A directory, reserved child, captured definition and captured declared resource each
   have their distinct disposition; no ordinal can have zero or multiple dispositions.
-- Every capture joins exactly one ordinal and every captured-definition account joins
+  Every capture joins exactly one ordinal and every captured-definition account joins
   exactly one definition.
+- Each definition and declared resource is captured once through its exact no-follow
+  descriptor, proving stable identity, regular-file type and length under its per-file and
+  aggregate byte ceilings (§4). A capture that grows, shrinks, changes identity or type,
+  exceeds a limit, ends short or cannot be read completely is blocking, and so is a parse or
+  schema failure.
 
 No compilation starts from an unvalidated inventory. One bad sibling blocks
 the complete candidate, and no partial definition set, last-known registry, or
@@ -495,10 +464,9 @@ service is published.
 > runs the stage bindings' rules as the stages ADR 0030 lists. The compiler derives each
 > stage's parameters and compiles the stages with the step; YAML cannot name a stage, and a
 > stage or removed lifecycle operation id rejects as an unknown operation. The step's
-> capability set is the exact union of its stage bindings' derived capabilities, and the
-> selected policy must permit each. The step's data contract is stated once in the
-> [model-request operation catalogue](../contracts/model-request-operations.md). The bullets
-> below describe the rules each stage binding keeps; none is a YAML-selectable operation.
+> capability set is the exact union of its stage bindings' derived capabilities and their
+> registered accounting permissions, and the selected policy must permit each. The step's data contract and each stage's rules are stated
+> once in the [model-request operation catalogue](../contracts/model-request-operations.md).
 
 - Request-origin contracts selecting a model binding declare their typed slot.
   Native JSON-schema output is the only response mode (ADR 0012, amended 25 November
@@ -526,33 +494,8 @@ service is published.
   capability and the existing token-budget guard.
 
 - Registered accounting permissions are compiled alongside data effects and compared
-  against the live immutable operation registry at execution.
-- YAML cannot author them.
-- The attempt-accounting stage consumes the retained request, takes the step's
-  `retry-limit` from the compiler, and publishes only runner-applied typed
-  attempt evidence.
-- Its next visit requires the previous evidence to have been consumed/invalidated
-  through declared data effects.
-- The native provider-assignment binding additionally requires applied attempt evidence;
-  it takes no parameters and assigns inference (ADR 0030).
-- Only runner application creates its sealed assigned-operation value.
-- Missing dependencies, hidden accounting permissions, any assignment parameter and
-  forged/stale handoffs reject; no new YAML fields, resource overrides or provider
-  capability are introduced.
-
-- The native authorization-preparation binding requires those same retained inputs and
-  takes no parameters; the compiler rejects a `timeout-ms`. The deadline is the bound
-  catalogue entry's required `requestTimeoutMs`
-  ([ADR 0030](../decisions/0030-engine-owned-model-request.md#request-deadline)), which
-  the runner binds to every provider operation of the request, including protocol
-  corrections.
-- It derives the separate `provider-authorization` capability from its narrow preloaded
-  preparation port, not a `model-provider` capability.
-- The runner supplies only the exact facts and one allocated deposit/publication slot
-  for that invocation, never its private table.
-- A sealed result carries a lease reference or closed failure/cancellation facts;
-  publication and consumption checks retain the same request association.
-- No provider call, refresh, retry or I/O is implicit.
+  against the live immutable operation registry at execution; YAML cannot author them,
+  and a hidden accounting permission rejects.
 
 - The native generation bindings retain immutable model evidence across explicit request
   retirement.
@@ -563,40 +506,11 @@ service is published.
   completed transport does not.
 - Gate authority itself must use current schemas.
 
-- Under ADR 0030, the request-phase check and the protocol-retry build are stages of the
-  `request-model` step and no workflow can select them; a workflow's own release step is
-  `release-model-request` or `release-model-transport`.
 - Protocol guidance is selected once by the originating assignment's optional
   `protocol-prompt` resource; consumers cannot replace resources, model controls or
   slots.
 - Retry preparation replaces only the prepared transport and retires the rejected
   attempt, retaining the logical request.
-- It rebuilds from the original inputs and latest rejection; only the attempt-accounting
-  stage and total token budget limit further calls (Design §22.6).
-
-- The request-lifecycle advance stage declares a ledger replacement and the `invoked`
-  transition, which the compiler supplies.
-- Its compiled contract requires the retained request, attempt, assignment and
-  authorization result, permits no operational capability or retry, and preserves the
-  other values.
-- The runner requires a prepared lease, rechecks it before publication, and validates an
-  exact direct lifecycle successor.
-- Assignment-shaped replacements instead require an actual new request assignment.
-- Neither writer can hide another kind of ledger change.
-- Publication updates the runner's retained snapshot with the envelope, so an old
-  snapshot cannot reset invocation.
-- This is state advancement, not a provider call.
-
-- The provider-operation advance stage also takes the compiler-supplied `invoked`
-  transition.
-- Its closed accounting contract consumes the assigned operation and requires the same
-  request, attempt and prepared authorization.
-- The runner checks the already-invoked request and original lease deadline, applies the
-  proposal and publishes sealed invoked-operation evidence while invalidating assignment
-  evidence.
-- No consumer may fabricate, replace or reuse stale operation evidence.
-- The step has no provider capability, new timeout, retry or token charge;
-  cancellation/rejection publishes neither change.
 
 - The selected result-schema resource or its explicitly selected local result definition
   describes the entire compact model result under [ADR
@@ -762,7 +676,8 @@ The `validate_workflow_graphs` step proves at least:
 - every `workflow_publication` operation transitions directly to its matching
   terminal for every declared outcome, including after subgraph expansion. No
   later pure, filesystem, model, logging or publication operation is permitted;
-  preparation selects the validated `ok` or `needs_user` terminal before writing;
+  preparation selects the validated `ok`, `needs_user` or `cancelled` terminal before
+  writing ([§25.1](../contracts/25-publication.md#251-one-execution-one-output-boundary));
 - every terminal target preserves its source tag exactly, and graph policy
   cannot discard a failure, invalid result, user-input need, block, or
   cancellation along a later branch;
@@ -874,23 +789,14 @@ line, `: <rule>[; <path>][; step=<id>]`:
 
 ## 10. Explicit non-responsibilities
 
-F0005 does not implement:
-
-- workflow selection, invocation-argument parsing, graph execution, or
-  workflow-name branching;
-- concrete initial `specify`, `plan`, `tasks`, or `implement` operation behavior;
-- project-authored executable code, plugins, dynamic libraries, scripts,
-  adapters, commands, capabilities, retries, or concurrency;
-- JSON or another workflow encoding, YAML aliases or custom tags,
-  executable includes/imports, recursive or external subgraphs, display descriptions,
-  alternate authoring aliases, or compatibility readers;
-- bootstrap component ID allocation, persistence, registry refresh/migration,
-  active-feature change classification, or recovery;
-- feature state, toolchain/preset/principle loading, repository
-  discovery, model calls, logging sinks, or transaction locks; or
-- creation of the missing `features/` directory.
-
-Those concerns remain with their accepted owners or later increments.
+Beyond the exclusions stated with each rule above (selection in Sections 1 and 8, executable
+definition content in Section 3.2, encodings and aliases in the header and Section 3.1,
+component identity in Section 8, side effects in Section 9, `features/` creation in Section
+5), F0005 does not implement concrete initial `specify`, `plan`, `tasks`, or `implement`
+operation behavior, invocation-argument parsing, plugins, dynamic libraries, concurrency,
+display descriptions, registry refresh/migration, active-feature change classification,
+toolchain/preset/principle loading, or repository discovery. Those concerns remain with their
+accepted owners or later increments.
 
 ## 11. Acceptance criteria
 
@@ -969,9 +875,11 @@ Implementation tests must cover the owning boundaries:
 
 - relocated workflow roots
 - no raw-config or fallback path
-- reserved children absent/present as directories
+- reserved children absent/present as directories, and nested `features` names traversed
+  normally
 - descendant exclusion
-- wrong-kind, symlink, case/normalization/portable alias, and collision rejection.
+- wrong-kind, symlink, case/normalization/portable alias, and collision rejection
+- unregistered-file rejection in the packaged engine.
 
 **Inventory**
 

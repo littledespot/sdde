@@ -4,10 +4,9 @@ Part of [design §13](../../design.md#13-action-catalogue). Action names define 
 boundaries under [§6](../06-pipeline-nodes.md). Results remain execution-local until
 whole-workflow publication; [§25](../25-publication.md) and the clarification exception apply.
 
-One entry per registered operation, in workflow order: its owner, the data keys its
-`NodeContract` reads and writes, what it does and what it rejects. "Proposed, no code" marks a
-responsibility another document names that no code registers. Plan, Tasks and Implement
-responsibilities are the stage pointers at the end.
+Entries are grouped by responsibility. A "Proposed, no code" entry is only for a
+responsibility another document names. Plan, Tasks and Implement responsibilities are the stage
+pointers at the end.
 
 ## Clarification lifecycle
 
@@ -110,7 +109,10 @@ Capturing and validating the clarification inputs are steps 10 to 13 of `prepare
 - **Reads:** `relative_feature_directory`, `prior_specification_state`, `citable_reference_inputs`, `accounted_reference_reconciliation`, `reference_passive_literals` (optional: `specification_support_review`, `required_authority_inputs`, `required_authority_ledger`, `required_authority_observations`, `required_authority_result`, `required_authority_gate`) · **Writes:** `specification_generation_session` · **Side effect:** `none`
 - **Does:** Start the generation session from the reconciled references and carry the prior ID
   ledger.
-- **Rejects:** `blocked` with a typed rejection when no claim group supports a record.
+- **Rejects:** `blocked` with a typed rejection: `empty_catalogue` when no group is eligible,
+  `no_record_authoring_groups` when no eligible group can author a record, then
+  `no_title_heading` or `conflicting_title_headings` when the sources yield no single
+  level-1 heading ([ADR 0048](../../decisions/0048-engine-derived-specification-title.md)).
 
 ## `BuildSpecificationModelInputAction` (`build-specification-model-input`)
 
@@ -381,10 +383,9 @@ variants of the generic repair operations, specified once in
 ## Authentication chain and actor-evidence registry
 
 [ADR 0025](../../decisions/0025-clarification-answer-authentication.md) records evidence in
-this shared actor-evidence registry, `actor-evidence-registry/v1`. The chain's per-step
-responsibilities that an earlier revision of this catalogue listed as actions of their own (validate
-the observation, assign, build, append and validate the evidence, bind the submission, assign the
-response ID, build the response, and the registry's initial state, serialization and parsing) are the
+this shared actor-evidence registry, `actor-evidence-registry/v1`. Validating the observation,
+assigning, building, appending and validating the evidence, binding the submission, assigning the
+response ID, building the response, and the registry's initial state, serialization and parsing are
 internal steps and domain functions of the operations below, not operations of their own
 ([ADR 0031](../../decisions/0031-stage-actions.md)). Only `authenticate-actor` reaches a port.
 
@@ -479,17 +480,14 @@ Built for clarification responses only, as a step of `prepare-actor-evidence`: t
 feature's append-only sequence (unique monotonic `AE-<ordinal>` IDs, one revision for each run that
 appends all of its forms), every response joins an entry with the same account and time, and no entry
 is joined twice. Proposed, no code: the joins to specification acknowledgements, reviews,
-reference feedback, reference-conflict decisions and manual evidence, and a revision of byte-equal
+reference feedback and manual evidence, and a revision of byte-equal
 entries plus one unreferenced allocated-ID tombstone.
 
 ## `ValidateClarificationUserSubmissionAction`
 
-Proposed, no code: before authentication, reject a stale or immutable-field edit; require a
-non-empty matching answer to close; for `select_many`, require unique known keys within the
-bounds and put only the response value into the engine's option order, never rewriting the
-submitted bytes; check the bounded defer and cancel reason shapes. Each rejected form returns a
-typed reason; one rejected closed form stops the run before any lease is consumed, and no
-answer in that run is accepted.
+Built as `validateClarificationForms`, step 13 of `prepare-inputs`
+([13.2](13-02-invocation-stage-gates.md#prepareinputsaction-prepare-inputs)), which owns its
+rules and typed reasons.
 
 The response is built by `accept-clarification-responses`: its ID is the next monotonic ordinal of
 the state it builds, exposed only in the complete output candidate, and it is the sole durable owner
