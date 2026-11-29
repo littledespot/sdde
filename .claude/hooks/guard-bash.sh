@@ -1,6 +1,7 @@
 #!/bin/sh
 # PreToolUse (Bash): keep live provider credentials out of the conversation,
-# route billed or engine-execution commands to an explicit user decision
+# allow git only for the checks and rollback AGENTS.md "Work authorization"
+# names, route billed or engine-execution commands to an explicit user decision
 # (AGENTS.md "Commands" owns that list), and approve Python only when it makes
 # no external calls. The permission rules in .claude/settings.json are the
 # declarative baseline and name the same steps; this hook also matches what
@@ -49,6 +50,23 @@ if matches 'live-e2e-approvals'; then
     esac
     [ "$store_read" = yes ] ||
         decide deny "The live-e2e approval records hold the user's approval of live runs; only the hooks write them."
+fi
+
+# Git is for checking uncommitted files and rolling them back: one command, of
+# the four read forms or `git restore`, with no chaining or redirection. This
+# also catches a path to git, an assignment, `env` or a global option ahead of
+# a subcommand. settings.json still asks for `git restore` and denies the
+# options of `git diff` and `git show` that write a file or run a program.
+if matches '(^|[;&|(`])[[:space:]]*([[:alpha:]_][[:alnum:]_]*=[^[:space:]]*[[:space:]]+)*((env|command|exec)[[:space:]]+)?([^[:space:]]*/)?git([[:space:]]|$)'; then
+    git_form=no
+    case $command in
+        *[\;\&\|\<\>\`\$\(\)]* | *[![:print:]]*) ;;
+        'git status' | 'git status '* | 'git diff' | 'git diff '* | 'git ls-files' | 'git ls-files '* | 'git show HEAD:'* | 'git restore '*)
+            git_form=yes
+            ;;
+    esac
+    [ "$git_form" = yes ] ||
+        decide deny "Git is for checking uncommitted files and rolling them back (AGENTS.md \"Work authorization\"): run exactly one of git status, git diff, git ls-files, git show HEAD:<path> or git restore -- <path>, with no chaining, redirection, global option or other subcommand. The user manages version control."
 fi
 
 # One Spec launcher run the user approved through /live-e2e runs without

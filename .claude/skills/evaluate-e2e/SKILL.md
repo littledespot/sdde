@@ -111,15 +111,14 @@ decodable result, report that, write no record and stop.
      - An entity for a feature with no business data (hello-world's "Hello World
        Application") is a minor scope defect: `invented_or_restating_entity`, costing at
        most one point of `proportionate-business-scope` and nothing elsewhere.
-     - An acceptance criterion's generic trigger naming the actor of the source's stated
-       action ("The borrower initiates a renewal request") is not an invented step.
+     - A generic trigger naming the actor of the source's stated action ("The borrower
+       initiates a renewal request") or who starts the application ("The user launches the
+       application") is not an invented step.
 
      The user's severity rulings set scores:
      - A story, acceptance criterion, edge case or entity meaning that states a requirement
        more weakly than a correct FR (a "may renew" story; an edge case's "fourteen days"
-       without the new due date) scores that requirement's criterion below 3. A summary that
-       doesn't claim to state the requirement ("triggers a success message") costs
-       `organization` only.
+       without the new due date) scores that requirement's criterion below 3.
      - An invented login or selection step in the story is a material
        `unsupported_addition`: `source-grounding` below 3.
      - Recording the renewal ("records the renewal", "updates the loan record") is a minor
@@ -131,8 +130,6 @@ decodable result, report that, write no record and stop.
      - A Given that states a precondition the source doesn't, however generic ("installed and
        available to run", "with a known existing due date"), is a minor `unsupported_addition`.
        A Given that states the source's own starting situation is not.
-     - A generic trigger naming who starts the application ("The user launches the
-       application") is not an invented step.
      - Judge the specification as rendered. Escapes, quotes around code spans and sentences
        joined without a separator are `rendering_artefact`, scored against `organization`
        only, unless they change an exact value.
@@ -397,7 +394,7 @@ In chat, give:
 
 One run is one sample, so claim no reliability. Write nothing outside `evaluations/`.
 
-## 7. Review-accuracy labels (B2)
+## 7. Review-accuracy labels
 
 This section applies only to runs that contain review findings: required
 pre-generation source review, or post-generation review if it returns. No review runs

@@ -57,20 +57,26 @@ the project allow list, so in every Bash call, yours and every subagent's:
 
 - Run one command per call from the project root, with relative paths. Use no `cd`,
   no `;`, `&&` or `||` chains, no pipes, redirects or process substitution, no
-  variable assignments, and no `$` or backticks in the command text.
+  variable assignments, and no `$` or backticks in the command text. The one
+  assignment allowed is `SDDE_REQUEST_PROJECTION=<dir> zig build ...`
+  ([e2e.md](design/harness/e2e.md) "Request projection").
 - Change files only with the Edit or Write tools, never `sed -i` or another shell
   command. `sed -n`, `cat`, `grep`, `find`, `head`, `wc`, `jq`, `diff` and offline
   `zig build` steps are fine for reading and checking.
 - Never put Python in the command text (`-c` or a heredoc). Write the script to the
-  scratchpad and run `python3 -I <file>`. The guard hook asks about any script that
-  imports `subprocess`, `socket`, `asyncio`, `multiprocessing`, `importlib`, `ctypes`,
-  `http` or `urllib.request`, or calls `os.system`, `popen`, `exec*`, `spawn*`, `eval`,
-  `exec` or `__import__`.
+  scratchpad and run `python3 -I <file>`. The guard hook approves a script only when
+  every import is a standard-library module on its offline list or a readable local
+  module, and it asks about any other import, about `eval`, `exec`, `compile`,
+  `getattr`, `__import__`, and `os.system`, `popen`, `exec*` or `spawn*`, and about a
+  script that names the credentials file, the approval records, or the Claude Code
+  settings or hooks. Any other shape of Python command (`-c`, `-m`, a heredoc, a pipe,
+  `cd`) gets no approval from it.
 - Before launching an agent that edits non-Markdown files, check the Edit allow list
   covers them.
 - The AGENTS.md git checks (`git status`, `git diff`, `git ls-files`, `git show HEAD:<path>`)
-  match the allow list. `git restore` asks the user, because a rollback is destructive;
-  every other git command is denied.
+  match the allow list. `git restore` asks the user, because a rollback is destructive.
+  The guard hook denies every other git command, and these ones chained, redirected or
+  given a global option.
 
 ## Claude Code setup
 

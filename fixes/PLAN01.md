@@ -27,7 +27,7 @@ authority (intent.md:3-9).
 - **Acceptance:** design.md §31, written for the whole engine. Criteria 9, 10, 13, 19, 20, 22,
   23 and 38 name Plan's work (design.md:878-888, :937-938, :960-983, :990-1003, :1087-1090).
 
-## 2. Verdict (22 November 2026; rechecked 28 November 2026)
+## 2. Verdict (22 November 2026; rechecked 29 November 2026)
 
 **Feasible on the current engine, not as §18 stands.**
 
@@ -53,7 +53,7 @@ authority (intent.md:3-9).
     13-02:135-151, 13-05:469-566, 13-06:17-35), to be rewritten when Plan design starts
     (design.md:409-411). The exception is `AuthenticateActorAction`, which §18.1 names
     (18-plan.md:67): it is built for Spec clarifications (13-05:418-427), and its Plan uses,
-    the edit lease and the review binding, are proposed (13-05:558-566).
+    the edit lease (18-plan.md:63) and the review binding (13-05:558-566), are proposed.
 - **The design has open conflicts (§5).** Eight decisions block design. They include whether
   plan output gets a model review, how approval happens, whether Plan runs commands and which
   existing files the model sees.
@@ -61,18 +61,19 @@ authority (intent.md:3-9).
   rows of coverage and quickstart, `data-model.md` applicability and every restated requirement
   could be engine-built, leaving the model the design choices, their rationale and the
   verification methods.
-- **Size.** The Spec stage is 17,619 of the engine's 72,373 production Zig lines (28 November
-  2026): 8,043 on the generation side (domain, action and application files named for
-  specification or specify), 9,295 on the reference side (named for reference or source) and
-  281 named for both. The count covers `src/**/*.zig` without `*_test.zig`, `*_test_fixture.zig`
-  or `test_fixtures/`, inline tests included; another filter gives a somewhat different figure.
+- **Size.** The Spec stage is 17,619 of the engine's 72,381 production Zig lines (29 November
+  2026): 8,043 on the generation side (domain, action and application files whose file names
+  contain specification or specify), 9,295 on the reference side (file names containing
+  reference or source) and 281 whose names contain both. The count covers `src/**/*.zig`
+  without `*_test.zig`, `*_test_fixture.zig` or `test_fixtures/`, inline tests included; another
+  filter gives a somewhat different figure.
   Plan has no reference side, but needs discovery, file and path policy and its renderers, which
   Spec never had. §4 gives what one new operation costs in shared code. No estimate beyond that
   is made.
 - **No way to judge Plan output exists (§8).** There is no Plan case, rubric, report or
   adjudication, and neither development case has a project for Plan to plan against.
 - **It can be delivered in phases that are each proven offline (§9, recommended).** Phases 1
-  to 6 make no model call, Phases 7 to 9 use a scripted transport, and Phase 10 is the first
+  to 5 make no model call, Phases 6 to 8 use a scripted transport, and Phase 9 is the first
   live set.
 
 ## 3. What exists and is reusable
@@ -85,8 +86,8 @@ authority (intent.md:3-9).
 | Integer-choice and exact-member restrictions | Generic; Spec and reference users; a choice set holds at most 1,024 members | 12-model-boundary.md:100, :142, :171 (ADR 0046; ADR 0006); `src/domain/model_result_schema.zig` |
 | Generic repair operations and contract variants (E4) | Generic; 12 Specify owners, 28 variants | ADR 0033:44; `src/domain/repair_owner.zig:72-85`. A new owner adds its binding, one `RepairOwner` member with an arm in each owner switch (`repair_owner.zig:104-148`), an arm and a `frozen` row for each generic operation it joins, and its YAML steps (Z_SPEC01 E4; `src/repair_operations_test.zig:215`) |
 | Stage actions (E2) | Generic; six Spec stage actions; side effects `none` or `filesystem_read` only | ADR 0031:3-4, :77; `pub const steps` in `prepare_toolchain`, `prepare_inputs`, `prepare_reference_evidence`, `prepare_reference_tokens`, `prepare_actor_evidence` and `accept_clarification_responses` |
-| Required-authority ledger, reconcile, routing, gate | Generic; Plan owns `design_decision` and `policy_predicate`; no Plan seed producer | `src/domain/required_authority.zig:16`, `:59-61`, `:375-378`; seeds only `specification_authority.zig`, `source_preservation.zig` |
-| Clarification registry, `PNN` IDs, forms, refresh | Generic for S/P/T; an invalid closed form blocks before any model call (E7 stage 1); a valid closed form or `cancel` is authenticated and accepted before refresh, by code that reads no stage (E7 stage 4; PD3); refresh rejects an unauthenticated answer; progress ignores the stage (§4) | `src/domain/clarification_inputs.zig:27`; `src/domain/clarification_acceptance.zig:11-21`; `src/domain/clarification_refresh.zig:54-61`, `:66-74`, `:106-112`; SPEC01 §5 E7 |
+| Required-authority ledger, reconcile, routing, gate | Generic; Plan owns `design_decision` and `policy_predicate`; no Plan seed producer | `src/domain/required_authority.zig:16`, `:94-96`, `:410-413`; seeds only `specification_authority.zig`, `source_preservation.zig` |
+| Clarification registry, `PNN` IDs, forms, refresh | Generic for S/P/T; a rejected form of any stage blocks before any model call (E7 stage 1); a valid closed form or `cancel` is authenticated and accepted before refresh, by code that reads no stage (E7 stage 4; PD3); refresh rejects an unauthenticated answer and allocates IDs per stage; the views re-render every stage's forms; progress ignores the stage (§4) | `src/domain/clarification_inputs.zig:27`; `src/domain/clarification_acceptance.zig:11-21`; `src/domain/clarification_refresh.zig:54-61`, `:66-72`, `:100-119`; `src/domain/clarification_views.zig:7-41`; SPEC01 §5 E7 |
 | Authentication chain and actor-evidence registry | Built for Spec clarification answers: the invoking OS account, a runner-issued single-use lease, evidence in `state/actor-evidence.json`; ADR 0025 scopes it to Specify | 13-05:381-497, :422-425; `src/actions/clarification/authenticate_actor.zig`; 24-workflow-state.md:19-22; ADR 0025:6-7, :337-342 (Decisions 1 to 4) |
 | Toolchain capture and registered policies | Generic; two policies, naming rules only | `src/composition/toolchain_policy_registry.zig:6-22`; `src/domain/toolchain.zig:40-46` |
 | Workspace filesystem policy | Resolved at startup | `runInProjectWithRegistry` in `src/composition/root.zig`; `src/adapters/filesystem/workspace_path_policy.zig:1` |
@@ -106,12 +107,12 @@ Each item has no code; the owner column names where its contract is.
 
 | Missing | Owner | Note |
 | --- | --- | --- |
-| Repository discovery, project IDs, file registry, repository facts | §10.2, §18.2; 13-01:454-462, 13-06:17-20 | No adapter reads the target project, and none of the 14 capabilities permits it (`src/domain/workflow_capability.zig:3-16`). The scan in §3 walks every directory, so a project with `node_modules` reaches its limits; §18.2 prunes before descent (18-plan.md:97-102) |
+| Repository discovery, project IDs, file registry, repository facts | §10.2, §18.2; 13-01:454-462, 13-06:17-20 | No adapter reads the target project, and none of the 14 capabilities permits it (`src/domain/workflow_capability.zig:6-21`). The scan in §3 walks every directory, so a project with `node_modules` reaches its limits; §18.2 prunes before descent (18-plan.md:97-102) |
 | File kinds, path-intent options, name transforms, candidates, file grants | §10.3, §11; 13-05:548-551, 13-06:28-35 | Not in the policies (§3), and §10's richer fields aren't accepted YAML (10-toolchain-presets.md:13-17); PD7 |
-| Command registry | §10.4; 13-01:464-492 | 14 capabilities, none for processes (`workflow_capability.zig:3-16`); running a command is Implement's (13-07:67); PD14 |
+| Command registry | §10.4; 13-01:464-492 | 14 capabilities, none for processes (`workflow_capability.zig:6-21`); running a command is Implement's (13-07:67); PD14 |
 | Plan's required-decision seeds | §18.1 (18-plan.md:30-31, :40-43) | Only Spec's projections produce seeds (§3), and principle prose is never compiled into a validator (09-configuration.md:339-340); PD12 |
 | Reading the published `spec.md` in a later invocation and comparing it with stored state | §18.1, §23.1; 13-05:510-513 | The codec exists (§3), but no later invocation reads `spec.md`, and a Spec rerun overwrites it unread (`src/adapters/filesystem/workflow_output.zig:93`, `:110`; 23-rendering.md:239-240) |
-| Authentication of Plan's actors | ADR 0025 Decision 4; 13-05:558-566 | The chain and registry exist for Spec answers (§3); ADR 0025 leaves Plan- and Tasks-stage clarifications to be decided when those workflows are built (0025:341-342), and the edit lease and review binding are proposed; PD3 |
+| Authentication of Plan's actors | ADR 0025 Decision 4; 18-plan.md:63; 13-05:558-566 | The chain and registry exist for Spec answers (§3); ADR 0025 leaves Plan- and Tasks-stage clarifications to be decided when those workflows are built (0025:341-342), and the edit lease and review binding are proposed; PD3 |
 | Review, approval and review-decision records | §14.5, §24.5; 13-05:558-566 | No approval type or state |
 | Multi-stage workflow state | §24.1; 13-02:140-151 | One `workflow.json` typed as Spec state, stages `specified` and `spec_clarification_pending` only (`src/domain/specification_state.zig:8`, `:54`) |
 | Plan entry gate | §14.2, §18.1 | `checkClarifications` checks open `S` only and serves Spec (`specification_state.zig:117-124`). The gate also recaptures the reference and routes a change back to Specify (18-plan.md:261-263, :268; 24-workflow-state.md:152) |
@@ -119,7 +120,7 @@ Each item has no code; the owner column names where its contract is.
 | Research evidence and dependency registries | §18.2 (18-plan.md:151-160); dependencies, 12-model-boundary.md:192-196 | No configuration member (09-configuration.md:56-61) |
 | AST parsing and import resolution | §10.5; 18-plan.md:90 | Parser and tree-sitter libraries are a deferred choice (design.md:1183), and a production dependency needs an accepted ADR (AGENTS.md "Zig implementation expectations"); PD7 |
 | Plan workflow definition, prompts, schemas and contexts | ADR 0003; ADR 0034 "What waits" | `design/workflows/` holds Spec's only, and none is written before the gate (0034:23) |
-| Plan invocation contract | §18.1 (18-plan.md:8-11); ADR 0010 | §18.1 names only the feature directory. The registered contracts take a feature and a reference (`specify-invocation`, `src/application/specify_invocation_runner.zig:47-53`; `parse-specify-invocation`, `src/actions/specify/parse_specify_invocation.zig:7`; `src/composition/native_workflow_operations.zig:68-69`) or nothing (`core.empty-invocation`, `src/composition/core_workflow_operations.zig:5`). The stored snapshot keeps the reference directory (§3), where a feature-only contract can read it |
+| Plan invocation contract | §18.1 (18-plan.md:8-11); ADR 0010 | §18.1 names only the feature directory. The registered contracts take a feature and a reference (`specify-invocation`, `src/application/specify_invocation_runner.zig:47-53`; `parse-specify-invocation`, `src/actions/specify/parse_specify_invocation.zig:7`; `src/composition/native_workflow_operations.zig:67-68`) or nothing (`core.empty-invocation`, `src/composition/core_workflow_operations.zig:5`). The stored snapshot keeps the reference directory (§3), where a feature-only contract can read it |
 
 **Shared code closed to Spec today.** A second workflow extends these, so each is a shared-code
 change, not a Plan-local one:
@@ -127,20 +128,20 @@ change, not a Plan-local one:
 | Closed set | Where | A second workflow adds |
 | --- | --- | --- |
 | Data keys | `src/domain/pipeline.zig:4`; one closed enum by decision (SPEC01 §8, C20) | Its keys |
-| Native operations with their ports, bindings and data schemas | `src/composition/native_workflow_operations.zig:61-184`, `:188`, `:351-380`, `:383`; `Runtime`'s wiring in `src/composition/root.zig` | A field and an initializer for each operation, its ports and its schemas: about 8 production files for one operation with one new key (SPEC01 §10.3 C22) |
+| Native operations with their ports, bindings and data schemas | `src/composition/native_workflow_operations.zig:60-183`, `:187`, `:350-379`, `:382`; `Runtime`'s wiring in `src/composition/root.zig` | A field and an initializer for each operation, its ports and its schemas: about 8 production files for one operation with one new key (SPEC01 §10.3 C22) |
 | Operation errors | `src/domain/operation_error.zig:60-101` | Its error sets |
-| Validation diagnostics and repair observations | `src/domain/candidate_validation_diagnostic.zig:9-17`; readers `src/application/candidate_validation_diagnostics.zig:6-59`, `src/application/candidate_repair_observations.zig:8` | A variant and a probe for each validator. Until then a Plan validator's rejection emits no `validation.failed` event (`src/application/workflow_pipeline_runner.zig:846-857`) |
+| Validation diagnostics and repair observations | `src/domain/candidate_validation_diagnostic.zig:9-17`; readers `src/application/candidate_validation_diagnostics.zig:6-59`, `src/application/candidate_repair_observations.zig:8` | A variant and a probe for each validator. Until then a Plan validator's rejection emits no `validation.failed` event (`src/application/workflow_pipeline_runner.zig:850-862`) |
 | Outcome association | `src/domain/workflow_outcome_association.zig:275-284`; `src/application/workflow_outcome_binding.zig:199-214` | Readers for its units' routes, and publication permission, which only a clarification subject has |
 | Text fields at the model boundary | The 32-tag `text_field_policy.Field` (SPEC01 §10.3 C23) | One enum per owner, built with Plan's first text field (C23, deferred 21 November 2026) |
 | Packet guidance | One closed `packet-guidance/v7` whose keys are native enums (ADR 0016:114-122) | Its keys |
 | Repair owners | `src/domain/repair_owner.zig:72-85`; `src/application/repair_workflow.zig:169-271` | §3 |
 | Invocation and inputs | `prepare-inputs` requires the Spec invocation and is the only producer of the feature directory, artifact paths and clarification inputs (`src/actions/specify/prepare_inputs.zig:87-93`), which feature logging requires (`src/application/feature_logging_workflow.zig:16`) | A feature-only invocation and producer (§3) |
 | State capture and parser | One `workflow_state` read, bounded by Spec's limit (`src/adapters/filesystem/feature_input_source.zig:48`); the parser accepts two Spec stages (`specification_state.zig:54`) | Its own state read. PD6's recommendation leaves Spec's parser unchanged |
-| Publication targets | `src/domain/workflow_output.zig:6`, `:34`; `src/domain/workflow_artifact_registry.zig:15`, `:42-51` | Its artifacts and paths |
-| Policy profiles and capabilities | Only `core.specification-output@1` permits `feature-output-write` (`native_workflow_operations.zig:384-388`); a capability derives from a port type through one closed table (`src/application/workflow_operation_binding.zig:73-99`) | A profile and a project-read capability |
-| Clarification progress | Reports `needs_user` for an open record of any stage (`clarification_refresh.zig:54-61`). Spec routes that to its pending publication (`design/workflows/spec.workflow.yaml:865-867`), which collects only open `S` records and rejects an empty set (`src/domain/incomplete_specification.zig:26`, `:46`). So with an open `PNN` and no open `S`, a Spec rerun ends `failed` (`spec.workflow.yaml:980-982`), although only an open `S` stops Spec completing (`specification_state.zig:117-124`) and a reference change returns through Specify (18-plan.md:268) | Progress scoped by stage (§9 Phase 1) |
-| Clarification acceptance | Authenticates and accepts every closed or cancelled submitted form, whatever its stage (`clarification_acceptance.zig:11-21`, `:24-29`), where ADR 0025 covers Specify only (0025:341-342). No `P` form exists yet, so no run has shown it | Acceptance scoped by stage (§9 Phase 1; PD3) |
-| Feature log retention | A run validates and prunes the feature's prior-run segments by the identity recorded in them, and invalid history blocks it (ADR 0026:25-59, :80-92; 26-security.md:243-245). Every run so far found only Spec's | A Plan run beside Spec's logs, and a Spec rerun beside Plan's; neither is exercised (§9 Phases 2 and 6) |
+| Publication targets | `src/domain/workflow_output.zig:6`, `:34`; `src/domain/workflow_artifact_registry.zig:21`, `:49-58` | Its artifacts and paths |
+| Policy profiles and capabilities | Only `core.specification-output@1` permits `feature-output-write` (`native_workflow_operations.zig:383-387`); a capability derives from a port type through one closed table (`src/application/workflow_operation_binding.zig:87-127`) | A profile and a project-read capability |
+| Clarification progress | Reports `needs_user` for an open record of any stage (`clarification_refresh.zig:54-61`). Spec routes that to its pending publication (`design/workflows/spec.workflow.yaml:865-867`), which collects only open `S` records and rejects an empty set (`src/domain/incomplete_specification.zig:26`, `:46`). So with an open `PNN` and no open `S`, a Spec rerun ends `failed` (`spec.workflow.yaml:980-982`), although only an open `S` stops Spec completing (`specification_state.zig:117-124`) and a reference change returns through Specify (18-plan.md:268) | Progress scoped by stage, built with `PNN` forms (PD5) |
+| Clarification acceptance | Authenticates and accepts every closed or cancelled submitted form, whatever its stage (`clarification_acceptance.zig:11-21`, `:24-29`), where ADR 0025 covers Specify only (0025:341-342), and an accepted `cancel` of any record ends the run (`:35-40`). No `P` form exists yet, so no run has shown it. Scoping acceptance by stage strands an unaccepted form (PD3) | ADR 0025 extended to every stage's forms, and `cancel` scoped by stage, before any `PNN` form ships (PD3) |
+| Feature log retention | A run validates and prunes the feature's prior-run segments by the identity recorded in them, and invalid history blocks it (ADR 0026:25-59, :80-92; 26-security.md:250-259). Every run so far found only Spec's | A Plan run beside Spec's logs, and a Spec rerun beside Plan's; neither is exercised (§9 Phases 1 and 5) |
 | Reserved names | `core.safety@1` reserves Spec's five artifact names (`toolchain_policy_registry.zig`) | Plan's artifact names |
 | Architecture rules | In `src/architecture_test.zig`: stage-module prefixes and their recorded importers (`spec_stage_prefixes`, `generic_importers_of_spec_stages`); the child-bindings list (`child_bindings_files`); a test for each stage action ("the prepare-inputs stage action obeys ADR 0031's stage rules" and its siblings); the toolchain's two readers ("the valid toolchain has one producer and is required only by the two stages that read the toolchain") | Its prefixes and rules; a third toolchain reader (PD7) |
 | Packaged smoke test | Installs and runs the Spec definition (`test/packaging/smoke.zig:324-342`) | The Plan definition |
@@ -174,13 +175,14 @@ change, not a Plan-local one:
   - No invocation carries an approval, and `plan_review_pending` appears only at
     18-plan.md:345 and :363. §18.7 calls `plan` complete only once the plan state has explicit
     approval (18-plan.md:351, :362).
-  - A rerun of the Plan graph regenerates the plan under a new state ID (25-publication.md:53-54;
+  - A rerun of the Plan graph regenerates the plan under a new state ID (25-publication.md:52-53;
     18-plan.md:349), and an approval binds to the exact current one (24-workflow-state.md:132),
     so a rerun can't carry an approval.
   - The Tasks gate is a plan approval's first reader (19-tasks.md:8-9; 24-workflow-state.md:132);
     Implement needs it too (invariant 17, design.md:159).
   - **Recommended:** a Plan run publishes and ends at `plan_review_pending` with the outcome
-    `ok`; `needs_user` stays the clarification pause (`src/main.zig:34-41`), and "complete" in
+    `ok`; `needs_user` stays the clarification pause (`src/main.zig:34-41`), which a first-slice
+    Plan run never reaches (PD5), and "complete" in
     §18.7 describes the stage, not the run. Approval or rejection is a later invocation of a
     separate workflow definition, built with Tasks together with the blocking Tasks gate. Plan's
     first slice then needs no review records, review units or review authentication. Moves plan
@@ -198,7 +200,7 @@ change, not a Plan-local one:
   - §18.1 also requires `reference-context.md` (18-plan.md:22), a generated view that renders
     from stored state alone (`src/actions/reference/render_reference_context.zig:5`). A modified
     generated view is `GENERATED_VIEW_MODIFIED` and is never imported (23-rendering.md:203-212),
-    and a run replaces only its own workflow's outputs (23-rendering.md:314), so Plan can't
+    and a run replaces only its own workflow's outputs (23-rendering.md:313-314), so Plan can't
     regenerate it.
   - **Recommended for a first slice:** Plan accepts only an unedited `spec.md`, the "equal
     content" branch (18-plan.md:56-57), and blocks on any edit.
@@ -224,9 +226,17 @@ change, not a Plan-local one:
     `specification_projection.zig:222`). The stored snapshot keeps the same inputs, reference
     records and passive records (`reference_snapshot.zig:8-20`; `reference_support.zig:47-49`),
     but not the token grammar that the projection's passive registry carries
-    (`src/domain/passive_literals.zig:22-23`). The stored-state projection is new code at that
+    (`src/domain/passive_literals.zig:22-23`), and the projection reads the grammar's fields
+    (`src/domain/typed_text.zig:135-136`). The stored-state projection is new code at that
     owner, with its tests.
-- **PD5. What a `PNN` pause persists.**
+  - **Where the grammar comes from (likely; not built).** Plan's run recaptures the reference and
+    recompiles the naming policy (§8), so the steps Spec runs for them, `compile-naming-policy`
+    and `prepare-reference-tokens` (`spec.workflow.yaml:58-67`), give a registry whose records
+    and occurrences the gate checks against the snapshot's. The projection then takes that
+    registry, and no grammar is persisted. Phase 1's proof, that the render reproduces every
+    scripted publication's bytes, shows whether the projection needs anything else from the
+    run.
+- **PD5. `PNN` forms in the first slice, and what a pause persists.**
   - §18.4 publishes a successor input state and ID ledger (18-plan.md:252-257) and enters
     `plan_clarification_pending` (24-workflow-state.md:89-91; 12-model-boundary.md:540-542).
   - The accepted persistence exception covers clarifications, Spec's pending set and a
@@ -237,15 +247,42 @@ change, not a Plan-local one:
     records (18-plan.md:258-259). Spec's pending state carries its ID ledger because it
     replaces the state that held the ledger (ADR 0017:26-27, :51-52).
   - `clarifications.json` is one registry across executions (24-workflow-state.md:111-113)
-    that both workflows publish. A run rewrites only its own workflow's unresolved forms
-    (23-rendering.md:256-258).
-  - **Recommended:** forms and `clarifications.json` only; Plan is pending while a `P` record
-    is open, and no state is written. A plan published earlier stays on disk with its state
-    through the pause; the open `P` record is what stops Tasks and approval
-    (24-workflow-state.md:102-105). The alternative writes a pending Plan state last, as Spec's
-    pause does to revoke its completion (ADR 0017:26-27); that state would have to carry Plan's
-    ledgers. Amends 18-plan.md:252-257,
-    24-workflow-state.md:89-91 and 12-model-boundary.md:540-542.
+    that both workflows would publish. 23-rendering.md:256-258 renders "the owning workflow's"
+    view set, but the code renders every record's form, whatever its stage, against the
+    registry's new state ID (`clarification_views.zig:7-41`), which each form's front matter
+    names (PD3).
+  - **An answered `P` form strands its subject while answers go unused** (code read 29 November
+    2026; not run, as no `P` form exists). An accepted answer that generation doesn't use leaves
+    its record protected, and the need raised again for that subject ends the next run `blocked`
+    with `ProtectedClarification` (`clarification_refresh.zig:110-111`). Spec's answers to every
+    gap but a reference conflict do the same today (SPEC01 §5 E7; stage 6b is unbuilt). An answer
+    that isn't accepted blocks every run instead (PD3). So without answer use, a `P` record
+    closes safely only through authority resolution (18-plan.md:269-270), and the form's answer
+    region invites the one input that strands it.
+  - **Recommended for the first slice:** no `PNN` forms. A gap that §18.4 would publish as a
+    `PNN`, a unit's own need or a seeded slot with no admissible value, ends the run `blocked`
+    with its typed reason, and nothing is written. The run report names each gap's unit, slot
+    and question, a new report field, and the CLI prints them as it prints rejected forms
+    (`src/main.zig:42-49`). The user resolves the gap upstream, through a reference change and a
+    Spec rerun, which is the only safe path the slice's forms would have left. The trade-off: the
+    question survives only in the run's output and log, with no form or audit record. Amends
+    §18.4 (18-plan.md:252-257, :269-270), 24-workflow-state.md:89-91 and
+    12-model-boundary.md:540-542 for the slice.
+    - The slice then needs no stage-scoped progress (§4), no PD3 extension and no pause state.
+      Those come with `PNN` forms after the slice, with the use of an answer, which Spec's stage
+      6b needs too.
+    - **For that later pause, recommended:** forms and `clarifications.json` only. Plan is
+      pending while a `P` record is open, and no state is written. A plan published earlier
+      stays on disk with its state through the pause; the open `P` record is what stops Tasks and
+      approval (24-workflow-state.md:102-105). Republishing the registry leaves Spec's state
+      readable: a `specified` state's registry binding (`specification_state.zig:20`) is
+      compared only when Spec publishes (`prepare_specification_output.zig:21`) and when a
+      pending state's view renders (`incomplete_specification.zig:56-59`). The alternative
+      writes a pending Plan state last, as Spec's pause does to revoke its completion (ADR
+      0017:26-27); that state would have to carry Plan's ledgers.
+  - The alternative keeps `PNN` forms in the slice. It needs PD3 settled before they ship,
+    progress scoped by stage and the pause above, and it keeps the stranding until answers are
+    used.
 - **PD6. State layout.**
   - One `workflow.json` per feature (24-workflow-state.md:15-18) is typed as Spec state today.
   - The specification Plan compared against is stored in `PlanState` according to
@@ -276,7 +313,7 @@ change, not a Plan-local one:
       comparison, with no write to Plan's state. A revision number alone can't, because a
       recreated Spec state restarts at 1 (`specification_state.zig:110`).
     - The cost: the stale plan views stay on disk, unmarked, until Plan reruns, because a run
-      replaces only its own workflow's outputs (23-rendering.md:314).
+      replaces only its own workflow's outputs (23-rendering.md:313-314).
 
     Amends §24.1, which allows no other layout (24-workflow-state.md:8-10, :23-24);
     24-workflow-state.md:172-175 and 28-testing.md:187-190, which have the changing run write
@@ -368,9 +405,9 @@ change, not a Plan-local one:
     For the development cases it is a few files. Amends 18-plan.md:91 and
     09-configuration.md:230, and fixes the reading of 12-model-boundary.md:198.
 
-**Settle when `PNN` answers are built.**
+**Settle before any `PNN` form is published (after the first slice under PD5).**
 
-- **PD3. Who authenticates.**
+- **PD3. Who authenticates, and which run accepts a `P` answer.**
   - Spec edits, `PNN` answers and review decisions all need an authenticated actor
     (18-plan.md:63-67, :269-270; 14-orchestration.md:170-173).
   - The chain is built for Spec answers: the invoking account, a runner-issued single-use
@@ -378,14 +415,29 @@ change, not a Plan-local one:
     leaves Plan- and Tasks-stage clarifications to be decided when those workflows are built
     (0025:341-342); its approval doesn't choose the provider for plan or task review approvals
     (0025:6-7). Nothing says how the `specification_edit` lease is issued.
-  - Acceptance reads no stage (`clarification_acceptance.zig:11-21`), so a Spec run would
-    likely authenticate and accept a closed `P` form, outside ADR 0025's scope (not run; no `P`
-    form exists).
-  - With PD2 and PD4, only `PNN` answers remain in the first slice. Until ADR 0025 extends to
-    them, a `PNN` closes only through authority resolution (18-plan.md:269-270).
+  - With PD2 and PD4, only `PNN` answers would remain in the first slice, and PD5 leaves them out.
+  - **The shared registry decides which run accepts** (code read 29 November 2026; not run, as no
+    `P` form exists):
+    - every run that reads the registry validates every record's form, whatever its stage, and
+      one rejected form blocks it (`prepare_inputs.zig:211-291`);
+    - acceptance reads no stage (`clarification_acceptance.zig:11-29`), and an accepted `cancel`
+      of any record ends the run `cancelled` (`:35-40`);
+    - refresh refuses any submitted answer that wasn't accepted before it, whatever its stage
+      (`clarification_refresh.zig:66-72`), and the views refuse a closed form whose record the
+      user didn't resolve (`clarification_views.zig:25`);
+    - a form's front matter names the registry's state ID and revision
+      (`clarification_form.zig:97`), which every refresh of an existing registry advances
+      (`clarification_refresh.zig:88-89`), and Spec refreshes before every publication
+      (`spec.workflow.yaml:862-870`). A closed form that one run leaves unaccepted is
+      therefore `engine_text_changed` at the next (`clarification_form_rejection.zig:13-14`),
+      and neither workflow rewrites a closed form.
+    - So acceptance scoped by stage alone fails the run at refresh, and scoping refresh and the
+      views as well strands the form. A run that reads a valid closed form has to accept it.
   - **Recommended:** extend ADR 0025 Decision 1, where the invoking account is the actor, to
-    `PNN` answers accepted by a Plan run, and to review decisions when approval is built. Each
-    workflow accepts only its own stage's forms (§9 Phase 1).
+    every stage's forms, accepted by whichever workflow's run reads them, since the registry, its
+    forms and their binding are shared. Scope `cancels` by stage, so that another stage's
+    `cancel` is recorded without ending the run. Extend it to review decisions when approval is
+    built.
 
 **Settle during Plan design.**
 
@@ -401,9 +453,8 @@ change, not a Plan-local one:
     configuration (`test/e2e/wf-001-hello-world/.sddtoolkit.json:6`), so about 11 to 13
     carrying requests use it all before any other input or output (ENGINE01 §4 "Other
     workflows", §10 item 8). The closing set's whole Spec runs used 18.7k to 24.1k tokens
-    (Z_SPEC01 "Closing set"); the twelve runs SPEC01 §1 retained from 22 November 2026, set B
-    and the Q26 follow-up's set, used 38,580 to 105,999 (`evaluations/e2e/<run>/measures.json`,
-    `actual_tokens`).
+    (Z_SPEC01 "Closing set"); the twelve runs of 22 November 2026, set B and the Q26 follow-up's
+    set, used 38,580 to 105,999 (`evaluations/e2e/<run>/measures.json`, `actual_tokens`).
   - **Recommended:** every chunk, to every Plan model request. That holds only while the
     request count stays well under that bound, so it is settled with PD18's split. The
     measured sets report the tokens, and a narrower per-step binding is decided only on a
@@ -426,7 +477,7 @@ change, not a Plan-local one:
     first slice.
 - **PD10. Rejection.**
   - Regenerate the mapped units (18-plan.md:349), or the whole plan (design.md:744;
-    25-publication.md:53-54)?
+    25-publication.md:52-53)?
   - Mapping free-text feedback to units needs a model or a per-unit review form
     (14-orchestration.md:176-180).
   - **Recommended:** whole plan, from `start`, with the feedback as input, built with approval
@@ -441,7 +492,7 @@ change, not a Plan-local one:
     (§3). F0003 leaves repository discovery and command authorization as separate work
     (F0003:7-8).
   - §14 names orchestrators for the stage gate, authority reconciliation and the clarification
-    lifecycle (14-orchestration.md:119-131, :332-334). Spec runs the same work as YAML subgraphs
+    lifecycle (14-orchestration.md:119-131, :331-333). Spec runs the same work as YAML subgraphs
     (`spec.workflow.yaml`, `authority-gate` and `clarification-output`), as ADR 0005 requires of
     sequencing (ADR 0005:37).
   - §27 activates the feature log "after deterministic reference preflight"
@@ -462,14 +513,15 @@ change, not a Plan-local one:
   - **Recommended:** §18.6 is the complete list, and §21.3 keeps the semantic remainders.
     - The ledger is a function of the specification, built by each stage that needs it and
       persisted by none; Tasks adds the plan's entries (19-tasks.md:20-33).
-    - Seeds come only from native projections, as Spec's do (`required_authority.zig:40-41`;
+    - Seeds come only from native projections, as Spec's do (`required_authority.zig:75-77`;
       invariant 19, design.md:161): one slot for each required field of a plan record's schema
       and for each specification obligation.
     - A need the model raises is admitted only as the clarification candidate of its unit's
       slot (18-plan.md:181-185); it never creates a slot, and a gap with no registered slot is
-      an administrative block (`required_authority.zig:375-378`).
-    - With no review (PD1), a gap becomes a `PNN` through a unit's own need or a descriptor
-      question, which serves only a `missing` or `stale` gap (13-05:32-38).
+      an administrative block (`required_authority.zig:336`).
+    - With no review (PD1), a gap reaches the user through a unit's own need or a descriptor
+      question, which serves only a `missing` or `stale` gap (13-05:32-38). In the first slice
+      either one ends the run `blocked`, not in a `PNN` (PD5).
     - Principle compliance stays a cited, model-assisted judgment (09-configuration.md:337)
       that adjudication scores.
     - A new requirement kind brings its schema, ownership entry, reconciliation policy,
@@ -479,8 +531,8 @@ change, not a Plan-local one:
 - **PD13. Shared items: upstream rework, repair owners and the renderer version.**
   - Upstream rework is settled, decided 15 November 2026: a gap an earlier stage owns takes
     §24.5's rework route and never becomes a form (Z_SPEC01 "Upstream rework";
-    `required_authority.zig:375-378`), so a Spec-owned gap that Plan detects ends the Plan run
-    for Spec rework.
+    `required_authority.zig:410-413`; `required_authority_clarifications.zig:16`), so a
+    Spec-owned gap that Plan detects ends the Plan run for Spec rework.
   - Plan's repair owner enums are deferred to the gate (ADR 0033:216-219).
   - The renderer version isn't built: Spec state and views record none, and §23.1's version
     rules remain the target (23-rendering.md:47-51, :99-101). Renderer changes so far needed
@@ -510,11 +562,12 @@ change, not a Plan-local one:
     mappings and quickstart scenarios separate model units (:177-178), and lets the model
     restate requirement text.
   - The split also sets the request count, which PD8's principle cost multiplies. Of the six
-    runs from 22 November 2026 still retained (`zig-out/e2e-spec/2026-11-22T06-*`, three per
-    case), the three loan-renewal specifications each hold five `AC` and one `UO`, with one to
-    three `FR` and one to three `BR`; the three hello-world ones hold three `AC` and two or three
-    `FR`. §18.6 covers business rules and visible states as well (18-plan.md:320-321), and the
-    count varies between runs on one case.
+    runs of 22 November 2026 whose evaluations keep the published text
+    (`evaluations/e2e/2026-11-22T06-*/specification.numbered.txt`, three per case; their run
+    directories are gone), the three loan-renewal specifications each hold five `AC` and one
+    `UO`, with one to three `FR` and one to three `BR`; the three hello-world ones hold three
+    `AC` and two or three `FR`. §18.6 covers business rules and visible states as well
+    (18-plan.md:320-321), and the count varies between runs on one case.
   - **Recommended:** §6's split: one quickstart scenario per acceptance criterion and edge
     case; coverage and quickstart from one model answer per obligation, every row in one
     `exact_members` request; requirement text and the technical context rendered by the engine,
@@ -522,7 +575,7 @@ change, not a Plan-local one:
     proposes (intent.md:84-100) at that many times the context, and is decided only on a
     measured set. The decision includes:
     - a missing or repeated row is corrected by resending the whole answer and fails the run
-      when the corrections are spent (ADR 0046:58-60, :67-69), so the publication rate per case
+      when the corrections are spent (ADR 0046:58-59, :63-69), so the publication rate per case
       is this split's guard;
     - an ID outside the offered set is rejected at admission (12-model-boundary.md:100-104), and
       Plan's repair owners serve only defects a schema can't state, where criterion 13 expects
@@ -583,10 +636,12 @@ What each engine-track item means for Plan; its status is its owner's.
   of single-step actions until its conversion lands (ADR 0031:3-4). Under PD11 Plan's
   deterministic sequences are stage actions from the start, so none waits for a conversion.
 - **E7 (ADR 0025; SPEC01 §5 E7).** Stages 1, 4, 5, 5b, 6a and 7 are built; 6b and the live runs
-  are not. Its chain is what PD3 extends to `PNN` answers, which the first slice doesn't need.
+  are not. Its chain is what PD3 extends to every stage's forms before any `PNN` form ships,
+  which the first slice doesn't do (PD5). Stage 6b's use of a non-conflict answer is what `PNN`
+  answers would need as well.
 - **E0 (ADR 0041; SPEC01 §5 E0).** If it is built, `spec_incomplete` blocks Plan at its gate
   (PD4).
-- **C23 (SPEC01 §10.3).** §9 places it in Phase 7, with Plan's first text field (§4).
+- **C23 (SPEC01 §10.3).** §9 places it in Phase 6, with Plan's first text field (§4).
 - **C42 and C41 (SPEC01 §10.6).** Under §9 Plan's scripted scenarios run through
   `root.Runtime`, its development-case offline runs go through the harness's `invoke.run` as
   well, and a failed hook assertion fails its scenario.
@@ -609,7 +664,7 @@ What each engine-track item means for Plan; its status is its owner's.
     (`test/harness/adjudication.zig:13`, `:19`);
   - the E2E gate's mechanics, an intact source and provenance join and zero measured admission
     escape (acceptance.md:58-60), which are Spec's;
-  - measures, which read Spec's response shapes (`test/harness/e2e/measures.zig:27-49`), and
+  - measures, which read Spec's response shapes (`test/harness/e2e/measures.zig:28-49`), and
     stage measures, which count `plan_unit` as `other` (`test/harness/baseline/stages.zig:94`);
   - `e2e-call`, which reads a retained case through the Spec contract
     (`test/harness/call/capture.zig:39`);
@@ -622,7 +677,7 @@ What each engine-track item means for Plan; its status is its owner's.
   - "Plan, Tasks and Implement need their own workflow cases" (design/harness/e2e.md:333).
 - **Live steps are listed by name** in `build.zig:967` (the steps no automated step may reach),
   `.claude/settings.json:39-58`, `.claude/hooks/guard-bash.sh:57` and `:67-69`,
-  `.claude/hooks/live-e2e-approval.py:24-25`, AGENTS.md:41-43 and CLAUDE.md "Live and billed
+  `.claude/hooks/live-e2e-approval.py:25-26`, AGENTS.md:41-43 and CLAUDE.md "Live and billed
   steps". A Plan live step outside those lists runs without a prompt, because `Bash(zig *)` is
   allowed (`settings.json:10`). All but `build.zig` are policy files, changed only when the user
   asks (CLAUDE.md "Claude Code setup").
@@ -640,11 +695,13 @@ What each engine-track item means for Plan; its status is its owner's.
     registered policies for that stack (PD7). Plan then has real facts to select or misstate.
   - Spec must see the same toolchain as Plan. Spec's token grammar reads the compiled naming
     policy (`src/actions/reference/prepare_reference_tokens.zig:49`, `:83-84`), readback
-    recomputes token classification (24-workflow-state.md:57-60), and Plan recaptures the
+    recomputes token classification (24-workflow-state.md:61-64), and Plan recaptures the
     reference and routes a change back to Specify (18-plan.md:261-263, :268). So the project and
     policies go into each development case for both workflows. For Spec that is an input
     change: it shares a build if the Spec guard (§9) shows its requests unchanged, and is kept
-    or reverted like any other if not (SPEC01 §2). As Plan test input it waits for the gate
+    or reverted like any other if not (SPEC01 §2). Likely unchanged, though not checked:
+    neither reference names a file, a tool or an extension (`stories.md` in each case), so new
+    extension and manifest rules likely add no token. As Plan test input it waits for the gate
     (ADR 0034 "What waits").
 - **PD17. Plan's input and acceptance bar.** A Plan run needs a published specification, and no
   state version migrates (PD6).
@@ -653,6 +710,10 @@ What each engine-track item means for Plan; its status is its owner's.
     measurements then vary only with Plan. The copied input is a live production run's
     published output, so nothing scripted substitutes (AGENTS.md:354-355). The alternative,
     running Spec inside each Plan case, adds Spec's variance and cost to every Plan measurement.
+  - Retention is manual: no harness code prunes `zig-out/e2e-spec/` (no retention limit under
+    `test/harness`), and the 22 November runs SPEC01 §1 lists as retained are gone. So the Plan
+    case copies its input when it launches, and its report records the input run's ID, source
+    hash and adjudication, which then outlive the run directory.
   - That is pre-seeded feature output, which the Spec case contract rejects
     (design/harness/e2e.md:366-367); the Plan case contract admits exactly this input.
   - E7 stage 7's two-leg launch already runs a second leg from a copy of the first leg's
@@ -661,12 +722,12 @@ What each engine-track item means for Plan; its status is its owner's.
     project holds both legs' logs (Z_SPEC01 "E7 stage 7"); PD17 takes its input runs from the two
     development cases.
   - State lies outside the feature directory, under
-    `<paths.workflows>/features/<featureId>/state/` (`workflow_artifact_registry.zig:47-48`),
+    `<paths.workflows>/features/<featureId>/state/` (`workflow_artifact_registry.zig:53-54`, `:60`),
     so the copy takes both roots, and the Spec run's logs and its actor-evidence registry
-    (`workflow_artifact_registry.zig:51`) with them, as a real project holds them (§4).
+    (`workflow_artifact_registry.zig:57`) with them, as a real project holds them (§4).
   - The Plan case also installs the Spec definition that published the run: reading stored
     Spec state resolves its extraction contract by workflow ID and rejects a missing or changed
-    one (`specification_state.zig:74-79`; 24-workflow-state.md:28-29). Readback also rejects a
+    one (`specification_state.zig:74-79`; 24-workflow-state.md:28-31). Readback also rejects a
     state whose stored claim text predates the build's quote rules (Z_SPEC01 "Refactors that
     leave request bytes unchanged", B7), which is why the input run is of the same build.
   - **Recommended bar:** Plan's rubrics carry R8's, an 80% aggregate and 3/4 on each critical
@@ -684,12 +745,12 @@ What each engine-track item means for Plan; its status is its owner's.
     databases or files." (`test/e2e/wf-002-loan-renewal/principles/architecture.md:31`); a prose
     claim about the project that its facts don't support; a verification that doesn't test its
     criterion.
-- §9 Phase 9 builds what a live Plan run needs.
+- §9 Phase 8 builds what a live Plan run needs.
 
 ## 9. Phased rollout (recommended; not decided)
 
 Only the user declares the ADR 0034 gate passed and actions Plan; nothing below starts before
-that. Increment 3 (design.md:734-744) is Phases 1 to 8, less plan review and the Tasks gate,
+that. Increment 3 (design.md:734-744) is Phases 1 to 7, less plan review and the Tasks gate,
 which PD2 moves to Increment 4.
 
 **Rules for every phase.**
@@ -713,37 +774,21 @@ which PD2 moves to Increment 4.
   wherever a rule reads specification content (SPEC01 §2 rule 2). Each new stage action gets its
   ADR 0031 rule in `src/architecture_test.zig` (§4), and each new test execution is registered
   (`zig build test-build-registration`).
-- **What a proof shows.** Phases 1 to 9 show implementation complete and mechanical checks
-  passed. Only Phase 10 says anything about output quality (AGENTS.md "Model output, prompts
+- **What a proof shows.** Phases 1 to 8 show implementation complete and mechanical checks
+  passed. Only Phase 9 says anything about output quality (AGENTS.md "Model output, prompts
   and evidence").
 
 **Phase 0. Decisions and design.** No code.
 
 - The user settles the blocking decisions: PD1, PD2, PD4 to PD7, PD14 and PD15. The others are
   settled as the design reaches them: PD9, PD11 to PD13, PD16, PD18 and PD8's staleness
-  question with Phases 2 to 6; the rest of PD8 with Phase 7; PD17 with Phase 9; PD3 with `PNN`
-  answers; PD10 with approval.
+  question with Phases 1 to 5; the rest of PD8 with Phase 6; PD17 with Phase 8; PD3 with `PNN`
+  forms; PD10 with approval.
 - One ADR records them with the clauses each amends. The design rewrites Plan's §13 entries
   (design.md:409-411) and writes a Plan feature contract, as F0100 is Spec's.
 - **Proof:** none of its own. Each clause is proven by the phase that builds it.
 
-**Phase 1. Clarification progress and acceptance by stage.** Shared code; no PD.
-
-- **Delivers:** `check-clarification-progress` reports `needs_user` only for an open record of
-  the stage its step names, so an open `PNN` no longer fails a Spec rerun (§4). It amends the
-  operation's contract (13-05:81-87) and both of Spec's uses of it (`spec.workflow.yaml:866`,
-  `:966`). Acceptance authenticates only forms of its workflow's stage, as ADR 0025 scopes it
-  (0025:341-342), and a form of another stage neither is accepted nor blocks the run.
-- **Proof:**
-  - the progress rule over registries that mix open and closed `S`, `P` and `T` records;
-  - a Spec rerun on a registry with an open `P01` and no open `S` publishes and keeps the open
-    `P` record and its form;
-  - a Spec rerun with a closed `P01` form publishes, records no response or actor evidence for
-    it, and leaves the form and its record as they were;
-  - a Spec rerun with an open `S01` still pauses;
-  - the Spec guard.
-
-**Phase 2. Plan entry.** Needs PD4, PD11, PD13 and PD8's staleness answer.
+**Phase 1. Plan entry.** Needs PD4, PD11, PD13 and PD8's staleness answer.
 
 - **Delivers:**
   - a feature-only invocation contract and an inputs stage action, which reuses the ten
@@ -751,21 +796,23 @@ which PD2 moves to Increment 4.
     directory from the stored snapshot;
   - the gate: Spec state `specified`, no open `S`, the recaptured reference equal to the
     snapshot's sources, and `spec.md` and `reference-context.md` byte-equal to a render from
-    stored state, which needs the stored-state projection (PD4);
-  - a Plan policy profile. Toolchain, naming-policy and principle capture reuse the registered
-    operations.
+    stored state, which needs the stored-state projection and the run's token registry (PD4);
+  - a Plan policy profile and a definition shortcode of its own, since installed definitions
+    can't share one (`src/domain/workflow_registry.zig:108`). Toolchain capture, reference
+    evidence, naming-policy compilation, token preparation and principle capture reuse the
+    registered operations.
 - **Proof,** on a feature directory that the offline Spec run published:
   - accepted: the unedited directory passes with no provider request and no artifact, form or
     state written, and the feature log activates beside the Spec run's logs (§4);
   - rejected, each with its typed reason and no artifact, form or state written: one changed
     byte in `spec.md`; a changed `reference-context.md`; an open `S`; a pending Spec state; no
-    state; a missing or changed Spec definition; a changed reference file; an invalid closed
-    form;
+    state; a missing or changed Spec definition; a changed reference file; a rejected form of
+    any stage, which the reused form check refuses (`prepare_inputs.zig:211-291`);
   - for every publication in the scripted Spec matrix, the render from stored state equals the
     published bytes;
   - the Spec guard.
 
-**Phase 3. Policy descriptors.** Needs PD7 and PD14.
+**Phase 2. Policy descriptors.** Needs PD7 and PD14.
 
 - **Delivers:** typed file kinds, roots, placement options, name transforms and declared
   commands on the registered policy descriptors, and the policies for the development cases'
@@ -780,8 +827,8 @@ which PD2 moves to Increment 4.
     path;
   - the Spec guard: a project that selects no policy compiles the same naming policy.
 
-**Phase 4. Project discovery, file registry and repository facts.** Needs PD15 and Phases 2
-and 3.
+**Phase 3. Project discovery, file registry and repository facts.** Needs PD15 and Phases 1
+and 2.
 
 - **Delivers:** a project-read capability, port and adapter that evaluates exclusions before
   descent; the file registry with kinds, IDs and retired IDs; manifest and policy facts with
@@ -794,8 +841,8 @@ and 3.
     their IDs and no retired ID returns;
   - a definition whose policy lacks the capability is rejected at compilation.
 
-**Phase 5. Plan records, validation and views.** No model. Needs PD9, PD12, PD16 and PD18, and
-Phase 4.
+**Phase 4. Plan records, validation and views.** No model. Needs PD9, PD12, PD16 and PD18, and
+Phase 3.
 
 - **Delivers:** the plan record types and the plan ID ledger, the §18.6 checks the first slice
   keeps, artifact applicability, and the renderers of `plan.md`, `research.md`, `quickstart.md`
@@ -808,7 +855,7 @@ Phase 4.
   - requirement text in a view equals `spec.md`'s rendering of that record;
   - IDs are monotonic, and none is reused across a prior ledger.
 
-**Phase 6. Plan state and publication.** Needs PD2, PD5 and PD6, and Phases 2 and 5.
+**Phase 5. Plan state and publication.** Needs PD2 and PD6, and Phases 1 and 4.
 
 - **Delivers:** the Plan state document and its parser; publication targets for the four views
   and the state, which is written last; read preconditions on the bytes the gate captured;
@@ -823,7 +870,7 @@ Phase 4.
     stored plan then reads as stale;
   - the Spec guard.
 
-**Phase 7. Model units.** Needs PD1, PD8 and PD18, and Phase 6. Builds SPEC01 C23.
+**Phase 6. Model units.** Needs PD1, PD8 and PD18, and Phase 5. Builds SPEC01 C23.
 
 - **Delivers:** `plan.workflow.yaml` with its prompts, schemas, contexts and packet guidance;
   one `request-model` step per unit; admission through the integer-choice and `exact_members`
@@ -841,20 +888,19 @@ Phase 4.
     depends on;
   - the Spec guard, which covers C23: each Spec field serialises under the same name.
 
-**Phase 8. Required decisions and `PNN` forms.** Needs PD5 and PD12, and Phases 1 and 7.
+**Phase 7. Required decisions and typed blocks.** Needs PD5 and PD12, and Phase 6.
 
-- **Delivers:** Plan's seed producer, the shared reconciliation and gate for its slots, a
-  unit's clarification need as a `PNN` need, and the pause output of forms and
-  `clarifications.json`.
+- **Delivers:** Plan's seed producer, the shared reconciliation and gate for its slots, and a
+  gap that §18.4 would publish as a `PNN` ending the run `blocked`, with a report field that
+  names each gap's unit, slot and question (PD5).
 - **Proof:**
-  - a unit that returns a need ends the run `needs_user` with `P01` and the registry written
-    and no plan view or state;
-  - a rerun with it open asks under the same ID, and an authority resolution closes it;
+  - a unit that returns a need ends the run `blocked`, the report and the CLI output name the
+    gap, and no form, registry, plan view or state is written;
+  - after a scripted authority change fills the slot, the rerun publishes;
   - a need with no registered slot blocks administratively, and a Spec-owned gap ends the run
-    for Spec rework with no form (PD13);
-  - a closed `P01` form is not accepted by a Plan run until PD3's extension of ADR 0025.
+    for Spec rework with no form (PD13), each with its own typed reason.
 
-**Phase 9. Evaluation harness.** Needs PD17. Its offline run needs Phase 8.
+**Phase 8. Evaluation harness.** Needs PD17. Its offline run needs Phase 7.
 
 - **Delivers:** the project and policy selection in both development cases; a Plan case,
   report, measures and adjudication record with their build steps; Plan rubrics; Plan support in
@@ -868,7 +914,7 @@ Phase 4.
   - `zig build test-build-isolation` rejects an automated step that reaches the Plan live step;
   - the Spec guard, which decides whether the case-input change is a measured Spec change (§8).
 
-**Phase 10. First live Plan set.** Each run needs its own approval (AGENTS.md).
+**Phase 9. First live Plan set.** Each run needs its own approval (AGENTS.md).
 
 - A Spec set on the Plan build supplies the input runs (PD17) and is the live evidence for the
   case-input change. Three Plan runs of each development case follow (SPEC01 §2 rule 4), each
@@ -876,8 +922,10 @@ Phase 4.
 - **Result:** the baseline that later Plan changes are measured against: the publication rate,
   the engine-rejected attempts, §8's defect counts, and the tokens and requests of each run.
 
-**After the first slice.** Approval, rejection and the Tasks gate with Tasks (PD2, PD10); `PNN`
-answers under an extended ADR 0025 (PD3); each row below when its decision is revisited.
+**After the first slice.** Approval, rejection and the Tasks gate with Tasks (PD2, PD10). `PNN`
+forms together with progress scoped by stage (§4), ADR 0025's extension (PD3), the pause (PD5)
+and the use of an answer, which Spec's stage 6b also needs. Each row below when its decision is
+revisited.
 
 **First slice.** The recommendations leave out the following; each decision names what it
 amends.
@@ -885,10 +933,9 @@ amends.
 | Left out | Decision |
 | --- | --- |
 | Edited `spec.md` as authority, its change sets and leases | PD4 |
-| The pause-time input state and ID ledger, and a pending Plan state | PD5 |
+| `PNN` forms, their pause, progress scoped by stage, and the acceptance and use of `P` answers | PD5, PD3 |
 | Persisted path-candidate and review-unit registries, and the input and output state split | PD6 |
 | Approval, rejection, review units, their authentication and the blocking Tasks gate, until Tasks | PD2, PD10 |
-| `PNN` answers, until ADR 0025 extends to them | PD3 |
 | Model review of plan output | PD1 |
 | Command execution, probes and the sandbox, for Plan | PD14 |
 | File content in model requests, and a project whose source and test roots hold more than 1,024 files | PD15 |
@@ -899,6 +946,6 @@ amends.
 | AST and import facts, recorded as unavailable (18-plan.md:90, :95), and §10.5's content-reference coverage | PD7; a parser library needs an ADR first (§4) |
 | The raw path fallback, off by default (18-plan.md:211) | None |
 
-It keeps the entry gate, discovery, repository facts, typed paths, coverage, rendering,
-clarification forms and whole-workflow validation. Whether those decide output quality is
-Phase 10's to show.
+It keeps the entry gate, discovery, repository facts, typed paths, coverage, rendering, typed
+blocks for gaps and whole-workflow validation. Whether those decide output quality is Phase 9's
+to show.

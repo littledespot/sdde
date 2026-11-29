@@ -5,8 +5,9 @@ earlier approval; a prompt the harness delivers itself (a finished background ta
 subagent's report) is not the user's message and changes nothing. A typed
 `/live-e2e <case>... [--repeat <n>] [--no-evaluate]` line, or a live-e2e Skill call the
 user confirmed at its prompt, records the runs it names: each case's workflow.case.json
-path and how many runs of it remain. A case is a path or a name contained in exactly one
-case path. Any argument that doesn't parse, or a second `--repeat`, records nothing.
+path and how many runs of it remain. A case is a path, or a name equal to one directory
+name of exactly one case path, with or without that directory's `wf-NNN-` prefix. Any
+argument that doesn't parse, or a second `--repeat`, records nothing.
 
 consume (from guard-bash.sh): exits 0 and counts one run only for exactly
 `./scripts/e2e-spec.sh --case <path>` from the repository root, with a run of that path
@@ -27,6 +28,7 @@ LAUNCHER = "./scripts/e2e-spec.sh --case "
 SESSION = re.compile(r"[A-Za-z0-9-]+")
 CASE_PATH = re.compile(r"test/e2e/[A-Za-z0-9_./-]+/workflow\.case\.json")
 COUNT = re.compile(r"[1-9][0-9]*")
+CASE_PREFIX = re.compile(r"wf-[0-9]+-")
 # The editor may add a one-line note naming the open file to the prompt; it is removed. A
 # selection is never removed, because its text could fake a closing tag, so a selection
 # ahead of the command records nothing. Only the command's own line names runs.
@@ -62,6 +64,16 @@ def case_paths():
     return found
 
 
+def names(path):
+    """The names a case path answers to: each of its directory names, and each without its
+    `wf-NNN-` prefix."""
+    found = set()
+    for directory in path.split("/")[:-1]:
+        found.add(directory)
+        found.add(CASE_PREFIX.sub("", directory, count=1))
+    return found
+
+
 def parse(arguments):
     """Return {case path: runs} for a /live-e2e argument string, or None."""
     paths = case_paths()
@@ -76,7 +88,7 @@ def parse(arguments):
             continue
         if token != "--no-evaluate":
             name = token.removeprefix("./")
-            named = [name] if name in paths else [path for path in paths if name in path]
+            named = [name] if name in paths else [path for path in paths if name in names(path)]
             if len(named) != 1 or not valid_case(named[0]):
                 return None
             cases.append(named[0])

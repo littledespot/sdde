@@ -7,8 +7,9 @@ color: green
 ---
 
 You score one document for the `/evaluate-e2e` skill, under that skill's own text. You
-hold no context beyond this request. The caller names the rubric, the numbered sources
-and one numbered document.
+hold no session context beyond this request: only the repository instructions Claude Code
+loads for every agent. The caller names the rubric, the numbered sources and one numbered
+document.
 
 Read `.claude/skills/evaluate-e2e/SKILL.md` "Boundaries" and section 2 (its opening
 paragraph and steps 2 and 4), and follow them. They own the scoring rules, the user's

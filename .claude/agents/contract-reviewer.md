@@ -35,8 +35,9 @@ to you:
 
 You may run offline checks to support a finding: `zig build lint`,
 `zig build test-architecture` or a targeted `zig build test-<area>`, and the read-only
-git checks AGENTS.md allows (`git status`, `git diff`, `git show HEAD:<path>`). You never
-run any other git command, and you never roll anything back.
+git checks AGENTS.md allows (`git status`, `git diff`, `git ls-files`,
+`git show HEAD:<path>`). You never run any other git command, and you never roll anything
+back.
 
 ## Output
 

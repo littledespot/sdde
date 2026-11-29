@@ -15,8 +15,9 @@ Evaluation is automatic. `--no-evaluate`, or the user saying not to evaluate, sk
 then this skill assesses no run. The evaluation is offline and makes no model call.
 
 1. **The set.** The arguments are cases, `--repeat <n>` and `--no-evaluate`. A case is a
-   `workflow.case.json` path under `test/e2e/`, or a name, such as `hello-world`, that
-   appears in exactly one such path. There is no default. `--repeat <n>` runs each case
+   `workflow.case.json` path under `test/e2e/`, or a name equal to one directory name of
+   exactly one such path, with or without its `wf-NNN-` prefix (`hello-world`,
+   `loan-renewal`, `loan-renewal-conflict`). There is no default. `--repeat <n>` runs each case
    n times; without it, each runs once, and a case listed twice runs twice. Plan the runs
    in rounds, each running every case once in the order given.
 
