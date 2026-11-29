@@ -4,7 +4,9 @@ The Plan workflow's intent, a feasibility assessment of building it on the curre
 decisions it needs and the phases that would deliver it ([convention](README.md)).
 [ADR 0034](../design/decisions/0034-spec-quality-gate.md) "What waits" governs when Plan work
 starts; [SPEC01](SPEC01.md) §1 records the gate's status. This record is research: it amends no
-contract, and no **Recommended** item below is a decision.
+contract, and no **Recommended** item below is a decision, except PD3 and PD5, which the user
+decided on 29 November 2026 (PD3 and PD5 below). Neither amends a contract until the Plan ADR
+(§9 Phase 0) records it.
 
 ## 1. Intent
 
@@ -259,7 +261,8 @@ change, not a Plan-local one:
     that isn't accepted blocks every run instead (PD3). So without answer use, a `P` record
     closes safely only through authority resolution (18-plan.md:269-270), and the form's answer
     region invites the one input that strands it.
-  - **Recommended for the first slice:** no `PNN` forms. A gap that §18.4 would publish as a
+  - **Decided 29 November 2026** (user: "apply the PD3 and PD5 recommendations to PLAN01"),
+    for the first slice: no `PNN` forms. A gap that §18.4 would publish as a
     `PNN`, a unit's own need or a seeded slot with no admissible value, ends the run `blocked`
     with its typed reason, and nothing is written. The run report names each gap's unit, slot
     and question, a new report field, and the CLI prints them as it prints rejected forms
@@ -271,7 +274,7 @@ change, not a Plan-local one:
     - The slice then needs no stage-scoped progress (§4), no PD3 extension and no pause state.
       Those come with `PNN` forms after the slice, with the use of an answer, which Spec's stage
       6b needs too.
-    - **For that later pause, recommended:** forms and `clarifications.json` only. Plan is
+    - **For that later pause, decided with it:** forms and `clarifications.json` only. Plan is
       pending while a `P` record is open, and no state is written. A plan published earlier
       stays on disk with its state through the pause; the open `P` record is what stops Tasks and
       approval (24-workflow-state.md:102-105). Republishing the registry leaves Spec's state
@@ -280,7 +283,7 @@ change, not a Plan-local one:
       pending state's view renders (`incomplete_specification.zig:56-59`). The alternative
       writes a pending Plan state last, as Spec's pause does to revoke its completion (ADR
       0017:26-27); that state would have to carry Plan's ledgers.
-  - The alternative keeps `PNN` forms in the slice. It needs PD3 settled before they ship,
+  - Rejected: keeping `PNN` forms in the slice. It needs PD3 settled before they ship,
     progress scoped by stage and the pause above, and it keeps the stranding until answers are
     used.
 - **PD6. State layout.**
@@ -433,11 +436,13 @@ change, not a Plan-local one:
       and neither workflow rewrites a closed form.
     - So acceptance scoped by stage alone fails the run at refresh, and scoping refresh and the
       views as well strands the form. A run that reads a valid closed form has to accept it.
-  - **Recommended:** extend ADR 0025 Decision 1, where the invoking account is the actor, to
-    every stage's forms, accepted by whichever workflow's run reads them, since the registry, its
-    forms and their binding are shared. Scope `cancels` by stage, so that another stage's
-    `cancel` is recorded without ending the run. Extend it to review decisions when approval is
-    built.
+  - **Decided 29 November 2026** (user: "apply the PD3 and PD5 recommendations to PLAN01"):
+    extend ADR 0025 Decision 1, where the invoking account is the actor, to every stage's forms,
+    accepted by whichever workflow's run reads them, since the registry, its forms and their
+    binding are shared. Scope `cancels` by stage, so that another stage's `cancel` is recorded
+    without ending the run. Extend it to review decisions when approval is built. It is built
+    and recorded with the first `PNN` form, after the first slice (PD5), and the Plan ADR
+    (§9 Phase 0) amends ADR 0025 Decision 4 for it.
 
 **Settle during Plan design.**
 
@@ -780,10 +785,11 @@ which PD2 moves to Increment 4.
 
 **Phase 0. Decisions and design.** No code.
 
-- The user settles the blocking decisions: PD1, PD2, PD4 to PD7, PD14 and PD15. The others are
-  settled as the design reaches them: PD9, PD11 to PD13, PD16, PD18 and PD8's staleness
-  question with Phases 1 to 5; the rest of PD8 with Phase 6; PD17 with Phase 8; PD3 with `PNN`
-  forms; PD10 with approval.
+- The user settles the blocking decisions still open: PD1, PD2, PD4, PD6, PD7, PD14 and PD15.
+  PD5 is decided (no `PNN` forms in the first slice). The others are settled as the design
+  reaches them: PD9, PD11 to PD13, PD16, PD18 and PD8's staleness question with Phases 1 to 5;
+  the rest of PD8 with Phase 6; PD17 with Phase 8; PD10 with approval. PD3 is decided and
+  built with the first `PNN` form.
 - One ADR records them with the clauses each amends. The design rewrites Plan's §13 entries
   (design.md:409-411) and writes a Plan feature contract, as F0100 is Spec's.
 - **Proof:** none of its own. Each clause is proven by the phase that builds it.
@@ -927,8 +933,8 @@ forms together with progress scoped by stage (§4), ADR 0025's extension (PD3), 
 and the use of an answer, which Spec's stage 6b also needs. Each row below when its decision is
 revisited.
 
-**First slice.** The recommendations leave out the following; each decision names what it
-amends.
+**First slice.** The recommendations and the PD3 and PD5 decisions leave out the following;
+each decision names what it amends.
 
 | Left out | Decision |
 | --- | --- |

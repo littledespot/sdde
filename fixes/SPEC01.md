@@ -63,12 +63,12 @@ captured schema against the changed one, 10 concurrent replays per arm and case,
 6 set on the accuracy counts, reporting the signals grouping each run drew. The set ran first, then the call-level screen
 ([Z_SPEC01](Z_SPEC01.md) "E7 stage 5 screen"), which settled the schema change.
 
-**Retained runs:** `zig-out/e2e-spec/` keeps the newest twelve runs: set B of 22 November 2026 (`2026-11-22T06-36-44Z`
-to `06-54-55Z`) and the Q26 follow-up's set (`08-35-52Z` to `08-39-02Z`, [Z_SPEC01](Z_SPEC01.md) "Q26 follow-up set").
-A new set removes the oldest runs past twelve (the Q26 sets' directories were removed that way); their evaluations and
-measures stay under `evaluations/`. The current build decodes only `spec-e2e-report/v27` (`report_schema` in
-`test/harness/e2e/contracts.zig`), and these reports carry v25 (§2 rule 12): the measures tool records them as an earlier
-version, unavailable (`measures_cli.zig:171-172`, e2e.md "Retained results"), and their evaluations and measures stand.
+**Retained runs:** `zig-out/e2e-spec/` holds 78 runs, all from 28 November 2026 (`2026-11-28T00-01-26Z` to
+`22-35-52Z`), and every report carries `spec-e2e-report/v27`, the one schema the current build decodes (`report_schema`
+in `test/harness/e2e/contracts.zig:235`). Set B of 22 November 2026 and the Q26 follow-up's set
+([Z_SPEC01](Z_SPEC01.md) "Q26 follow-up set") are gone from it; their evaluations and measures stay under
+`evaluations/`, and those runs' v25 reports (§2 rule 12) were the earlier-version, unavailable case the measures tool
+records (`measures_cli.zig:171-172`, e2e.md "Retained results"). No harness code removes old runs.
 The drift screen's `e2e-call` names no report schema (nothing in `test/harness/call` matches `spec-e2e-report`), so it is
 likely unaffected (not run).
 
