@@ -8,8 +8,7 @@ Part of the [proposed design](../design.md#23-rendering-and-editability-strategy
 - Clarification documents under `clarify/` are controlled input forms: the engine owns their
   filename, identity, question, schema, and revision fields, while the user may change only
   `requestedStatus` and the answer block.
-- Every plan/task/reference artifact remains a read-only review/progress view backed by
-  canonical state.
+- Every plan/task artifact remains a read-only review/progress view backed by canonical state.
 - This prevents display edits from changing execution while still giving the user an explicit
   file-based answer channel.
 
@@ -36,19 +35,15 @@ Renderers own:
 - Renderers have no ambient registry access.
 - Each render/validation action receives the canonical wrapper named by the view plus its exact
   `FileRegistryState`, bound `PassiveLiteralRegistryState`, required bound `ReferenceSnapshot`,
-  exact `WorkflowArtifactRegistry`, and recorded `RendererContract`.
+  exact `WorkflowArtifactRegistry`, and `RendererContract`.
 - `SemanticText` file/source/passive nodes resolve only through those authorities.
-- `GeneratedView.stateBinding` records the relevant
-  plan/file/reference/passive/workflow-artifact registry identities so restart validation cannot
-  accidentally render against a newer global registry.
 
 ### 23.1 Canonical byte contract
 
 - Every canonical-state serializer and generated-view renderer executes under an exact
   `rendererContractVersion`, stored in canonical workflow state and in each `GeneratedView`
-  binding. Not yet implemented: Spec state and views record no renderer version
-  (`specification_state.zig:8-24`); this section's version rules remain the target (SPEC01
-  "Renderer version").
+  binding. Not built: the Spec outputs record no renderer version; this section's version rules
+  remain the target (PLAN01 PD13).
 - `renderer/v1` requires strict UTF-8 with no BOM, NFC-normalized ordinary textual scalars, LF
   line endings, no trailing spaces introduced by the renderer, and exactly one final newline.
 - Tagged `RawSourceScalar`/verbatim values are the underlying text exception: their validated
@@ -62,7 +57,7 @@ Renderers own:
   unambiguous raw-byte occurrence from the current request scope; formatting and
   escaped Markdown cannot create one. Ordinary prose normalizes only after those
   exact spans have become canonical segments. Field roles and lineage remain
-  shared with admission, coverage, repair and stored validation.
+  shared with admission, coverage and repair.
 - Opaque copied file bytes are not rendered or Unicode-normalized; their immutable blob contract
   remains byte-exact.
 
@@ -84,9 +79,9 @@ Renderers own:
   8 November 2026). Readback accepts a backslash before any ASCII punctuation, not only
   before the bytes the renderer escapes; text that escapes more reads back to the same value
   and re-renders differently, which publication's byte comparison rejects. The same table
-  renders `spec.md`, the incomplete `spec.md` and `reference-context.md`. No renderer revision
-  exists to change ([ADR 0036](../decisions/0036-source-quoted-claims.md) Decision 6): a rerun
-  regenerates the views.
+  renders `spec.md` and the incomplete `spec.md`. No renderer revision exists to change
+  ([ADR 0036](../decisions/0036-source-quoted-claims.md) Decision 6): a rerun regenerates the
+  views.
 - A passive literal is emitted as non-link inline code: the delimiter is one backtick longer
   than the longest contiguous run in the value and the fixed CommonMark padding rule is applied.
 - The renderer never emits it as a Markdown link, autolink, HTML anchor, or clickable local
@@ -119,22 +114,17 @@ Renderers own:
   segment and the pair, gets no fence: the pair already delimits it, and it renders as escaped text
   ([ADR 0036](../decisions/0036-source-quoted-claims.md) Decision 6), including a segment
   that ends in the owner's terminal punctuation. Its segment and lineage are unchanged.
-  Code samples render as deterministic fenced blocks in reference context and are excluded
-  from business-specification exact-copy choices.
-- A known span resolves by exact `(kind, NFC bytes)` against the registry bound by the
-  specification.
-- A new user-written filename/path/URI cannot become a model repair or operational path: it
-  requires a new engine-assigned passive ID and occurrence tied to the same authenticated
-  specification acknowledgement, and the registry/acknowledgement/provenance/spec revisions
-  commit together.
-- A rejected or failed allocation is retired.
+  Code samples are excluded from business-specification exact-copy choices.
+- A known span resolves by exact `(kind, NFC bytes)` against the run's registry.
+- A new user-written filename/path/URI cannot become a model repair or operational path.
 
 - A user may edit semantic fields and add, remove, or reorder semantic records, but engine-owned
   headings, status/checklist fields, acceptance-criterion labels/order, and existing ID syntax
   remain protected by validation.
 - Each acceptance criterion must remain an explicit compact `Given`/`When`/`Then` triplet,
   or the `When`/`Then` pair of a criterion that holds no Given
-  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3); the pair
+  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3;
+  [F0100 §5.3](../features/F0100-SpecWorkflow.md#53-acceptance-criterion-rendering)); the pair
   prints no `Given` label and no empty Given, and a `Given` label with no text, a `Then`
   before a `When`, free-form or partially labeled criteria do not normalize into authority.
 - The renderer joins a clause to the next label with ", " unless the clause already ends in
@@ -142,27 +132,24 @@ Renderers own:
   Terminal punctuation is the closed policy of the
   [exact-value boundary owner](../../src/domain/exact_value_boundary.zig), shared with
   exact-value recognition; readback accepts only the separator the renderer derives.
-- Surviving IDs stay attached to their records; an un-ID'd new record receives the next
-  monotonic ID; deleted IDs are not reused.
+- Surviving IDs stay attached to their records.
 - A duplicate, malformed, or reassigned ID blocks with targeted guidance.
 - Formatting is normalized by deterministic rendering, and that normalized spec plus exact
   passive-registry binding is staged with plan-input state so a crash cannot record a different
   planning input.
 
 - Each acceptance-criterion, functional-requirement and entity record shows one engine-rendered
-  source line: the files and merged line ranges its claims cite, from the same trace as
-  `reference-context.md`'s requirement sources (grammar: F0100 §5.6). It is a display, never
-  provenance: readback compares it with the line the projection derives and never mints a
-  binding or a passive literal. A record that cites no source line shows none. No other
-  reference citation is rendered into `spec.md`.
+  source line: the files and merged line ranges its claims cite (grammar: F0100 §5.6). It is a
+  display, never provenance, and never mints a binding or a passive literal. A record that
+  cites no source line shows none. No other reference citation is rendered into `spec.md`.
 - Each entity record also shows one engine-rendered related-statements line between its
   name and its source line: the IDs of the functional requirements, business rules,
   user-visible outcomes and prohibited behaviours that share one of the entity's source
   groups, in document order, joined by `, `
   ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 6). It is
   derived from the groups the entity selected and is no model text. Like the source line
-  it is a display, never provenance: readback compares it with the line the projection
-  derives. An entity that shares a group with no such statement shows none.
+  it is a display, never provenance. An entity that shares a group with no such statement
+  shows none.
 - Each edge case is printed as the Given/When/Then scenario of the acceptance criterion it
   links to, in three lines labelled `- **GIVEN**`, `- **WHEN**` and `- **THEN**` and no other
   label ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 7).
@@ -170,8 +157,8 @@ Renderers own:
   applied between the two texts), then the edge case's own given, so no text's bytes change;
   for a criterion with no Given it is the edge case's own given alone, with no separator;
   `WHEN` and `THEN` are the criterion's When and Then. The copied parts are the criterion's
-  own display, exact-value spans included. The link is the criterion's ID, held in the stored
-  record (§24), and a candidate only when the criterion is of the edge case's records batch
+  own display, exact-value spans included. The link is the criterion's ID, held in the
+  record, and a candidate only when the criterion is of the edge case's records batch
   and shares a claim with it. Like the source line, the copied parts are a display, never
   provenance, and the edge case's own given is its only content. Readback takes the own
   given as the text after the copied Given and the separator, and the first earlier criterion
@@ -183,31 +170,16 @@ Renderers own:
   another criterion's own text still reads back, yet it re-renders differently from the
   projection, so publication's byte comparison rejects it. Every edge case shows its three
   lines.
-- On reparse, the engine joins the persisted `SpecificationProvenanceState` only when the
-  fixed/allocated record key and `BusinessContentIdentity` still equal the entry: ordered
-  literal segment bytes plus self-contained passive `(ID, kind, bytes)` identities for
-  normalized content, or exact token ID plus exact UTF-8 bytes for source-copy content.
-- The containing state's exact registry validator must resolve every passive tuple, but adding
-  an unrelated literal in a later registry revision does not change an existing record identity.
 - Fixed singleton keys come from their protected structural slots; all repeatable records carry
   their rendered ID label.
-- A changed or new record loses inherited provenance and must be re-attributed from the
-  persisted `ReferenceSnapshot`, explicitly marked user-authored through a validated
-  acknowledgement, or blocked when reference support is mandatory; the next
-  passive-registry/provenance/acknowledgement revisions are committed with the normalized
-  spec/plan input.
 - An edit after downstream canonical state exists is caught at the next gate by typed comparison
   with the specification stored in `PlanState`
   ([§24.3](24-workflow-state.md#243-gate-behavior)).
 
-- `reference-context.md`, `plan.md`, `research.md`, `data-model.md`, contract views,
-  `quickstart.md`, and `tasks.md` are never parsed as authoritative execution input.
-- Completed `reference-context.md` renders requirement-keyed claim-to-citation
-  links from validated canonical lineage. Each citation retains its captured
-  reference-state identity, source ID, block and span. Pending views have no
-  generated-record links or source lines.
-- The engine loads their canonical IR, renders the expected bytes, and checks the view for exact
-  equality.
+- `plan.md`, `research.md`, `data-model.md`, contract views, `quickstart.md`, and `tasks.md`
+  are never parsed as authoritative execution input.
+- The engine loads the canonical IR of such a view, renders the expected bytes, and checks the
+  view for exact equality.
 - A modified generated view produces `GENERATED_VIEW_MODIFIED`; the engine may regenerate the
   view from canonical state, but never imports the edit.
 - Review feedback is submitted through the review API/CLI and targeted to IR units.
@@ -217,8 +189,8 @@ Golden tests ensure byte-stable output for the same canonical IR. Where supporte
 - Because plan and task Markdown are projections, copying only those files does not preserve
   executable workflow state.
 - Portability uses an explicit export/import bundle containing schema-versioned canonical
-  reference/plan/task state, approvals when policy permits, and their views; the bundle contains
-  no hashes.
+  plan/task state, approvals when policy permits, and their views; the bundle contains no
+  hashes.
 - A repository may version-control `<paths.workflows>/features/<featureId>/` under an explicit
   policy.
 - CI or a clone without canonical state may validate/display `spec.md`, but cannot execute
@@ -236,8 +208,8 @@ Golden tests ensure byte-stable output for the same canonical IR. Where supporte
   workflows; no workflow may opt out.
 - Existing output files must not cause an append, merge with old output, skip, filename suffix,
   output-exists failure, or separate overwrite approval.
-- Specify therefore overwrites `spec.md` and `reference-context.md`, including prior user edits
-  to `spec.md`; it does not delete and recreate the feature directory.
+- Specify therefore overwrites `spec.md`, including prior user edits to it; it does not delete
+  and recreate the feature directory.
 - Validation and predecessor/review gates still apply before commit. A failed,
   blocked or invalid execution publishes nothing
   ([§12.8.1](12-model-boundary.md#1281-clarification-admission-and-candidate-failure-precedence)),

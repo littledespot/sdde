@@ -2,15 +2,14 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-19
-- **Decision authority:** User decisions, 19 September and 26 November 2026
-- **Amends:** ADR 0009's clarification persistence exception; Design §§3.3.5, 3.3.19–20, 3.3.30, 17, 23.2, 25 and 31; F0100 §5.5.
+- **Decision authority:** User decisions, 19 September and 26 and 30 November 2026
+- **Amends:** ADR 0009's clarification persistence exception; Design §§3.3.5, 3.3.19–20, 3.3.30, 17, 23.2, 24, 25 and 31; F0100 §5.5.
 
 ## Decision
 
 Specify publishes `spec.md` even when specification-owned clarifications remain open.
-This is a validated incomplete projection, never a completed `SpecificationIR` or
-`specified` authority. The workflow ends `needs_user`; Plan and all later stages
-remain blocked.
+This is a validated incomplete projection, never a completed `SpecificationIR`. The
+workflow ends `needs_user`; Plan and all later stages remain blocked.
 
 This applies to a valid `needs_user` outcome, not an execution that fails while
 open forms exist. Unrepaired JSON/schema rejection remains a terminal error under
@@ -22,14 +21,14 @@ defines which findings can establish that pause. Unresolved candidate or review
 failure cannot become `needs_user` merely because another valid question exists.
 
 A clarification pause publishes the complete registered set: incomplete `spec.md`,
-current `reference-context.md`, clarification registry/forms, and a canonical
-`spec_clarification_pending` workflow-state variant. The pending state replaces
-previous completion authority and is written last by the existing shared writer.
-All output, path, captured-input and protected-form checks apply before writing.
-Failure never records successful completion; fresh runs start at `start`.
+the open `clarify/SNN.md` forms and `clarifications.json`, through the existing shared
+writer. The previous `spec.md` is replaced, so it no longer stands as a completed
+specification. All output, path, captured-input and protected-form checks apply before
+writing. A failed write never leaves the run reported successful; fresh runs start at
+`start`.
 
 The incomplete document visibly states its status, displays retained cited business
-requirements and scope constraints from the current validated reference snapshot,
+requirements and scope constraints from the run's validated reference snapshot,
 and links every open Spec clarification to its engine-owned `clarify/SNN.md` form.
 It does not invent missing fields, infer a completed story, assign final requirement
 IDs, render technical claims as business requirements, or resolve conflicts.
@@ -41,18 +40,16 @@ reads it, shows as an engine code span, as in the completed specification, and e
 byte goes through the [§23.1](../contracts/23-rendering.md) escape table. The scan sees the
 reading, not the source: a span that crosses lines shows flattened, and a backtick the source
 left unmatched can pair with one in a later line or run. A claim whose reading has no words, such
-as a heading alone, shows its stored quote as written through that table, so a line is never
+as a heading alone, shows its quote as written through that table, so a line is never
 empty.
 Questions and answers remain in controlled forms. No extra model call is needed to
 make already available business content visible when the source gate pauses before
 generation. Source, generation and residual open-registry pauses all use the same
 projection/publication path.
 
-The pending variant retains current reference evidence, clarification identity/revision
-and open IDs, plus the existing specification ID ledger for future allocation. It
-contains no runner continuation, saved model operation or completion evidence.
-The complete-state schema and validators remain strict; pending cannot be loaded as
-specified or graded as a completed specification. The incomplete Markdown is a view,
+A paused run stores no runner continuation, saved model operation or completion evidence.
+The completed reader stays strict: it rejects the incomplete document, which cannot be
+parsed as a completed specification or graded as one. The incomplete Markdown is a view,
 not an alternative input authority; reruns regenerate it and preserve user-closed forms.
 
 ## Acceptance criteria
@@ -61,11 +58,11 @@ not an alternative input authority; reruns regenerate it and preserve user-close
   question links for arbitrary feature directories and unrelated business domains.
 - Supported business statements survive; technical, conflicting and superseded content
   cannot silently become supported specification content.
-- Pending and specified have distinct closed state variants. Unknown fields, stale
-  clarification/reference bindings, invalid links and attempts to treat pending as
-  completion reject. A completed-to-pending rerun revokes prior completion.
-- Reruns replace all views, retain monotonic specification IDs and protected closed forms,
-  and can converge from pending to specified without resuming a checkpoint.
+- The incomplete document is marked incomplete. Invalid links and attempts to parse it as
+  a completed specification reject. A completed-to-pending rerun replaces the completed
+  `spec.md`.
+- Reruns replace all views, retain protected closed forms, and can converge from
+  pending to complete without resuming a checkpoint.
 - Validate the entire pending output before writes; every write failure remains failure.
 - Existing open forms cannot turn protocol exhaustion or another terminal failure
   into pending publication; rejected model data never supplies the incomplete view.

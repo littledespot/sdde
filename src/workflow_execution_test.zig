@@ -1729,7 +1729,7 @@ test "a step that authorizes a repair key past the execution's population stops 
 
 const actor_lease = @import("domain/actor_authentication_lease.zig");
 const actor_port = @import("ports/actor_authentication.zig");
-const actor_evidence = @import("domain/actor_evidence.zig");
+const actor_observation = @import("domain/actor_observation.zig");
 
 /// An operation that reaches the authentication port under the lease the runner issued for it.
 const AuthenticatingOperation = struct {
@@ -1755,7 +1755,7 @@ const AuthenticatingOperation = struct {
         }
     }
 
-    fn observe(_: *actor_port.Context, _: std.mem.Allocator) actor_port.Error!actor_evidence.Observation {
+    fn observe(_: *actor_port.Context, _: std.mem.Allocator) actor_port.Error!actor_observation.Observation {
         return .{ .provider = .os_account, .actor_id = "tester", .assurance = .invoking_account, .run_id = "RUN-1", .occurred_at = "2026-01-01T00:00:00Z".* };
     }
 };

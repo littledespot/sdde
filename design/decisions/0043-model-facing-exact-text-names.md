@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-26
-- **Decision authority:** User decision, 26 October 2026.
+- **Decision authority:** User decisions, 26 October and 30 November 2026.
 - **Amends:** [ADR 0013](0013-workflow-input-reuse.md) (the model-facing name of the
   deduplicated exact-value collection), the Spec prompts and schemas that name the term,
   and F0100.
@@ -14,7 +14,7 @@
    or returns, `preserved_token` becomes `exact_text` and `preserved_tokens` becomes
    `exact_texts`. The reason: a model repeated the engine term in a published story.
 2. **Internal names don't change.** Native Zig types, action IDs, native operation IDs,
-   stored state and canonical records keep their names. Only model-facing projection
+   and canonical records keep their names. Only model-facing projection
    and packet types name the collection `exact_texts`. The content kind maps at the
    model-facing codec: a union may declare `model_tags`, and the declared name is then
    the only one the codec emits or accepts for that variant. There is no alias or dual
@@ -24,7 +24,7 @@
 
 ## Consequences
 
-- **Persistence.** No specification or state version changes.
+- **Persistence.** No specification version changes.
 - **Harness.** The exact-value harness reads the packet key only from retained
   captures made before this change, such as the frozen exact-value recognition corpus,
   so those historical readers keep the old key and say so. Current captures supply

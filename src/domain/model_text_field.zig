@@ -149,8 +149,10 @@ fn allowed(node: *const schema.Node, field: policy.Field) bool {
     };
 }
 /// A native binding resolved against its actual selected wire-text leaf.
-/// Paths borrow the supplied bindings; insertion choices come from that leaf.
-pub const ActiveBinding = struct { field: policy.Field, path: []const Step, insertions: policy.Insertions };
+/// Paths borrow the supplied bindings; insertion choices and presence come from that
+/// leaf: it is optional only where every place the selected schema declares it leaves
+/// its own property optional.
+pub const ActiveBinding = struct { field: policy.Field, path: []const Step, insertions: policy.Insertions, presence: policy.Presence };
 pub const Projection = struct { root: *const schema.Node, active: []const ActiveBinding };
 pub fn project(a: std.mem.Allocator, root: *const schema.Node, bindings: []const Binding, require_complete: bool) Error!Projection {
     if (!valid(bindings)) return error.InvalidModelResultSchema;
@@ -158,13 +160,16 @@ pub fn project(a: std.mem.Allocator, root: *const schema.Node, bindings: []const
     defer path.deinit(a);
     var active: std.ArrayList(ActiveBinding) = .empty;
     errdefer active.deinit(a);
-    const selected = try walk(a, root, bindings, require_complete, &path, &active);
+    const selected = try walk(a, root, bindings, require_complete, .required, &path, &active);
     return .{ .root = selected, .active = try active.toOwnedSlice(a) };
 }
 pub fn activeBindings(a: std.mem.Allocator, root: *const schema.Node, bindings: []const Binding) Error![]const ActiveBinding {
     return (try project(a, root, bindings, false)).active;
 }
-fn walk(a: std.mem.Allocator, node: *const schema.Node, bindings: []const Binding, complete: bool, path: *std.ArrayList(Step), active: *std.ArrayList(ActiveBinding)) Error!*const schema.Node {
+/// `presence` is what the schema position of `node` gives it: an object property's own
+/// declaration, passed unchanged through the alternatives of that property. An array's
+/// items and the root are present wherever they are written.
+fn walk(a: std.mem.Allocator, node: *const schema.Node, bindings: []const Binding, complete: bool, presence: policy.Presence, path: *std.ArrayList(Step), active: *std.ArrayList(ActiveBinding)) Error!*const schema.Node {
     const before = path.items.len;
     defer path.shrinkRetainingCapacity(before);
     if (schema.discriminator(node)) |tag| try path.append(a, .{ .variant = tag });
@@ -182,10 +187,12 @@ fn walk(a: std.mem.Allocator, node: *const schema.Node, bindings: []const Bindin
         for (active.items) |*prior| {
             if (samePath(prior.path, field.path)) {
                 inline for (std.meta.tags(policy.Insertion)) |kind| if (insertions.contains(kind)) prior.insertions.insert(kind);
+                // Another place that requires the field keeps the rule that owes text there.
+                if (presence == .required) prior.presence = .required;
                 return selected;
             }
         }
-        try active.append(a, .{ .field = field.field, .path = field.path, .insertions = insertions });
+        try active.append(a, .{ .field = field.field, .path = field.path, .insertions = insertions, .presence = presence });
         return selected;
     }
     const copy = try a.create(schema.Node);
@@ -195,18 +202,18 @@ fn walk(a: std.mem.Allocator, node: *const schema.Node, bindings: []const Bindin
             const values = try a.dupe(schema.Property, properties);
             for (values) |*property| {
                 try path.append(a, .{ .property = property.name });
-                property.schema = try walk(a, property.schema, bindings, complete, path, active);
+                property.schema = try walk(a, property.schema, bindings, complete, if (property.required) .required else .optional, path, active);
                 _ = path.pop();
             }
             copy.* = .{ .object = values };
         },
         .array => |array| {
             try path.append(a, .items);
-            copy.array.items = try walk(a, array.items, bindings, complete, path, active);
+            copy.array.items = try walk(a, array.items, bindings, complete, .required, path, active);
         },
         .one_of => |variants| {
             const values = try a.alloc(*const schema.Node, variants.len);
-            for (variants, values) |variant, *value| value.* = try walk(a, variant, bindings, complete, path, active);
+            for (variants, values) |variant, *value| value.* = try walk(a, variant, bindings, complete, presence, path, active);
             copy.* = .{ .one_of = values };
         },
         else => {},

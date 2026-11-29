@@ -20,11 +20,12 @@ Representative codes include:
 - model response: `MISSING_FINAL_TEXT`;
 - model-exchange capture: `MODEL_CAPTURE_PERSISTENCE_FAILURE` and the other
   `MODEL_CAPTURE_*` failures;
-- feature logging: `LOG_LOCK_TIMEOUT`, `LOG_SINK_FAILURE`, `LOG_SEGMENT_LIMIT_EXHAUSTED`.
+- feature logging: the closed `LOG_*` codes of
+  [F0002 §6.4](../features/F0002-LogService.md#64-proof-of-concept-policy-constants).
 
-A runner rejection names its tag and, for `authority`, one closed reason, which is its
-diagnostic on every surface and so never reduces to `failed`. When a later failure
-replaces an earlier one, the run keeps the earlier rejection beside the terminal one
+A runner rejection names its tag and its diagnostic, so an `authority` rejection never
+reduces to `failed` ([§6](06-pipeline-nodes.md#runner-rejection-reasons)). When a later
+failure replaces an earlier one, the run keeps the earlier rejection beside the terminal one
 ([§27](27-observability.md#complete-execution-evidence)).
 
 The run report and the CLI carry the last model call's typed provider failure as

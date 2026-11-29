@@ -4,19 +4,13 @@ Part of [design §13](../../design.md#13-action-catalogue). Action names define 
 boundaries under [§6](../06-pipeline-nodes.md). Results remain execution-local until
 whole-workflow publication; [§25](../25-publication.md) and the clarification exception apply.
 
-One entry per registered reference operation, in workflow order: owner, data keys, side
-effect, responsibility and typed rejections. Entries marked "Proposed, no code" are
-responsibilities another document names and no code implements yet; §16 owns the
-reference contract.
+[§16](../16-reference-ingestion.md) owns the reference contract.
 
 The reference selector's normalization, validation and directory inspection are steps 4 to 6 of
 `prepare-inputs` ([13.2](13-02-invocation-stage-gates.md#prepareinputsaction-prepare-inputs)).
-
-[ADR 0031](../../decisions/0031-stage-actions.md) made the fourteen former preparation
-operations the internal steps of two stage actions, with `compile-naming-policy`
-([13.1](13-01-bootstrap-configuration.md)) staying a separate step between them. The Specify
-workflow runs `prepare-reference-evidence`, `compile-naming-policy`, then
-`prepare-reference-tokens`.
+The Specify workflow then runs the stage actions `prepare-reference-evidence` and
+`prepare-reference-tokens` ([ADR 0031](../../decisions/0031-stage-actions.md)) with
+`compile-naming-policy` ([13.1](13-01-bootstrap-configuration.md)) between them.
 
 ## `PrepareReferenceEvidenceAction` (`prepare-reference-evidence`)
 
@@ -29,36 +23,35 @@ workflow runs `prepare-reference-evidence`, `compile-naming-policy`, then
 - **Outcomes:** `ok`, `failed`. Each internal step's success continues to the next and every
   failure ends the stage with the step's own error, recorded as `step_id` in the failed action's
   event ([§27](../27-observability.md)). It checks the runtime between steps.
-- **Does:** Runs these functions in order. Each keeps its former action's responsibility, input,
-  output and rejection rules; intermediates are function-local values.
+- **Does:** Runs these functions in order; intermediates are function-local values.
   1. `inventorySources`: enumerates the selected directory. Rejects errors of
      `reference_corpus_source.Error`.
   2. `validateInventory`: checks the raw entries against the entry-count, depth and duration
-     limits, with Unicode normalization and case folding; any failure is
-     `InvalidReferenceInventory`.
+     limits ([§16.1](../16-reference-ingestion.md#161-reader-contract)), with Unicode
+     normalization and case folding; any failure is `InvalidReferenceInventory`.
   3. `captureSources`: captures each inventoried entry. Rejects errors of
      `reference_corpus_source.Error`.
   4. `decodeMarkdown`: decodes each captured entry, recording directories, blocked entries and
      decoder failures per entry, and totals the decoded bytes. Rejects only allocation failure: an
      unsupported, malformed or over-budget entry is recorded as that entry's `blocked` result
      (`unsupported_media`, `malformed_text`, `decoded_budget`), and the step still succeeds.
+     Malformed text includes C1 control characters (U+0080–U+009F) and DEL, through the
+     typed-text scalar rule ([ADR 0036](../../decisions/0036-source-quoted-claims.md)
+     Consequences).
   5. `validateAccounting`: requires the decoded and captured entries to match the inventory one for
      one within the entry limit, then totals source and decoded bytes into the accepted
-     documents. An entry that was observed as a symlink, a special file or an unreadable one, or
-     that the capturer or the decoder blocked, fails with the error of its own `Failure`
-     (`ReferenceSymlink`, `ReferenceSpecialFile`, `ReferenceUnreadable`, `ReferenceSourceSize`,
-     `ReferenceSourceBudget`, `ReferenceSourceCapture`, `ReferenceUnsupportedMedia`,
-     `ReferenceMalformedText`, `ReferenceDecodedBudget`), so the source fails at ingestion with a
-     typed reason (ADR 0036). The capturer blocks an entry it observed as no file, so an entry
-     observed as a symlink, a special file or an unreadable one that was captured anyway, and any
-     other mismatch of the books, rejects `InvalidReferenceAccounting`. The stage's diagnostic names
-     the first entry that fails with its own `Failure` by its display path, for the CLI (the
-     directory's project-relative path and the entry's normalized path from the validated
-     inventory, never a symlink target); a path longer than 512 bytes names none
-     ([ADR 0031](../../decisions/0031-stage-actions.md), [§8](../08-diagnostics-evidence.md)).
+     documents. An entry observed as a symlink, a special file or unreadable, or blocked by the
+     capturer or the decoder, fails with the error of its own `Failure` (one of the nine
+     entry-level `Reference…` errors [§8](../08-diagnostics-evidence.md) lists), a typed failure
+     at ingestion. The capturer blocks every entry it observed as no file, so such an entry
+     captured anyway, and any other accounting mismatch, rejects `InvalidReferenceAccounting`.
+     The stage's diagnostic names the first entry that fails with its own `Failure` by its
+     display path, the directory's project-relative path and the entry's normalized path from
+     the validated inventory, which §8 presents ([ADR 0031](../../decisions/0031-stage-actions.md)).
   6. `assignIdentities`: numbers sources in document order and maps each provisional source and
-     block to its canonical ID under a fresh reference-state ID. It is the only step that draws
-     system entropy, through its own port. Rejects errors of `reference_evidence.Error` and
+     block to its canonical ID under a fresh reference-state ID, a 128-bit system-random namespace
+     formatted `reference-<hex>`. It is the only step that draws system entropy, through its own
+     port, and an entropy failure fails it. Rejects errors of `reference_evidence.Error` and
      `reference_state_identity.Error`.
   7. `buildChunks`: makes one chunk per source block, numbered in source and block order, under the
      `source_blocks_v1` partition. Rejects errors of `reference_evidence.Error`.
@@ -75,15 +68,14 @@ workflow runs `prepare-reference-evidence`, `compile-naming-policy`, then
 - **Ports:** the Unicode text services (normalizer, case folder and lexical classifier, one port
   family) only; the binding is capability free.
 - **Outcomes:** `ok`, `failed`, as above; it checks the runtime between steps.
-- **Does:** Runs these functions in order. Each keeps its former action's responsibility, input,
-  output and rejection rules; intermediates are function-local values.
+- **Does:** Runs these functions in order; intermediates are function-local values.
   1. `buildGrammar`: builds the superset path-token grammar from the compiled naming policy, the
      toolchain and the inputs. Rejects errors of `path_token_grammar.Error`, including
      `StaleNamingPolicy` for a policy compiled from another toolchain.
   2. `scanLiterals`: collects passive-literal candidates from source bodies in source, block and
      byte order; source names stay citation metadata. Rejects errors of `passive_literals.Error`.
-  3. `assignLiterals`: assigns the candidates their identities. Rejects errors of
-     `passive_literals.Error`.
+  3. `assignLiterals`: assigns the candidates source-ordered identities, one per distinct
+     `(kind, NFC bytes)`. Rejects errors of `passive_literals.Error`.
   4. `validateLiterals`: re-scans the captured inputs through the same detector, so candidate
      bytes or supplied IDs can neither add an occurrence nor drop source coverage. Rejects errors
      of `passive_literals.Error`.
@@ -118,7 +110,10 @@ workflow runs `prepare-reference-evidence`, `compile-naming-policy`, then
 - **Owner:** [`src/actions/reference/construct_forced_token_classifications.zig`](../../../src/actions/reference/construct_forced_token_classifications.zig)
 - **Parameters:** required `source-part` and `native-composition-part` (the composition parts it reads and fills).
 - **Reads:** `json_composition`, `structured_token_candidates`, `citable_reference_inputs` · **Writes:** replaces `json_composition` · **Side effect:** `none`
-- **Does:** Construct only decisions forced by the admitted extraction outcome.
+- **Does:** Construct only decisions forced by the admitted extraction outcome: every candidate
+  `irrelevant` for `no_feature_claim`, or the empty collection for a chunk with no candidates,
+  filling the native part and returning `ok`. Otherwise it returns `more`, and the
+  classifications request follows.
 - **Rejects:** `InvalidReferenceExtraction` and the rest of `json_composition_runtime.Error`, `reference_extraction.Error`
 
 ## `BuildReferenceExtractionResultsAction` (`build-reference-extraction-results`)
@@ -201,7 +196,7 @@ merges) are variants of the generic repair operations, specified once in
 
 - **Owner:** [`src/actions/reference/validate_reference_extraction_accounting.zig`](../../../src/actions/reference/validate_reference_extraction_accounting.zig)
 - **Reads:** `citable_reference_inputs`, `preserved_token_identities`, `reference_extraction_ledger` · **Writes:** `accounted_reference_extraction` · **Side effect:** `none`
-- **Does:** Checks that the ledger covers every chunk of the current state once, with its claims, citations, tokens and selections accounted for.
+- **Does:** Checks that the ledger covers every chunk of the current state once, with its claims, citations, tokens and selections accounted for; returns `blocked` when any chunk is blocked, otherwise `ok`.
 - **Rejects:** `InvalidReferenceExtraction`, `InvalidStructuredTokens` and the rest of `reference_extraction.Error`
 
 ## `BuildReferenceReconciliationItemsAction` (`build-reference-reconciliation-items`)
@@ -258,7 +253,7 @@ merges) are variants of the generic repair operations, specified once in
 
 - **Owner:** [`src/actions/reference/check_reference_summary_reuse.zig`](../../../src/actions/reference/check_reference_summary_reuse.zig)
 - **Reads:** `reference_reconciliation_input`, `citable_reference_inputs`, `reference_passive_literals` · **Writes:** nothing · **Side effect:** `none`
-- **Does:** Prove that a non-final, nonempty partition contains exactly one current validated child with unchanged membership and dependencies under §16.4.
+- **Does:** Prove that a non-final, nonempty partition contains exactly one current validated child with unchanged membership and dependencies under §16.4; returns `ok` when it does, otherwise `more` for the model path.
 - **Rejects:** errors of `reference_reconciliation.Error`
 
 ## `ReuseReferenceReconciliationSummaryAction` (`reuse-reference-reconciliation-summary`)
@@ -289,18 +284,11 @@ merges) are variants of the generic repair operations, specified once in
 - **Does:** Decodes the response and projects it into a summary or global proposal according to the input's purpose.
 - **Rejects:** `InvalidReferenceReconciliation` and the rest of `reference_reconciliation.Error`
 
-## `RenderReferenceContextAction` (`render-reference-context`)
-
-- **Owner:** [`src/actions/reference/render_reference_context.zig`](../../../src/actions/reference/render_reference_context.zig)
-- **Reads:** `specification_publication_state` · **Writes:** `rendered_reference_context` · **Side effect:** `none`
-- **Does:** Render the sidecar using snapshot-owned source labels/locations and inert registered display literals only.
-- **Rejects:** errors of `reference_context.Error`, `specification_projection.Error`
-
 ## `ValidateReferenceReconciliationCompletenessAction` (`validate-reference-reconciliation-completeness`)
 
 - **Owner:** [`src/actions/reference/validate_reference_reconciliation_completeness.zig`](../../../src/actions/reference/validate_reference_reconciliation_completeness.zig)
 - **Reads:** `answered_reference_reconciliation_records` · **Writes:** `accounted_reference_reconciliation` · **Side effect:** `none`
-- **Does:** Revalidates the partition history and requires the global result to follow the last partition with one disposition per item.
+- **Does:** Revalidates the partition history and requires the global result to follow the last partition with one disposition per item; returns `blocked` when any conflict remains, otherwise `ok`.
 - **Rejects:** `InvalidReferenceReconciliation` and the rest of `reference_reconciliation.Error`
 
 ## `ApplyClarificationAnswersAction` (`apply-clarification-answers`)
@@ -310,13 +298,14 @@ merges) are variants of the generic repair operations, specified once in
 - **Does:** Resolves the choices of the `resolved_by_user` Specify forms that offered one option for each claim of a reference
   conflict, and applies each to the validated reconciliation: the chosen claim is retained and given a signal, the other claims of
   the conflict are superseded by it and the conflict is dropped, so the result is an ordinary reconciliation that every later
-  reader and the persisted snapshot's validation accept ([ADR 0025](../../decisions/0025-clarification-answer-authentication.md),
+  reader and the snapshot's validation accept ([ADR 0025](../../decisions/0025-clarification-answer-authentication.md),
   "The answer to a conflict"). It records the chosen claims, which the snapshot keeps as `answer_retained`, and, for each
   conflict an answer drops, the subject of that conflict's form with the answer that decided it, which the clarification
   refresh reads to close a form still open (execution-local; the snapshot does not carry it). Which conflicts an
   answer applies to, including one that shares a claim with another, is that
-  ADR's "What it applies to"; a choice is matched by the conflict's subject, so an answer whose option no claim offers any
-  more, an answer of another kind and an answer to any other gap apply nothing. With no choice it returns the records
+  ADR's "What it applies to"; a choice is matched by the conflict's subject and by its option's key and label, so an answer
+  whose option no claim offers any more or offers under another quotation, a key two claims carry, an answer of another
+  kind and an answer to any other gap apply nothing. With no choice it returns the records
   unchanged.
 - **Rejects:** `InvalidClarificationInput` for a resolved conflict form whose answer is not one of its options or has no
   response, and `InvalidReferenceReconciliation` for a conflict whose subject or claims the evidence does not hold.
@@ -417,7 +406,7 @@ merges) are variants of the generic repair operations, specified once in
 
 - **Owner:** [`src/actions/reference/collect_reference_signals_candidate.zig`](../../../src/actions/reference/collect_reference_signals_candidate.zig)
 - **Reads:** `validated_reference_dispositions`, `model_request_identity_ledger`, `prepared_model_request`, `model_input_packet`, `model_payload_schema_result` · **Writes:** replaces `parsed_reference_reconciliation`; invalidates `validated_reference_dispositions` · **Side effect:** `none`
-- **Does:** Collects the signals response; a prior phase other than signals is `InvalidReferenceReconciliation`. When the dispositions declare no conflict group, it leaves the phase `complete`, so no conflicts request follows (the conflicts answer is the empty collection and nothing else, [ADR 0022](../../decisions/0022-native-reference-phase-handoffs.md) "Forced conflicts answer").
+- **Does:** Collects the signals response; a prior phase other than signals is `InvalidReferenceReconciliation`. When the dispositions declare no conflict group, it leaves the phase `complete`, so no conflicts request follows ([§16.4](../16-reference-ingestion.md#164-semantic-extraction-flow) step 10).
 - **Rejects:** `InvalidReferenceReconciliation` and the rest of `reference_reconciliation.Error`
 
 ## `CollectReferenceConflictsCandidateAction` (`collect-reference-conflicts-candidate`)
@@ -434,14 +423,6 @@ Named by [§16](../16-reference-ingestion.md); no operation implements them yet.
 ## `ReconcileReferenceConflictSubjectSetsAction`
 
 Proposed, no code: Deterministically merge-join the full keys into `P ∩ C`, `P ∖ C`, and `C ∖ P`. ([§16](../16-reference-ingestion.md)).
-
-## `BuildFreshReferenceConflictCorrespondenceAction`
-
-Proposed, no code: Compare options only inside the already established equal-key pair. ([§16](../16-reference-ingestion.md)).
-
-## `BuildResolvedSourceConflictAction`
-
-Proposed, no code: Apply one user decision while retaining its decision ID. ([§16](../16-reference-ingestion.md)).
 
 ## `ValidateReferenceFeedbackTargetAction`
 

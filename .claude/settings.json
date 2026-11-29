@@ -99,6 +99,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/live-e2e-approval.py check",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [

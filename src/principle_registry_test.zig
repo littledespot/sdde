@@ -35,7 +35,7 @@ test "semantic inventory accounts for the exact mechanical exclusion and rejects
     try std.testing.expectError(error.InvalidPrincipleRegistry, r.classify(a, .{ .root = root, .entries = &.{ file("toolchain.yaml", 2, 0), file("a.md", 3, 0), file("b.md", 3, 0) } }, normalizer, folder));
     inline for (.{ .symlink, .special, .unreadable }) |tag| try std.testing.expectError(error.InvalidPrincipleRegistry, r.classify(a, .{ .root = root, .entries = &.{ file("toolchain.yaml", 2, 0), .{ .raw_path = "other.md", .observation = @unionInit(@import("domain/source_inventory.zig").Observation, @tagName(tag), {}) } } }, normalizer, folder));
 }
-test "principle chunks cover every captured byte and a changed source renews its identities" {
+test "principle chunks cover every captured byte and every run numbers them afresh" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -47,15 +47,14 @@ test "principle chunks cover every captured byte and a changed source renews its
     try std.testing.expectEqualStrings(prose, bytes.items);
     // Mid-line splits are covered: a chunk can start after the first column.
     try std.testing.expect(registry.chunks[1].span.start.column > 1);
-    const captures = [_]r.Capture{.{ .entry = 1, .bytes = prose }};
-    const same = try r.build(a, .{ .inventory = registry.inventory, .sources = &captures }, registry);
-    try std.testing.expectEqualDeep(registry.id, same.id);
+    // A registry carries no earlier run's identities: the same inventory over other text numbers its sources and chunks from
+    // the start, as the first did.
     const changed_text = try a.dupe(u8, prose);
     changed_text[0] = '!';
-    const changed = try r.build(a, .{ .inventory = registry.inventory, .sources = &.{.{ .entry = 1, .bytes = changed_text }} }, registry);
-    try std.testing.expectEqual(registry.id.revision + 1, changed.id.revision);
-    try std.testing.expect(changed.sources[0].id.ordinal >= registry.next_source);
-    try std.testing.expect(changed.chunks[0].id.ordinal >= registry.next_chunk);
+    const changed = try r.build(a, .{ .inventory = registry.inventory, .sources = &.{.{ .entry = 1, .bytes = changed_text }} });
+    try std.testing.expectEqualDeep(registry.id, changed.id);
+    try std.testing.expectEqual(registry.sources[0].id.ordinal, changed.sources[0].id.ordinal);
+    try std.testing.expectEqual(registry.chunks[0].id.ordinal, changed.chunks[0].id.ordinal);
     var missing = registry;
     missing.chunks = missing.chunks[1..];
     try std.testing.expectError(error.InvalidPrincipleRegistry, r.validate(missing));

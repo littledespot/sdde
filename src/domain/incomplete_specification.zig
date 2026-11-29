@@ -5,18 +5,14 @@ const c = @import("clarification_inputs.zig");
 const snapshot = @import("reference_snapshot.zig");
 const state = @import("specification_state.zig");
 pub const State = struct {
-    schema: []const u8,
     feature: @import("feature_identity.zig").FeatureId,
-    revision: u64,
-    stage: enum { spec_clarification_pending } = .spec_clarification_pending,
     reference: snapshot.Snapshot,
-    id_ledger: @import("specification_identity.zig").Ledger,
     clarification: struct { state_ordinal: u64, revision: u64 },
     open_clarifications: []const c.Id,
 };
 pub const Error = state.Error || c.Error || error{InvalidIncompleteSpecification};
 
-pub fn build(a: std.mem.Allocator, prior: state.Prior, reference: snapshot.Snapshot, clarifications: c.ValidatedState, contracts: ?state.ContractSource, normalizer: state.Normalizer) Error!State {
+pub fn build(a: std.mem.Allocator, reference: snapshot.Snapshot, clarifications: c.ValidatedState, contracts: ?state.ContractSource, normalizer: state.Normalizer) Error!State {
     const value = clarifications.value orelse return error.InvalidIncompleteSpecification;
     const feature = reference.inputs.corpus.feature_id;
     _ = try c.validate(.{ .value = value }, feature);
@@ -26,11 +22,8 @@ pub fn build(a: std.mem.Allocator, prior: state.Prior, reference: snapshot.Snaps
         if (id.stage == .spec and record.status == .open) try open.append(a, id);
     }
     const result: State = .{
-        .schema = state.schema,
         .feature = feature,
-        .revision = try state.nextRevision(prior),
         .reference = reference,
-        .id_ledger = prior.ledger(),
         .clarification = .{ .state_ordinal = value.state_ordinal, .revision = value.revision },
         .open_clarifications = try open.toOwnedSlice(a),
     };
@@ -39,8 +32,7 @@ pub fn build(a: std.mem.Allocator, prior: state.Prior, reference: snapshot.Snaps
 }
 
 pub fn validate(a: std.mem.Allocator, value: State, feature: @import("feature_identity.zig").FeatureId, contracts: ?state.ContractSource, normalizer: state.Normalizer) Error!void {
-    if (!std.mem.eql(u8, value.schema, state.schema) or value.revision == 0 or
-        !std.mem.eql(u8, value.feature.bytes, feature.bytes) or
+    if (!std.mem.eql(u8, value.feature.bytes, feature.bytes) or
         !std.mem.eql(u8, value.reference.inputs.corpus.feature_id.bytes, feature.bytes) or
         value.clarification.state_ordinal == 0 or value.clarification.revision == 0 or
         value.open_clarifications.len == 0 or value.open_clarifications.len > 99) return error.InvalidIncompleteSpecification;
@@ -49,7 +41,6 @@ pub fn validate(a: std.mem.Allocator, value: State, feature: @import("feature_id
         if (id.stage != .spec or id.ordinal <= previous or id.ordinal > 99) return error.InvalidIncompleteSpecification;
         previous = id.ordinal;
     }
-    for (value.id_ledger.next) |next| if (next == 0) return error.InvalidIncompleteSpecification;
     try state.validateReference(a, value.reference, contracts, normalizer);
 }
 

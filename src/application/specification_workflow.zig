@@ -14,9 +14,8 @@ pub const session_schema = values.schema(.specification_generation_session, owne
 pub const raw_schema = values.schema(.raw_specification_unit, owned.Value, 1, null).captured();
 pub const parsed_schema = values.schema(.parsed_specification_unit, owned.Value, 1, null).captured();
 pub const checked_schema = values.schema(.validated_specification_unit, owned.Value, 1, null).captured();
-pub const ids_schema = values.schema(.specification_id_ledger, @import("../domain/specification_identity.zig").Ledger, 1, @sizeOf(@import("../domain/specification_identity.zig").Ledger));
 pub const coverage_schema = values.schema(.specification_coverage, owned.Value, 1, null).captured();
-pub const schemas = [_]data.Schema{ session_schema, raw_schema, parsed_schema, checked_schema, ids_schema, coverage_schema };
+pub const schemas = [_]data.Schema{ session_schema, raw_schema, parsed_schema, checked_schema, coverage_schema };
 
 pub const SourceReadiness = struct {
     pub const outcome_association: @import("../domain/workflow_outcome_association.zig").Descriptor = .{ .observe = .{ .kind = .authority, .subject = .accounted_reference_reconciliation, .evidence = .accounted_reference_reconciliation } };
@@ -65,8 +64,7 @@ pub const Initialize = struct {
             owner.rejection = error.InvalidRequiredAuthority;
             return publish(self.allocator, session_schema, owner, .blocked);
         };
-        const prior = owned.read(&input.step.data, @import("specification_publication_workflow.zig").prior_schema, .prior_state) catch |operation_error| return operation_error;
-        const result = self.action.execute(owner.arena.allocator(), feature.feature_id, try readContext(&input.step.data), prior) catch |operation_error| return operation_error;
+        const result = self.action.execute(owner.arena.allocator(), feature.feature_id, try readContext(&input.step.data)) catch |operation_error| return operation_error;
         owner.payload = switch (result) {
             .ready => |current| .{ .session = current },
             .blocked => |gap| .{ .binding_rejected = gap },
@@ -210,14 +208,11 @@ pub const Assemble = struct {
         errdefer authority.destroy(owner);
         const current = try readSession(&input.step.data);
         const links = try @import("scenario_link_workflow.zig").resolved(owner.arena.allocator(), &input.step.data, current);
-        const assigned = self.action.execute(owner.arena.allocator(), current, try readContext(&input.step.data), links) catch |operation_error| return operation_error;
-        owner.payload = .{ .content = assigned.content };
+        const content = self.action.execute(owner.arena.allocator(), current, try readContext(&input.step.data), links) catch |operation_error| return operation_error;
+        owner.payload = .{ .content = content };
         var delta: pipeline.NodeDelta = .{};
-        const ids = values.create(self.allocator, ids_schema, @import("../domain/specification_identity.zig").Ledger, assigned.ledger) catch |operation_error| return operation_error;
-        errdefer values.destroy(ids);
         const schema = @import("required_authority_workflow.zig").content_schema;
         delta.data_writes[@intFromEnum(schema.key)] = values.adopt(self.allocator, schema, authority.Value, authority.Owner, owner, authority.view, authority.destroy, null) catch |operation_error| return operation_error;
-        delta.data_writes[@intFromEnum(ids_schema.key)] = ids;
         return .{ .outcome = .ok, .delta = delta };
     }
 };

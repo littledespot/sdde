@@ -13,7 +13,7 @@ test {
     _ = @import("typed_text_test.zig");
     _ = @import("feature_directory_test.zig");
     _ = @import("clarification_inputs_test.zig");
-    _ = @import("actor_evidence_test.zig");
+    _ = @import("clarification_authentication_test.zig");
     _ = @import("domain/actor_authentication_lease.zig");
     _ = @import("input_preparation_test.zig");
     _ = @import("reference_preparation_test.zig");

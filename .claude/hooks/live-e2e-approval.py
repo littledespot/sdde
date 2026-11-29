@@ -13,6 +13,11 @@ consume (from guard-bash.sh): exits 0 and counts one run only for exactly
 `./scripts/e2e-spec.sh --case <path>` from the repository root, with a run of that path
 remaining; otherwise exits 1, and the guard asks.
 
+check (PreToolUse on Skill): denies a live-e2e Skill call whose arguments name no runs, and says
+which case forms are valid, so the user is never asked to confirm a call that would record no
+approval and leave every launcher run to prompt. A valid call prints nothing: the skill's ask rule
+still puts it to the user.
+
 record prints nothing, because UserPromptSubmit output would enter the conversation.
 """
 import fcntl
@@ -142,12 +147,35 @@ def replace(hook, approval):
         if typed:
             arguments = typed[1] or ""
     elif hook.get("hook_event_name") == "PostToolUse" and hook.get("tool_name") == "Skill":
-        tool_input = hook.get("tool_input")
-        if isinstance(tool_input, dict) and tool_input.get("skill") == "live-e2e":
-            arguments = tool_input.get("args") or ""
+        arguments = live_arguments(hook)
     runs = parse(arguments) if isinstance(arguments, str) else None
     if runs:
         save(approval, runs)
+
+
+def live_arguments(hook):
+    """The argument string of a live-e2e Skill call, or None for any other call."""
+    tool_input = hook.get("tool_input")
+    if isinstance(tool_input, dict) and tool_input.get("skill") == "live-e2e":
+        return tool_input.get("args") or ""
+    return None
+
+
+def check(hook):
+    arguments = live_arguments(hook)
+    if arguments is None or parse(arguments):
+        return
+    reason = (
+        "These /live-e2e arguments name no runs the approval hook can record, so confirming them "
+        "would approve nothing and every launcher run would still prompt. Each case is one of the "
+        "workflow.case.json paths below, or a name equal to one directory name of exactly one of "
+        "them (with or without its wf-NNN- prefix), optionally with --repeat <n> and --no-evaluate. "
+        "Invoke the skill again with the case paths. Case paths: "
+        + ", ".join(sorted(case_paths())))
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason}}))
 
 
 def consume(hook, approval):
@@ -196,6 +224,8 @@ def main():
     approval = os.path.join(APPROVALS, session)
     if mode == "record":
         record(hook, approval)
+    elif mode == "check":
+        check(hook)
     elif mode == "consume":
         sys.exit(0 if consume(hook, approval) else 1)
     else:

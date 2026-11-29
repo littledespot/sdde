@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-26
-- **Decision authority:** User decisions, 26 September to 17 October 2026.
+- **Decision authority:** User decisions, 26 September to 17 October and 30 November 2026.
 - **Amends:** Design §§7.1, 12.2, 16.3, 17.3, 22.4, 23.1 and 24.1.
 - **Amended by:** [ADR 0023](0023-advisory-post-generation-review.md),
   [ADR 0024](0024-native-exact-token-authority.md),
@@ -66,12 +66,12 @@ obligation-bearing fields contribute mechanical exact coverage; incidental entit
 names and prohibited exact roles cannot satisfy it.
 
 One policy governs response admission, generation, protocol correction, authorized
-repair, canonical progress comparison, coverage, rendering and stored validation.
+repair, canonical progress comparison, coverage, rendering and publication validation.
 Recognition precedes normalization and repair comparison; exact old-value,
 revision, dependency, effective-evidence and sibling bounds remain unchanged.
-Canonical readback validates occurrence bindings and recomputes lineage; it never
+Candidate validation checks occurrence bindings and recomputes lineage; it never
 uses request logs, model-wire conversion or a matching display substring to repair
-missing stored authority.
+missing authority.
 
 ## Composition and coverage
 
@@ -83,7 +83,7 @@ in successfully validated obligation-bearing fields satisfy behavioral exact-cop
 coverage. An incidental entity-name occurrence cannot discharge that duty.
 The descriptive fields in the inventory's second row carry no exact-copy occurrence,
 nor does the engine's title (ADR 0048). The policy is shared across generation, correction,
-repair and stored readback; it is not another model role classifier or support
+repair and candidate validation; it is not another model role classifier or support
 decision. Wire syntax embedded in prose never creates an occurrence and follows
 the source-aware protocol rule.
 
@@ -168,7 +168,7 @@ Value-only repair retains its group association and original explicit and
 effective evidence bounds. Changing authored group membership requires separately
 authorized authored-unit rebuilding; no such permission exists. Unresolved
 association defects block without being rerouted to an upstream producer.
-Readback validates captured groups and recomputes lineage. There is no
+Candidate validation checks captured groups and recomputes lineage. There is no
 second provenance store.
 
 ## Authored associations
@@ -193,8 +193,8 @@ The captured group's occurrence identity is the association authority; claim lis
 and citations are checked native projections. General `Selection` and `Provenance`
 remain unchanged for source-only diagnostics and other authorized uses. Equal
 claim membership or equal displayed bytes cannot substitute for an occurrence.
-Readback resolves the current captured groups and rejects inconsistent projections;
-it never repairs corrupt stored authority with a fresh union.
+Candidate validation resolves the current captured groups and rejects inconsistent
+projections; it never repairs a corrupt association with a fresh union.
 
 Protocol correction retains the selected initial schema, offered catalogue,
 ancestry and existing allowance. Value-only repairs return their unchanged compact
@@ -249,20 +249,19 @@ findings compare with derived `L`; negative/loss evidence retains its distinct
 rules. The engine derives citations only from explicit selections and exact
 handles, never chooses semantic support or adds citations to satisfy a review.
 
-## Persistence and readback
+## Candidate validation
 
-Completed and clarification-pending specification state share one version and reject
-earlier versions without migration, dual reader or fallback. State persists no review
-evidence (ADR 0023). Completed readback resolves handles from the captured ledger,
-recomputes lineage and rejects inconsistent lineage or coverage projections. Pending state keeps its reference and clarification contract and
-never fabricates completed attributed content. Changed reference or contract
-authority invalidates dependent state through the existing runner and stage gates.
+Only the published `spec.md` persists; no specification state is stored. Before
+publication, candidate validation resolves handles from the captured ledger, recomputes
+lineage and rejects inconsistent lineage or coverage projections. The candidate holds no
+review evidence (ADR 0023). A clarification pause never fabricates completed attributed
+content.
 
 Native-bound preservation comparisons derive attribution under §22.1; collection
-and readback reconstruct the same bindings, keep finding and comparison origins
+and validation reconstruct the same bindings, keep finding and comparison origins
 distinct and reject mismatched derived locations. Invalid-content evidence keeps
 its nullable source authority gap under §12. Fixed repair cannot derive support
 from dispatch order or expand an association to remedy an aggregate gap. Native
 request descriptions (ADR 0019) retain the immutable
-exact-occurrence scope; they are evidence, never readback or continuation
+exact-occurrence scope; they are evidence, never continuation
 authority.

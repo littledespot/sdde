@@ -1,6 +1,6 @@
 const std = @import("std");
 const pipeline = @import("../../domain/pipeline.zig");
-const evidence = @import("../../domain/actor_evidence.zig");
+const actor = @import("../../domain/actor_observation.zig");
 const authentication = @import("../../domain/clarification_authentication.zig");
 
 /// Joins the observation of the form just authenticated to the progress and advances the loop's iteration. The
@@ -15,7 +15,7 @@ pub const Action = struct {
         .invalidates = &.{.actor_observation},
         .side_effect = .none,
     };
-    pub fn execute(_: Action, allocator: std.mem.Allocator, progress: authentication.Progress, observation: evidence.Observation) authentication.Error!authentication.Progress {
+    pub fn execute(_: Action, allocator: std.mem.Allocator, progress: authentication.Progress, observation: actor.Observation) authentication.Error!authentication.Progress {
         return authentication.advance(allocator, progress, observation);
     }
 };

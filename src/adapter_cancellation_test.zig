@@ -48,12 +48,11 @@ const Fixture = struct {
         port.capability = registry.featureDirectoryRead();
         self.prior = try port.inspect(a, .{ .feature_id = .{ .bytes = feature_id }, .project_relative_path = feature_path });
         self.paths = try artifacts.resolveFeaturePaths(a, registry.featureArtifactRoots(), self.prior.selector);
-        // The files each reader captures: a clarification form and state, the workflow state, references,
-        // principles and the toolchain documents.
+        // The files each reader captures: a clarification form and state, references, principles and the toolchain
+        // documents.
         const form = clarification.Id{ .stage = .spec, .ordinal = 1 };
         try self.write(self.paths.get(.clarification_forms).project_relative, &form.filename(), "form\n");
         try self.write(std.fs.path.dirname(self.paths.get(.clarification_state).project_relative).?, std.fs.path.basename(self.paths.get(.clarification_state).project_relative), "state\n");
-        try self.write(std.fs.path.dirname(self.paths.get(.workflow_state).project_relative).?, std.fs.path.basename(self.paths.get(.workflow_state).project_relative), "workflow state\n");
         try self.write("references/docs", "one.md", "# One\n\nA reference.\n");
         try self.write("references/docs/nested", "two.md", "# Two\n\nAnother reference.\n");
         try self.write("principles", "first.md", "# First principle\n");
@@ -106,9 +105,6 @@ fn captureFeatureInputs(fixture: *const Fixture, io: std.Io) anyerror!void {
     inputs.capability = fixture.bootstrap().featureInputRead();
     const captured = try inputs.capture(arena.allocator(), fixture.prior, fixture.paths);
     try std.testing.expect(captured.state != null and captured.forms.len == 1);
-    var state = adapter.workflowStateCapturer();
-    state.capability = fixture.bootstrap().featureInputRead();
-    try std.testing.expect((try state.capture(arena.allocator(), fixture.prior, fixture.paths)) != null);
 }
 
 fn captureReferences(fixture: *const Fixture, io: std.Io) anyerror!void {

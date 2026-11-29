@@ -18,13 +18,3 @@ pub fn business(w: *std.Io.Writer, value: snapshot.Snapshot, content: text.Busin
         .passive => |reference| try passive(w, value, reference.passive_literal_id),
     };
 }
-pub fn semantic(w: *std.Io.Writer, value: snapshot.Snapshot, content: text.ReferenceSemanticText) Error!void {
-    for (content.nodes) |node| switch (node) {
-        .literal => |literal| try markdown.literal(w, literal.value, .inline_text),
-        .passive => |reference| try passive(w, value, reference.passive_literal_id),
-        .source => |reference| {
-            if (reference.source_id.ordinal == 0 or reference.source_id.ordinal > value.inputs.corpus.sources.len) return error.InvalidReferenceSnapshot;
-            try markdown.code(w, value.inputs.corpus.sources[reference.source_id.ordinal - 1].path.bytes);
-        },
-    };
-}

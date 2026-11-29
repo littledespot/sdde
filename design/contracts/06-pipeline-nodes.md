@@ -4,8 +4,8 @@ Part of the [proposed design](../design.md#6-common-action-and-orchestrator-cont
 [accepted ADRs](../design.md#32-accepted-and-deferred-implementation-choices).
 
 - Every action **and** every orchestrator conforms to the same runtime contract. An
-  [ADR 0032](../decisions/0032-engine-routines.md) engine routine (implemented for startup, provider bootstrap and feature logging) is not
-  a node and does not.
+  [ADR 0032](../decisions/0032-engine-routines.md) engine routine
+  ([§5.2](05-architecture.md#52-dependency-direction)) is not a node and does not.
 - There is one envelope, one result vocabulary, and one dependency declaration mechanism across
   the engine.
 - Zig has no built-in interface construct, so the implementation must encode this contract with
@@ -23,7 +23,7 @@ Part of the [proposed design](../design.md#6-common-action-and-orchestrator-cont
 
 [View the Capability-free node runtime sample](../code.md#node-runtime).
 
-It exposes no filesystem, model, parser, renderer, validator, state, clock, logger, command, node-runner, or service-locator capability. Narrow operational ports are constructor dependencies of actions only; an ADR 0032 engine routine (implemented for startup, provider bootstrap and feature logging) receives them as typed parameters, one port per step function. The outer pipeline runner records timing and telemetry around `execute`; nodes do not receive a telemetry adapter.
+It exposes no filesystem, model, parser, renderer, validator, state, clock, logger, command, node-runner, or service-locator capability. Narrow operational ports are constructor dependencies of actions only; an engine routine receives them as typed parameters, one port per step function. The outer pipeline runner records timing and telemetry around `execute`; nodes do not receive a telemetry adapter.
 
 The common contract makes data dependencies explicit:
 
@@ -35,7 +35,7 @@ The common contract makes data dependencies explicit:
   compiler; an orchestrator cannot hide a child's capability or claim a narrower effect.
 - Its internal child-only keys are not exposed outside the composition boundary.
 
-Keys are tags of the engine's one closed, unversioned `DataKey` enum, for example `workflow_definition_registry`, `reference_snapshot`, `validated_specification_unit` and `specification_publication_state`; never ad hoc strings inside actions. The value schema the operation registry registers for a key carries its type and version.
+Keys are tags of the engine's one closed, unversioned `DataKey` enum, for example `workflow_definition_registry`, `reference_snapshot`, `validated_specification_unit` and `prepared_workflow_output`; never ad hoc strings inside actions. The value schema the operation registry registers for a key carries its type and version.
 
 `PipelineEnvelope` is immutable and identical for all nodes:
 
@@ -83,9 +83,8 @@ Keys are tags of the engine's one closed, unversioned `DataKey` enum, for exampl
   no logging-only `DataKey`s, and sanitized prompt records never persist in workflow state or
   become model context.
 - Business nodes use `PipelineNode` and return all intermediate values
-  through validated `NodeDelta`s. Under [ADR 0031](../decisions/0031-stage-actions.md),
-  values passed between a stage action's internal functions are function-local;
-  only its stage-edge outputs are node values.
+  through validated `NodeDelta`s; a stage action's internal values are function-local
+  ([§6.1](#61-action-rules)).
 - `NodeRuntime` exposes no sink, filesystem, or direct logger capability.
 
 - An `invalid` outcome is not an operational error.
@@ -95,7 +94,7 @@ Keys are tags of the engine's one closed, unversioned `DataKey` enum, for exampl
 - `blocked` and `failed` are never sent to an LLM repair loop unless the diagnostic explicitly
   declares that model repair is valid.
 
-The pipeline runner validates node contracts before execution, applies immutable deltas after a successful node, and refuses a chain with missing inputs, undeclared writes, incompatible schema versions, duplicate producers, or invalid side-effect ordering. An orchestrator schedules nodes; the runner performs contract/data plumbing.
+The pipeline runner validates node contracts before execution, applies each accepted immutable delta, whatever its declared outcome, and refuses a chain with missing inputs, undeclared writes, incompatible schema versions, duplicate producers, or invalid side-effect ordering. An orchestrator schedules nodes; the runner performs contract/data plumbing.
 
 The registered `workflow_publication` effect ends execution. The shared compiled
 graph validator and registry admission enforce the publication-terminal rule in
@@ -151,7 +150,7 @@ prerequisite snapshots; arbitrary derived packets do not establish scope.
 A retained native blocked-authorization result, with its exact current retained
 inputs (read before the same step's own invalidations), may reclassify its associated invalid rejection
 as blocked, without clearing that subject or its repair key. Neither disposition
-allows an unrelated, failed, cancelled or needs-user outcome to be relabelled.
+allows an unrelated, `failed`, `cancelled` or `needs_user` outcome to be relabelled.
 Incomplete publication requires current native clarification evidence carried into
 the exact prepared output; matching `needs_user` tags do not grant writer access.
 The runner rechecks cancellation immediately before invoking the binding,
@@ -212,10 +211,15 @@ population, never a shared one.
 
 #### Execution-local information stack
 
-Configured response composition (ADR 0016) uses this same envelope; there is no
-second registry or workflow action. Each selected workflow execution owns
-a fresh stack. Steps, compiled subgraphs and retries share it; a new invocation
-starts empty, including after `needs_user` (ADR 0009).
+Configured JSON composition ([ADR 0016](../decisions/0016-configured-json-response-composition.md))
+uses this same envelope; there is no second registry or workflow action. Configured JSON
+schemas define no native pipeline keys: sealed registered values retain the compiled parts,
+current dependencies and real producer origins. Assembly proposes one candidate delta, which
+the runner alone applies; that candidate-installation delta also retires staging, whose
+immutable owners remain only as candidate evidence and cannot overwrite later native repairs.
+
+Each selected workflow execution owns a fresh stack. Steps, compiled subgraphs and retries
+share it; a new invocation starts empty, including after `needs_user` (ADR 0009).
 
 - Native schemas explicitly select execution-history retention independently of
   `current`/`captured`/`execution_control` dependency semantics. Unselected values
@@ -237,14 +241,6 @@ starts empty, including after `needs_user` (ADR 0009).
   There is no persistence, replay of effects, checkpoint or cross-execution cache.
 
 ### 6.1 Action rules
-
-[ADR 0016](../decisions/0016-configured-json-response-composition.md) places
-generic JSON composition within this same envelope. Configured JSON
-schemas do not define native pipeline keys: sealed registered values retain the
-compiled parts, current dependencies and real producer origins. Assembly proposes
-one candidate delta; the runner alone applies it. Staging is retired in the
-candidate-installation delta; its immutable owners remain retained only as candidate
-evidence and cannot overwrite later native repairs.
 
 Every action must:
 
@@ -272,9 +268,13 @@ steps that routes no outcome. The ADR fixes its contract fields: side effect `no
 `independent`, no retry authority and no model binding.
 
 - Its internal steps are typed functions. Each has one responsibility and takes at most one
-  port parameter. `execute` takes the capability-free `NodeRuntime`, only calls them in order
+  port parameter; the Unicode text services of `ports/unicode_normalizer.zig` count as one
+  port family. `execute` takes the capability-free `NodeRuntime`, only calls them in order
   with a cancellation check between them, and calls no port itself. No internal function
   takes the `Action` value or a multi-port struct.
+- Values passed between internal functions are function-local, not `DataKey`s; only its
+  stage-edge outputs are node values. A function that turns a candidate value into a validated
+  one returns a distinct validated type that the next function requires.
 - Read versus parse applies to those functions: a function that reads does not parse.
 - The other three splits above are unaffected, because a stage action never invokes a model,
   writes or publishes.
@@ -309,8 +309,8 @@ Every orchestrator must:
   model request as an ADR 0005 kernel responsibility. A fixed, capability-free kernel
   orchestrator implements the registered `request-model` operation, with each request stage's
   action as a runner-owned child binding (these are not ADR 0031 stage actions).
-  ADR 0030 narrowly amends the previous rule for it: its child graph may contain exactly two
-  retries, the request's protocol correction, bounded by the step's declared `retry-limit`, and
+  ADR 0030 narrowly amends the previous rule for it: its child graph may contain two retries
+  only, the request's protocol correction, bounded by the step's declared `retry-limit`, and
   [ADR 0039](../decisions/0039-configured-temperatures-and-runaway-resend.md)'s runaway re-send,
   one per attempt and outside `retry-limit`. It still cannot conceal workflow transitions, repair
   policy, slot or resource selection, or a domain stage. Each stage keeps its own narrow ports,
@@ -323,16 +323,15 @@ Every orchestrator must:
   outside an allowlist of contracts, outcomes, envelopes, loop controls, and child-node
   bindings.
 - Orchestrator modules cannot import infrastructure or domain-operation adapters.
-- For [ADR 0032](../decisions/0032-engine-routines.md) engine routines (implemented for startup, provider bootstrap and feature logging),
-  the tests also check:
+- For [ADR 0032](../decisions/0032-engine-routines.md) engine routines, the tests also check:
   - a `*_routine.zig` imports only domain and port modules, never adapters or `std.Io`;
   - no step takes two ports, the port set, a capability bag, `anytype` or `anyopaque`;
   - the entry function calls no port method;
-  - no `*anyopaque` child-binding context remains for a converted sequence.
+  - no `*anyopaque` child-binding context remains for a converted sequence;
+  - only the callers [§5.2](05-architecture.md#52-dependency-direction) names import a
+    `*_routine.zig`, and the logging lifecycle only a logging one.
 
 ### 6.3 Reordering and composition rules
-
-The internal steps of an [ADR 0031](../decisions/0031-stage-actions.md) stage action can't be reorganized from YAML; changing them changes the stage action.
 
 Actions and orchestrators can be reorganized without changing their implementation when their contracts remain satisfiable:
 
@@ -364,5 +363,6 @@ Actions and orchestrators can be reorganized without changing their implementati
 
 This enables, for example, swapping one filename validator implementation,
 moving source parsing earlier, or composing a declared semantic-review step
-without changing adjacent operations. Typed keys keep information passing
-simple while preserving testability and preventing hidden state.
+without changing adjacent operations. The internal steps of an
+[ADR 0031](../decisions/0031-stage-actions.md) stage action can't be reorganized from YAML;
+changing them changes the stage action.

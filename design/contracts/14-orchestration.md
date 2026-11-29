@@ -15,11 +15,11 @@ An orchestrator “contains” children through composition. It does not contain
 - The YAML `on` mapping alone selects that successor.
 - Whole-stage `Specify`, `Plan`, `Tasks`, and `Implement` orchestrators are prohibited because
   they would duplicate and hide the compiled workflow graph.
-- Only the engine kernel identified by ADR 0005, including the sections explicitly marked
-  startup, cleanup, or instrumentation-internal, is not callable from YAML.
-- [ADR 0030](../decisions/0030-engine-owned-model-request.md) adds the
-  stage sequence of one model request to that kernel. The `request-model` step is selected by
-  `use` and its successors by `on`; its stages are not.
+- Only engine-kernel work ([ADR 0005](../decisions/0005-workflow-defined-operations.md)) is
+  not callable from YAML. It includes the [ADR 0032](../decisions/0032-engine-routines.md)
+  engine routines and [ADR 0030](../decisions/0030-engine-owned-model-request.md)'s stage
+  sequence of one model request ([§6.2](06-pipeline-nodes.md#62-orchestrator-rules)): the
+  `request-model` step is selected by `use` and its successors by `on`; its stages are not.
 
 ### 14.0 `WorkflowEngineOrchestrator`
 
@@ -39,9 +39,10 @@ workflow without branching on workflow names:
    validated `WorkflowId`;
 4. receive from the runner the selected graph's bound registered operations;
 5. invoke the fixed provider-bootstrap engine routine through its runner-owned
-   binding; it prepares provider authority only when the selected compiled graph
-   requires it ([ADR 0004](../decisions/0004-model-provider-bootstrap.md),
-   ADR 0032);
+   binding; its requirement step inspects only the selected graph's compiled model-binding
+   requirements and provider-call capability, and its provider-file steps run only when
+   those require it ([ADR 0004](../decisions/0004-model-provider-bootstrap.md),
+   ADR 0032, [§15](15-bootstrap.md));
 6. invoke the selected graph's registered capability-free invocation-contract
    node through its runner-owned binding to validate the remaining arguments
    and produce the typed run context;
@@ -55,24 +56,21 @@ workflow without branching on workflow names:
   a node directly, inspect domain data, or receive any operation port.
 - Unknown workflow IDs, missing operation bindings, unhandled outcomes, invalid graphs, and
   capability-policy failures stop before the selected graph runs.
-- The runner remains the sole node invocation and delta-application owner.
-- The runner also owns execution allowance and finite-iteration state. It starts
-  with the compiled retry-derived allowance and adds one graph traversal only
-  after an accepted finite cursor advancement commits with its delta under
-  [§6.3](06-pipeline-nodes.md#63-reordering-and-composition-rules). The orchestrator
-  neither inspects population data nor chooses an implicit loop successor.
+- The runner remains the sole node invocation and delta-application owner. It also owns the
+  execution allowance and finite-iteration state, starting from the compiled retry-derived
+  allowance ([§6.3](06-pipeline-nodes.md#63-reordering-and-composition-rules) item 8). The
+  orchestrator neither inspects population data nor chooses an implicit loop successor.
 
 - An invocation operation has one responsibility: turn the preserved workflow-specific arguments
   into that workflow's validated typed run context.
-- It may be a capability-free orchestrator over runner-bound parse and validation actions.
-- For `specify`, those children are `ParseSpecifyInvocationAction` and
-  `ValidateSpecifyArgumentsAction`; neither action receives the invocation contract itself or
-  invokes the other.
-- Under [ADR 0032](../decisions/0032-engine-routines.md) (not yet implemented for the Specify invocation), the `specify`
-  invocation operation becomes an [ADR 0031](../decisions/0031-stage-actions.md) stage action
-  with side effect `none`. Parse and validate become its two internal functions, in that order.
-  It is still named by the definition's `invoke:` field, not a graph step. The engine still runs
-  it through its binding before the graph starts and reads its `ok` or `failed` outcome.
+- It may be a capability-free orchestrator over runner-bound parse and validation actions,
+  neither of which receives the invocation contract itself or invokes the other.
+- It may instead be an [ADR 0031](../decisions/0031-stage-actions.md) stage action
+  ([ADR 0032](../decisions/0032-engine-routines.md)). Such a stage action is named by the
+  definition's `invoke:` field, not a graph step, and has no `on` map; the engine runs it
+  through its binding before the graph starts and reads its `ok` or `failed` outcome.
+- [13.2](actions/13-02-invocation-stage-gates.md) catalogues the `specify` invocation
+  operation.
 
 ### 14.1 Model-operation composition
 
@@ -82,9 +80,9 @@ workflow without branching on workflow names:
   workflow.
 - Each step returns only its registered typed outcomes.
 - The YAML graph declares every branch, including clarification, retry, repair, failure, and
-  cancellation. Under [ADR 0030](../decisions/0030-engine-owned-model-request.md)
-  (implemented), model invocation is one `request-model` step, and its protocol correction runs
-  inside that step under its declared `retry-limit`.
+  cancellation. Under [ADR 0030](../decisions/0030-engine-owned-model-request.md), model
+  invocation is one `request-model` step, and its protocol correction runs inside that step
+  under its declared `retry-limit`.
 - Every retry-capable operation instance declares its own bounded limit, which the compiler
   binds to monotonic accounting and which no transition cycle can bypass.
 - The workflow execution's total-token budget comes from the project configuration
@@ -96,9 +94,7 @@ successor and every cycle still requires the existing monotonic bound. No policy
 may admit `end.more`; it grants no acceptance, gate or completion authority.
 
 Native iteration may instead use the registered finite-population and cursor
-contract in §6.3. The runner requires current scope/progress generations and exact
-forward advancement; initialization cannot cycle without an independent retry
-guard. This introduces no retry parameter, model allowance or hidden transition.
+contract of [§6.3](06-pipeline-nodes.md#63-reordering-and-composition-rules) item 8.
 
 Configured JSON part composition is specified once in
 [ADR 0016](../decisions/0016-configured-json-response-composition.md). It reuses
@@ -109,9 +105,8 @@ The 1,024-step ceiling (ADR 0016) preserves visible detailed operations and
 independent retry identities; there is no hidden dispatcher. Extraction uses this
 shared implementation. Under ADR 0030, each part call site is one
 `request-model` step with its `composition-part`; its retry identity stays independent.
-Under [ADR 0031](../decisions/0031-stage-actions.md), deterministic operations that a stage
-action absorbs are no longer visible operations: the nine toolchain operations are the internal
-steps of `prepare-toolchain`.
+Steps an [ADR 0031](../decisions/0031-stage-actions.md) stage action absorbs are its internal
+functions, not visible operations.
 
 ### 14.2 `StageGateOrchestrator`
 
@@ -123,7 +118,7 @@ For the selected initial SDD workflow's predecessor gate it:
 4. invokes the registered predecessor validators;
 5. invokes `CompareSpecificationIRAction` wherever the stage or fresh-invocation validation matrix requires the current normalized spec to equal the exact specification stored in `PlanState` (and records typed changed-record evidence when it does not);
 6. loads/validates the current clarification registry and invokes `ValidateClarificationStageGateAction` for the requested stage;
-7. invokes `ValidateWorkflowMetadataAction` for each metadata invariant, such as whether a reference view is expected;
+7. invokes `ValidateWorkflowMetadataAction` for each metadata invariant;
 8. invokes `AuthorityReconciliationOrchestrator` over the complete requested-stage gate projection and continues only from `all_resolved`;
 9. returns the typed predecessor context or stops.
 
@@ -148,17 +143,16 @@ The persisted stage status is advisory until these current artifacts pass. This 
 
 ### 14.4 Atomic-repair operation
 
-- The YAML-selected repair operation invokes ordering and selection, then
-  `CreateRepairAuthorizationAction`; the runner applies
-  native progress and operation/defect accounting under [§22.7](22-repair.md#227-repair-retry-limit-and-escalation).
-- It performs one authorized repair attempt and returns its typed result.
+- Under [ADR 0033](../decisions/0033-generic-repair-operations.md), one atomic repair is a
+  sequence of YAML steps: `authorize-repair` (which orders and selects the engine-chosen unit
+  and binds its authorization), `build-repair-input`, `request-model` (ADR 0030, which takes
+  no `owner`), `parse-repair` and `merge-repair`. The four repair operations each take the
+  route's `owner`.
+- The sequence performs one authorized repair attempt and returns its typed result; the runner
+  applies native progress and operation/defect accounting under
+  [§22.7](22-repair.md#227-repair-retry-limit-and-escalation).
 - A further attempt, candidate validation, clarification, or terminal outcome is a YAML
   transition, not an internal successor choice.
-- Under [ADR 0033](../decisions/0033-generic-repair-operations.md) (implemented), this
-  repair operation is a sequence of YAML steps: `authorize-repair`, `build-repair-input`,
-  `request-model` (ADR 0030, which takes no `owner`), `parse-repair` and `merge-repair`.
-  The four repair operations each take the route's `owner`. The ordering and selection
-  above run inside `authorize-repair`. It is still one authorized attempt.
 
 ### 14.5 User-review operation
 
@@ -192,19 +186,19 @@ In non-interactive use, approval must arrive through an explicit API/CLI approva
 > [ADR 0030](../decisions/0030-engine-owned-model-request.md) change;
 > the rules below apply to the `request-model` step's correction stage.
 
-- This YAML-selected operation handles decoding/schema rejection and the approved
-  missing-final-answer case under [§22.6](22-repair.md#226-unparseable-output).
-- Its correction stage prepares correction content. Runner-owned bindings then reuse
-  ordinary attempt and token accounting, provider invocation, observation validation and
-  response admission (decoding and schema validation are one admission stage).
+- The correction stage handles decoding/schema rejection and the approved
+  missing-final-answer case under [§22.6](22-repair.md#226-unparseable-output). It prepares
+  correction content; runner-owned bindings then reuse ordinary attempt and token accounting,
+  provider invocation, observation validation and response admission (decoding and schema
+  validation are one admission stage).
 - [Explicit error guidance](22-repair.md#2262-explicit-error-guidance) changes
-  request preparation, not orchestration authority. The orchestrator follows typed
+  request preparation, not orchestration authority. The kernel orchestrator follows typed
   outcomes; it neither derives explanations nor compares rejection evidence.
 - A missing or invalid trusted call association fails closed; it is not malformed model content
   eligible for protocol repair.
-- The operation returns a typed result and cannot invoke candidate/semantic validators, choose
-  another retry, or call `MergeAtomicRepairAction` because no authorized pointer exists.
-- The YAML graph declares any further bounded retry transition.
+- The stage cannot invoke candidate/semantic validators or reach `merge-repair`, because no
+  repair authorization exists. The runner owns every retry count; exhausting the step's
+  `retry-limit` is a terminal runner rejection, not a YAML outcome (ADR 0030).
 
 ### 14.7 `ClarificationLifecycleOrchestrator`
 
@@ -237,8 +231,8 @@ In non-interactive use, approval must arrive through an explicit API/CLI approva
   open answer region; a deferral takes no authentication and records nothing.
 - Old submissions become stale.
 - Resolved/cancelled forms expose no submittable region.
-- A valid cancel ends the run `cancelled` and publishes the clarification state and its actor evidence
-  only; an unresolved need ends `needs_user`.
+- A valid cancel ends the run `cancelled` and publishes the clarification forms and the
+  clarification state only; an unresolved need ends `needs_user`.
 
 The orchestrator branches only on typed child results; §23.2 owns write-time
 protection and §25 owns publication failure.
@@ -251,9 +245,9 @@ abandoned execution's resources.
 
 ### 14.9 Feature-logging failure report
 
-The runtime logging lifecycle reports a feature-sink failure once, through the failure engine routine ([ADR 0032](../decisions/0032-engine-routines.md)): it formats the bounded emergency diagnostic and writes it once. A cancellation under the feature log is no sink failure: it is not reported, emits no emergency diagnostic and ends the run `cancelled` after the lock is released ("Cancellation mapping"). The report follows each logging routine's own stop, after its lock is released, and the failure the lifecycle returns abandons the run fail-closed. It performs no transaction stabilization or recovery, has no sink/filesystem capability beyond its one emergency port, and is excluded from logging observation.
+The feature-logging sequences in §§14.9–14.10 (persist, prepare, close, retention, prior-run finalization and failure) are [ADR 0032](../decisions/0032-engine-routines.md) engine routines, called as [§5.2](05-architecture.md#52-dependency-direction) states. Every lock is released on every path.
 
-The feature-logging sequences in §§14.9–14.10 are typed engine routines (persist, prepare, close, retention, prior-run finalization and failure) that the runtime logging lifecycle calls, and that composition's `Assembly.fail` calls for the failure routine alone when no lifecycle is active. The emergency diagnostic stays exactly once, non-recursive and unobserved, and every lock is released on every path.
+The runtime logging lifecycle reports a feature-sink failure once, after the failing routine's own stop and lock release, through the failure routine: it formats the bounded emergency diagnostic and writes it exactly once, never recursively, and the write is excluded from logging observation. The failure routine performs no transaction stabilization or recovery and has no sink or filesystem capability beyond its one emergency port. The failure the lifecycle returns abandons the run fail-closed. A cancellation under the feature log is no sink failure: it is not reported, emits no emergency diagnostic and ends the run `cancelled` after the lock is released (ADR 0032 "Cancellation mapping").
 
 ### 14.10 Logging policy per run and restart
 
@@ -266,24 +260,14 @@ The feature-logging sequences in §§14.9–14.10 are typed engine routines (per
 
 - A process restart deliberately creates a fresh `runId`; it never pretends to resume or
   activate the crashed run's in-memory transition.
-- Prior-run history is found from the fixed event/prompt collection paths of the validated
-  `WorkflowArtifactRegistry`. The current run's activation runs first, so the current binding,
-  its sink and the active logger exist before any prior run is touched.
-- Discovery scans/validates all bounded prior-run binding groups, resolves each historical policy
-  solely through its `segment_header` control row's policy identity
-  ([ADR 0026](../decisions/0026-header-identity-log-retention.md)), and processes groups in
-  deterministic `(runId, bindingId, stream rank)` order. A failure blocks the run.
-- For each active prior tail whose last segment has a complete header row, the prior-run
-  finalization routine acquires that prior run's own stream lock, proves under it that the group
-  still ends in an active tail, recovers the tail by truncating it to its last complete row,
-  writes one `segment_trailer` stamped with the trusted clock's reading, proves the group
-  closed, and releases the lock. A tail torn before its header row was complete has no identity
-  to close and is left whole. A closed-only group is never written.
-- Retention follows, so a finalized group is pruned like any closed one once its own close time
-  passes the retention period. Finalization and retention precede `run.started`.
-- Thus crash recovery needs no durable run-local transition pointer, and neither a current
-  binding nor a dual-binding capability is misapplied to a historical run. A prior run's active
-  tail is crashed by assumption: concurrent runs of one feature are unsupported.
+- Each run handles prior-run logs in this order
+  ([ADR 0026](../decisions/0026-header-identity-log-retention.md)): its own activation, so the
+  current binding, its sink and the active logger exist before any prior run is touched; prior-run
+  discovery; prior-run finalization; retention; then `run.started`.
+  [13.9](actions/13-09-logging.md#prior-run-finalization-routine) owns discovery and
+  finalization.
+- Crash recovery therefore needs no durable run-local transition pointer, and neither a current
+  binding nor a dual-binding capability is applied to a historical run.
 
 ### 14.11 Implementation workflow composition
 
@@ -328,12 +312,13 @@ The feature-logging sequences in §§14.9–14.10 are typed engine routines (per
 
 - A fully resolved ledger yields only validation evidence for the current candidate/gate.
 - Any non-success entry prevents generation continuation or commit.
-- For a same-stage gap, the generic need-builder action constructs the registered typed need and
-  then enters `ClarificationLifecycleOrchestrator`; an earlier-owner gap enters the Section 24.5
-  invalidation/rework route; an unregistered or administratively owned gap blocks.
+- The gate returns its typed outcome and YAML routes it: a same-stage gap to the generic
+  need-builder action, which constructs the registered typed need, and then to the
+  clarification lifecycle (§14.7); an earlier-owner gap to the §24.5 invalidation/rework
+  route. An unregistered or administratively owned gap blocks.
 - Only a gate whose gaps are all `clarification_required` reaches the need builder; an
   upstream-rework or administrative-block entry blocks the gate first
-  (`required_authority.zig:276`). The builder converts every such gap in one run: one
+  (`required_authority.reconcile`). The builder converts every such gap in one run: one
   registered typed need per stage and structural subject, owned by its requirement's registered
   owner stage (user decision, 9 November 2026). Gaps of one stage over one subject, such as two
   signals over one line, are one need that asks each of their questions and binds the union of
@@ -341,8 +326,9 @@ The feature-logging sequences in §§14.9–14.10 are typed engine routines (per
   refresh opens or updates one form per need, keyed by its structural subject, and rejects two
   needs with the same stage and subject. A conflict's need is a selection among its claims; the engine applies the chosen
   claim to the reconciliation before the ledger is built (ADR 0025, "The answer to a conflict"), so an answered conflict raises
-  no gap and a rerun rebuilds the ledger from the sources and the answers.
-- No gap is treated as resolved or omitted; a rerun rebuilds the ledger from current authority.
+  no gap.
+- No gap is treated as resolved or omitted; a rerun rebuilds the ledger from current authority,
+  including the sources and accepted answers.
 - The complete reference-conflict set transition keeps its separate snapshot-consistency
   contract, which requires atomic set equality.
 

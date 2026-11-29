@@ -73,7 +73,7 @@ pub const Error = @import("pipeline_data.zig").ValueError ||
     @import("feature_directory.zig").Error ||
     @import("reference_selector.zig").Error ||
     @import("clarification_refresh.zig").Error ||
-    @import("actor_evidence.zig").Error ||
+    @import("clarification_acceptance.zig").Error ||
     @import("json_composition_runtime.zig").Error ||
     @import("model_request_handoff.zig").Error ||
     @import("model_attempt_accounting.zig").Error ||

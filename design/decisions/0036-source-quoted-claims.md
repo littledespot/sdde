@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-25
-- **Decision authority:** User decisions, 25 October to 26 November 2026.
+- **Decision authority:** User decisions, 25 October to 30 November 2026.
 - **Amends:** §§12.2, 12.7, 16.3, 16.4, 22, 22.6 and 23.1; the §13 reference action
   catalogue; [F0100](../features/F0100-SpecWorkflow.md) §§3.7–3.8;
   [text-field composition](../contracts/text-field-composition.md);
@@ -48,7 +48,7 @@ native checks unable to tell distinct duties apart.
    - Nothing inside a run is rewritten: no marker, code delimiter or whitespace changes.
      A quote is therefore never empty, and exact values appear in it byte for byte.
    - **Generation requests show the quote as one paragraph.** The claim,
-     its stored quote, citations and exact-value duties are unchanged. The wording a records,
+     its quote, citations and exact-value duties are unchanged. The wording a records,
      entities or scenarios request shows the model is the paragraph reading the primary story
      uses ([ADR 0047](0047-engine-composed-primary-story.md) Decision 1), from the one
      function the story and the generation display catalogue share. A requirement copied
@@ -67,7 +67,7 @@ native checks unable to tell distinct duties apart.
      paragraph above it, so a line of text directly above a `---` or `===` line is heading
      text, and YAML front matter reads the same way. A quote left with no words, a fence
      alone for example, reads as one with none, as a heading alone does.
-   - **The incomplete specification shows the reading too.** The stored quote is unchanged. A retained
+   - **The incomplete specification shows the reading too.** The quote is unchanged. A retained
      claim's line in the [ADR 0017](0017-incomplete-specification-publication.md) view is this
      reading, from the same function, and ADR 0017 says what the line shows.
 
@@ -146,7 +146,7 @@ native checks unable to tell distinct duties apart.
      stays as written.
    - A backtick that is all that separates two values belongs to neither. Unequal runs
      give the value no boundary, so the text stays as written.
-   - Admission is therefore idempotent, and stored readback and repair re-checks match.
+   - Admission is therefore idempotent, and repair re-checks match.
    - A field that can't hold exact copies needs no lineage to lose delimiters, so it uses
      every eligible exact value.
    - Nothing else in the text changes. A code-wrapped value with no other prose is now
@@ -158,7 +158,7 @@ native checks unable to tell distinct duties apart.
      the shared closed wrapper table ([ADR 0020](0020-derived-exact-reference-lineage.md)),
      with no punctuation between the copy and the pair, the projection gives the copy no
      code span and it renders as escaped text.
-     - The model's bytes, the stored segment and its lineage don't change, and no meaning
+     - The model's bytes, the canonical segment and its lineage don't change, and no meaning
        is judged.
      - These keep the span: an unwrapped copy, a pair with punctuation inside it
        (`"report.csv."`), and a copy beside another display value. Passive values always
@@ -215,8 +215,7 @@ native checks unable to tell distinct duties apart.
      another category is not, so the kept category decides that duty.
    - **Contracts.** The request description records the rule, and the rejection reason is
      a closed member of the E2E, baseline, provider-compatibility and exact-value reports.
-     Persisted specification state and the extraction schema, composition and operation
-     bytes don't change.
+     The extraction schema, composition and operation bytes don't change.
 
 ## Consequences
 
@@ -232,8 +231,8 @@ native checks unable to tell distinct duties apart.
   - Items with different meanings in one split take the proposal's single category.
   - A cited heading, or other markup line such as a thematic break, split from its list
     becomes a short claim of its own.
-  - Claim wording keeps its Markdown, such as list markers and backticks, in storage and in
-    every request but the generation requests, which show its paragraph reading (Decision 2).
+  - Claim wording keeps its Markdown, such as list markers and backticks, in every request
+    but the generation requests, which show its paragraph reading (Decision 2).
     A code span or fenced block that crosses lines is flattened in that wording like any
     lines; its exact value is still offered with its bytes.
   - A model that copies a shown wording verbatim can equal the story, so the native
@@ -248,15 +247,7 @@ native checks unable to tell distinct duties apart.
 - **Ingestion.** The Markdown reader rejects C1 control characters (U+0080–U+009F) and DEL
   as malformed text, through the typed-text scalar rule. A quote can't hide them, so the
   source fails at ingestion with a typed reason.
-- **Persistence.**
-  - The extraction schema changes. Persisted specification state already records the
-    compiled extraction schema bytes and rejects a mismatch as
-    `REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE`, so no state version changes.
-  - Stored readback validates claim text against the text policy, validates each stored
-    citation against its claim's chunk and the source's bytes with the admission check, and
-    re-quotes each stored model claim from its citations, in canonical text with the Unicode
-    normalizer; a citation that no longer binds, or a claim that no longer quotes its
-    citations, rejects the state.
+- **Contract.** The extraction schema changes.
 - **Exact values.** A claim that cites only part of a code span or fenced block leaves it
   unforced. Duplicate claims that quote an exact value are one claim (Decision 3) and keep
   that claim's single exact-value duty.

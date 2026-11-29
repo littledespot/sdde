@@ -210,7 +210,7 @@ test "a rubric judgment cannot override native failure missing publication or ar
     report.publication_check = .not_run;
     try std.testing.expectEqual(.publication_failed, (try gate.evaluateJudgment(a, report, try passingJudgment(a, report))).failed);
     report = try completed(a);
-    report.missing_artifact = .workflow_state;
+    report.missing_artifact = .clarification_state;
     try std.testing.expectEqual(.artifact_failed, (try gate.evaluateJudgment(a, report, try passingJudgment(a, report))).failed);
 }
 

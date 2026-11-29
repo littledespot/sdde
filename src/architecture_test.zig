@@ -1724,8 +1724,7 @@ test "actor authentication has one runner-issued lease, one action that observes
         "actions/clarification/accept_clarification_responses.zig",
         "actions/clarification/check_clarification_cancellation.zig",
         "actions/clarification/prepare_cancelled_clarification_output.zig",
-        "actions/specify/prepare_actor_evidence.zig",
-        "application/actor_evidence_workflow.zig",
+        "application/clarification_authentication_workflow.zig",
         "composition/native_workflow_operations.zig",
         "ports/actor_authentication.zig",
     }) |path| {
@@ -1739,7 +1738,7 @@ test "actor authentication has one runner-issued lease, one action that observes
         try expectAbsent(source, "@constCast");
     }
     try std.testing.expectEqual(@as(usize, 1), countOccurrences(@embedFile("ports/actor_authentication.zig"), ".consume("));
-    inline for (.{ "actions/clarification/authenticate_actor.zig", "application/actor_evidence_workflow.zig", "adapters/system/os_account.zig" }) |path| {
+    inline for (.{ "actions/clarification/authenticate_actor.zig", "application/clarification_authentication_workflow.zig", "adapters/system/os_account.zig" }) |path| {
         const source = @embedFile(path);
         const production = source[0 .. std.mem.indexOf(u8, source, "\ntest \"") orelse source.len];
         try expectAbsent(production, ".consume(");
@@ -1748,7 +1747,7 @@ test "actor authentication has one runner-issued lease, one action that observes
     // The action observes the account only through the port, once, and passes the lease it was given.
     const observing = @embedFile("actions/clarification/authenticate_actor.zig");
     try std.testing.expectEqual(@as(usize, 1), countOccurrences(observing, ".authenticate("));
-    try std.testing.expectEqual(@as(usize, 1), countOccurrences(@embedFile("application/actor_evidence_workflow.zig"), "self.action.execute(scratch.allocator(), input.step.runtime, granted)"));
+    try std.testing.expectEqual(@as(usize, 1), countOccurrences(@embedFile("application/clarification_authentication_workflow.zig"), "self.action.execute(scratch.allocator(), input.step.runtime, granted)"));
     // Exactly one action declares the effect, and it is the one that takes the port.
     const io = std.testing.io;
     var actions = try std.Io.Dir.cwd().openDir(io, "src/actions", .{ .iterate = true });
@@ -1782,7 +1781,6 @@ test "actor authentication has one runner-issued lease, one action that observes
         @import("actions/clarification/prepare_cancelled_clarification_output.zig").Action.contract,
     }) |pure| try std.testing.expectEqual(pipeline.SideEffect.none, pure.side_effect);
     inline for (.{
-        .{ @embedFile("actions/specify/prepare_actor_evidence.zig"), @import("actions/specify/prepare_actor_evidence.zig").Action.contract, pipeline.SideEffect.filesystem_read },
         .{ @embedFile("actions/clarification/accept_clarification_responses.zig"), @import("actions/clarification/accept_clarification_responses.zig").Action.contract, pipeline.SideEffect.none },
     }) |stage| {
         try std.testing.expectEqual(@as(?StageViolation, null), stageViolation(stage[0]));
@@ -1793,17 +1791,15 @@ test "actor authentication has one runner-issued lease, one action that observes
         try std.testing.expectEqual(@import("domain/workflow_retry.zig").Role.none, stage[1].repair_role);
         try std.testing.expectEqual(pipeline.RunnerAccountingCapability.none, stage[1].runner_accounting);
     }
-    try std.testing.expectEqualSlices(pipeline.DataKey, &.{ .raw_actor_evidence, .actor_evidence_registry }, @import("actions/specify/prepare_actor_evidence.zig").Action.contract.produces);
-    try std.testing.expectEqualSlices(pipeline.DataKey, &.{ .clarification_inputs, .actor_evidence_registry }, @import("actions/clarification/accept_clarification_responses.zig").Action.contract.replaces);
-    // The Spec workflow loads the registry after logging and authenticates before it extracts; the subgraph plans, checks,
-    // observes, advances and then accepts.
+    try std.testing.expectEqualSlices(pipeline.DataKey, &.{.clarification_inputs}, @import("actions/clarification/accept_clarification_responses.zig").Action.contract.replaces);
+    // The Spec workflow authenticates after logging and before it extracts; the subgraph plans, checks, observes, advances
+    // and then accepts.
     const spec_workflow = try std.Io.Dir.cwd().readFileAlloc(io, "design/workflows/spec.workflow.yaml", std.testing.allocator, .limited(1024 * 1024));
     defer std.testing.allocator.free(spec_workflow);
     const logging_at = std.mem.indexOf(u8, spec_workflow, "  logging:\n").?;
-    const evidence_at = std.mem.indexOf(u8, spec_workflow, "use: prepare-actor-evidence").?;
     const call_at = std.mem.indexOf(u8, spec_workflow, "call: authenticate-clarifications").?;
     const extract_at = std.mem.indexOf(u8, spec_workflow, "  extract:\n").?;
-    try std.testing.expect(logging_at < evidence_at and evidence_at < call_at and call_at < extract_at);
+    try std.testing.expect(logging_at < call_at and call_at < extract_at);
     var cursor: usize = std.mem.indexOf(u8, spec_workflow, "\nsubgraphs:\n  authenticate-clarifications:\n").?;
     inline for (.{ "use: plan-clarification-authentication", "use: check-clarification-authentication", "use: authenticate-actor", "use: advance-clarification-authentication", "use: accept-clarification-responses", "use: check-clarification-cancellation" }) |operation| {
         cursor = std.mem.indexOfPos(u8, spec_workflow, cursor, operation) orelse return error.MissingAuthenticationStep;
@@ -2617,7 +2613,7 @@ test "the prepare-inputs stage action obeys ADR 0031's stage rules" {
     // own edge keys: none of its intermediates and no gate or captured-retention key.
     try std.testing.expectEqualSlices(pipeline.DataKey, &.{.specify_invocation}, contract.requires);
     try std.testing.expectEqual(@as(usize, 0), contract.optional.len + contract.replaces.len + contract.invalidates.len);
-    try std.testing.expectEqual(@as(usize, 8), contract.produces.len);
+    try std.testing.expectEqual(@as(usize, 6), contract.produces.len);
 }
 
 test "a stage rejects a step that takes two ports under this stage's port aliases" {
@@ -2791,17 +2787,11 @@ test "no absorbed reference preparation operation remains registered, bound or p
     try std.testing.expect(evidence_at < naming_at and naming_at < tokens_at);
 }
 
-test "the actor-evidence stage steps hand each next step the type the step before it produced" {
-    const prepare = @import("actions/specify/prepare_actor_evidence.zig");
+test "the accept stage steps hand each next step the type the step before it produced" {
     const accept = @import("actions/clarification/accept_clarification_responses.zig");
-    // Preparing: the registry as read is a distinct type from the validated one the stage hands on.
-    try std.testing.expect(ReturnPayload(prepare.steps.parseRegistry) == ParameterType(prepare.steps.validateRegistry, 0));
-    try std.testing.expect(validatedHandoff(ParameterType(prepare.steps.validateRegistry, 0), ReturnPayload(prepare.steps.validateRegistry), @FieldType(prepare.Outputs, "registry")));
-    // Accepting: each step takes what an earlier one returned, and the join check reads the state the acceptance built.
+    // Accepting: the bound forms an earlier step returned are what the acceptance step takes, and its result is what the stage
+    // hands on.
     try std.testing.expect(ReturnPayload(accept.steps.bindForms) == ParameterType(accept.steps.acceptResponses, 3));
-    try std.testing.expect(ReturnPayload(accept.steps.recordEvidence) == ParameterType(accept.steps.acceptResponses, 4));
-    try std.testing.expect(ReturnPayload(accept.steps.acceptResponses) == ParameterType(accept.steps.validateResponses, 1));
-    try std.testing.expect(ReturnPayload(accept.steps.acceptResponses) == @FieldType(accept.Outputs, "inputs"));
 }
 
 test "the prepare-inputs stage steps that validate hand the next step a distinct validated type" {
@@ -2809,9 +2799,8 @@ test "the prepare-inputs stage steps that validate hand the next step a distinct
     try std.testing.expect(validatedHandoff(ParameterType(steps.validateFeature, 1), ReturnPayload(steps.validateFeature), ParameterType(steps.inspectFeature, 2)));
     try std.testing.expect(validatedHandoff(ParameterType(steps.validateReference, 0), ReturnPayload(steps.validateReference), ParameterType(steps.inspectReference, 2)));
     try std.testing.expect(validatedHandoff(ParameterType(steps.validateClarificationState, 0), ReturnPayload(steps.validateClarificationState), ParameterType(steps.validateClarificationForms, 2)));
-    // Observation precedes path resolution and the prior state is parsed from bytes the capture read.
+    // Observation precedes path resolution.
     try std.testing.expect(ReturnPayload(steps.inspectFeature) == ParameterType(steps.resolvePaths, 2));
-    try std.testing.expect(ReturnPayload(steps.captureState) == ?[]const u8 and ParameterType(steps.parseState, 4) == ?[]const u8);
 }
 
 test "no absorbed input-preparation operation remains registered, bound or placed in a workflow" {

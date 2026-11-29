@@ -2691,7 +2691,6 @@ test "consolidated records preserve mixed siblings origins and competing-evidenc
         }
         const checked = (try validate_unit.execute(a, current, fixture.context, fixed)).valid;
         current = try appendMockChecked(a, current, fixture.context, checked);
-        current.starting_ledger.next[@intFromEnum(spec.Kind.functional_requirement)] = 7;
         const assembled = try sessions.assemble(a, text.validator, fixture.context, current, &.{});
         try std.testing.expectEqual(.acceptance_criterion, assembled.content.records[0].id.kind);
         var required_entities = current;
@@ -3430,8 +3429,6 @@ test "code samples remain reference evidence and cannot be copied into business 
     var invalid_extraction = snapshot.extraction;
     invalid_extraction.claims = invalid_claims;
     try std.testing.expectError(error.InvalidReferenceReconciliation, @import("domain/reference_claim_items.zig").build(a, snapshot.inputs, invalid_extraction));
-    const bytes = try @import("domain/reference_context.zig").render(a, snapshot, null);
-    try std.testing.expect(std.mem.indexOf(u8, bytes, "````\n" ++ raw ++ "````\n") != null);
 }
 
 test "unit parsing rejects model authority and ID ledger allocation remains engine owned" {
@@ -5493,7 +5490,6 @@ test "registered authority projections cannot restore required semantic review a
     const sources = @import("application/reference_evidence_workflow.zig");
     const accounted = @import("application/reference_reconciliation_workflow.zig").accounted_schema;
     const native_spec = @import("application/specification_workflow.zig");
-    const publication = @import("application/specification_publication_workflow.zig");
     const passive_schema = @import("application/passive_literal_workflow.zig").registry_schema;
     const sessions = @import("domain/specification_session.zig");
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -5504,13 +5500,6 @@ test "registered authority projections cannot restore required semantic review a
         defer fixture.deinit();
         const passive = try values.create(std.testing.allocator, passive_schema, @import("domain/passive_literals.zig").Registry, fixture.context.registry);
         defer values.destroy(passive);
-        const prior = value: {
-            const owner = try specification_owned.create(std.testing.allocator, .{});
-            errdefer specification_owned.destroy(owner);
-            owner.payload = .{ .prior_state = .{ .captured = null } };
-            break :value try values.adopt(std.testing.allocator, publication.prior_schema, specification_owned.Value, specification_owned.Owner, owner, specification_owned.view, specification_owned.destroy, null);
-        };
-        defer values.destroy(prior);
         const selector = try values.create(std.testing.allocator, feature.selector, @import("domain/feature_directory.zig").Selector, .{
             .feature_id = fixture.context.inputs.corpus.feature_id,
             .project_relative_path = "specs/features/test",
@@ -5530,7 +5519,6 @@ test "registered authority projections cannot restore required semantic review a
         base.slots[@intFromEnum(sources.inputs_schema.key)] = source_value;
         base.slots[@intFromEnum(accounted.key)] = reference_value;
         base.slots[@intFromEnum(passive_schema.key)] = passive;
-        base.slots[@intFromEnum(publication.prior_schema.key)] = prior;
         try checkNativeAuthorityProjection(native.ProjectSourcePreservation, base, .source_preservation);
         try checkNativeAuthorityProjection(native.ProjectSpecification, base, .source_readiness);
         try checkNativeGenerationStart(base, true, null);
@@ -7981,16 +7969,14 @@ fn incompleteDraft(a: std.mem.Allocator, fixture: *const Fixture, contracts: *co
     var clarification = cf.state(try a.dupe(c.Record, &.{record}));
     clarification.feature_id = snapshot.inputs.corpus.feature_id.bytes;
     const validated = try c.validate(.{ .value = clarification }, snapshot.inputs.corpus.feature_id);
-    const value = try @import("domain/incomplete_specification.zig").build(a, .{ .captured = null }, snapshot, validated, contracts.port(), text.normalizer);
+    const value = try @import("domain/incomplete_specification.zig").build(a, snapshot, validated, contracts.port(), text.normalizer);
     return .{ .snapshot = snapshot, .clarification = clarification, .validated = validated, .value = value };
 }
 
 test "incomplete specifications publish supported business evidence and bound questions without completion authority" {
     const draft = @import("domain/incomplete_specification.zig");
     const codec = @import("domain/incomplete_specification_markdown.zig");
-    const state = @import("domain/specification_state.zig");
     const c = @import("domain/clarification_inputs.zig");
-    const json = @import("domain/canonical_json.zig");
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -8003,7 +7989,6 @@ test "incomplete specifications publish supported business evidence and bound qu
         const clarification = built.clarification;
         const validated = built.validated;
         const value = built.value;
-        const prior: state.Prior = .{ .captured = null };
         const rendered = try codec.render(a, value, validated, text.normalizer);
         try std.testing.expect(std.mem.indexOf(u8, rendered, "Status: Incomplete") != null);
         // A source with no Markdown structure reads as itself, escaped by the canonical Markdown owner.
@@ -8024,7 +8009,6 @@ test "incomplete specifications publish supported business evidence and bound qu
         try draft.validate(a, technical, value.feature, contracts.port(), text.normalizer);
         const without_technical = try codec.render(a, technical, validated, text.normalizer);
         try std.testing.expect(std.mem.indexOf(u8, without_technical, escaped.written()) == null);
-        try std.testing.expect(std.mem.indexOf(u8, try @import("domain/reference_context.zig").render(a, technical.reference, null), escaped.written()) != null);
         // A claim's line shows the reading of its cited source lines (ADR 0017), so the stored quote does not reach it.
         var stored = value;
         const stored_claims = try a.dupe(@import("domain/reference_extraction.zig").Claim, value.reference.extraction.claims);
@@ -8033,20 +8017,9 @@ test "incomplete specifications publish supported business evidence and bound qu
         try std.testing.expectEqualStrings(rendered, try codec.render(a, stored, validated, text.normalizer));
 
         try std.testing.expectError(error.InvalidSpecification, @import("domain/specification_markdown.zig").parse(a, rendered));
-        const bytes = try json.encode(draft.State, a, value);
-        const unknown = try std.mem.concat(a, u8, &.{ "{\"unknown\":true,", bytes[1..] });
-        try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, unknown, value.feature, contracts.port(), text.normalizer));
-        const restored = try state.parse(a, bytes, value.feature, contracts.port(), text.normalizer);
-        try std.testing.expect(restored.value == .pending and restored.specified() == null);
-        try std.testing.expectEqualStrings(rendered, try codec.render(a, restored.value.pending, validated, text.normalizer));
-        try std.testing.expectEqual(@as(u64, 2), try state.nextRevision(restored));
-        var successor = restored;
-        successor.value.pending.id_ledger.next[0] = 42;
-        const next = try draft.build(a, successor, snapshot, validated, contracts.port(), text.normalizer);
-        try std.testing.expectEqual(@as(u32, 42), next.id_ledger.next[0]);
-        try std.testing.expectEqual(@as(u64, 2), next.revision);
-        try std.testing.expectError(error.REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE, state.parse(a, bytes, value.feature, null, text.normalizer));
-        for (0..10) |mode| {
+        // The candidate is validated before it is rendered, and without the contract that binds its reference it is none.
+        try std.testing.expectError(error.REFERENCE_EXTRACTION_CONTRACT_UNAVAILABLE, draft.validate(a, value, value.feature, null, text.normalizer));
+        for (0..6) |mode| {
             var bad = value;
             switch (mode) {
                 0 => bad.open_clarifications = &.{},
@@ -8055,16 +8028,10 @@ test "incomplete specifications publish supported business evidence and bound qu
                 3 => bad.open_clarifications = &.{.{ .stage = .spec, .ordinal = 0 }},
                 4 => bad.feature = .{ .bytes = "foreign" },
                 5 => bad.clarification.revision = 0,
-                6 => bad.schema = "specification-state/v15",
-                7 => bad.id_ledger.next[0] = 0,
-                8 => bad.schema = "specification-state/v16",
-                9 => bad.schema = "specification-state/v21",
                 else => unreachable,
             }
-            try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, try json.encode(draft.State, a, bad), value.feature, contracts.port(), text.normalizer));
+            try std.testing.expectError(error.InvalidIncompleteSpecification, draft.validate(a, bad, value.feature, contracts.port(), text.normalizer));
         }
-        const forged = try std.mem.replaceOwned(u8, a, bytes, "spec_clarification_pending", "specified");
-        try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, forged, value.feature, contracts.port(), text.normalizer));
         var stale = value;
         stale.clarification.revision += 1;
         try std.testing.expectError(error.InvalidIncompleteSpecification, codec.render(a, stale, validated, text.normalizer));
@@ -8076,7 +8043,7 @@ test "incomplete specifications publish supported business evidence and bound qu
         closed_records[0].authority_resolution = "Resolved from current sources.";
         var closed = clarification;
         closed.records = closed_records;
-        try std.testing.expectError(error.InvalidIncompleteSpecification, draft.build(a, prior, snapshot, try c.validate(.{ .value = closed }, value.feature), contracts.port(), text.normalizer));
+        try std.testing.expectError(error.InvalidIncompleteSpecification, draft.build(a, snapshot, try c.validate(.{ .value = closed }, value.feature), contracts.port(), text.normalizer));
         const selected = try @import("domain/feature_directory.zig").validate(a, .{ .bytes = value.feature.bytes }, .{ .specs = "requirements", .archive = "archive" });
         const paths = try @import("domain/workflow_artifact_registry.zig").resolveFeaturePaths(a, .{ .specs = "requirements", .archive = "archive", .workflows = "engine" }, selected);
         const directory: @import("domain/feature_directory.zig").Directory = .{ .selector = selected, .root_observation = .absent, .observation = .absent };
@@ -8086,16 +8053,14 @@ test "incomplete specifications publish supported business evidence and bound qu
         const ready: @import("domain/clarification_refresh.zig").Ready = .{ .state = validated, .original_sources = original_sources };
         const forms = try @import("domain/clarification_views.zig").render(a, ready, &.{});
         const prepare: @import("actions/specification/prepare_incomplete_specification_output.zig").Action = .{ .normalizer = text.normalizer, .contracts = contracts.port() };
-        const no_evidence = @import("domain/actor_evidence.zig").empty(selected.feature_id);
-        const prepared = try prepare.execute(a, directory, paths, .{ .state = null, .forms = &.{} }, inputs, .{ .ready = ready }, forms, prior, value, rendered, no_evidence, null);
+        const prepared = try prepare.execute(a, directory, paths, .{ .state = null, .forms = &.{} }, inputs, .{ .ready = ready }, forms, value, rendered);
         try std.testing.expectEqual(.needs_user, prepared.terminal_outcome);
-        try std.testing.expectEqual(@as(usize, 6), prepared.files.len);
+        // The incomplete `spec.md`, the open form and the clarification state, and no record of completion.
+        try std.testing.expectEqual(@as(usize, 3), prepared.files.len);
         try std.testing.expectEqual(.specification, prepared.files[0].target.artifact);
-        // The registry comes before the clarification state that joins it, and workflow state stays last.
-        try std.testing.expectEqual(.actor_evidence, prepared.files[prepared.files.len - 3].target.artifact);
-        try std.testing.expectEqual(.clarification_state, prepared.files[prepared.files.len - 2].target.artifact);
-        try std.testing.expectEqual(.workflow_state, prepared.files[prepared.files.len - 1].target.artifact);
-        try std.testing.expectError(error.InvalidWorkflowOutput, prepare.execute(a, directory, paths, .{ .state = null, .forms = &.{} }, inputs, .{ .ready = ready }, forms, prior, value, "forged spec", no_evidence, null));
+        try std.testing.expect(prepared.files[1].target == .form);
+        try std.testing.expectEqual(.clarification_state, prepared.files[2].target.artifact);
+        try std.testing.expectError(error.InvalidWorkflowOutput, prepare.execute(a, directory, paths, .{ .state = null, .forms = &.{} }, inputs, .{ .ready = ready }, forms, value, "forged spec"));
     }
 }
 
@@ -8109,10 +8074,7 @@ fn incompleteSection(view: []const u8, heading: []const u8) ![]const u8 {
 // ADR 0036 Decision 2), with the source's own code spans as engine code spans, not the stored quote through the escape
 // table, which doubled a list marker, escaped backticks and wrote line breaks as entities.
 test "an incomplete specification shows each retained claim as the paragraph its cited lines read as" {
-    const draft = @import("domain/incomplete_specification.zig");
     const codec = @import("domain/incomplete_specification_markdown.zig");
-    const state = @import("domain/specification_state.zig");
-    const json = @import("domain/canonical_json.zig");
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -8138,10 +8100,8 @@ test "an incomplete specification shows each retained claim as the paragraph its
         const built = try incompleteDraft(a, &fixture, &contracts);
         const view = try codec.render(a, built.value, built.validated, text.normalizer);
         try std.testing.expectEqualStrings(case.lines, try incompleteSection(view, "## Supported Requirements\n\n"));
-        // The view is a projection of the state: identical state, identical bytes, also after a round trip through storage.
+        // The view is a projection of the candidate: identical candidate, identical bytes.
         try std.testing.expectEqualStrings(view, try codec.render(a, built.value, built.validated, text.normalizer));
-        const restored = try state.parse(a, try json.encode(draft.State, a, built.value), built.value.feature, contracts.port(), text.normalizer);
-        try std.testing.expectEqualStrings(view, try codec.render(a, restored.value.pending, built.validated, text.normalizer));
     }
 }
 
@@ -8228,14 +8188,15 @@ test "clarification preparation preserves source evidence once and uses full-vie
         if (length == 40) {
             try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, prepared.question, source));
         } else {
-            try std.testing.expect(std.mem.indexOf(u8, prepared.question, "reference-context.md") != null);
+            // The excerpts do not fit, so the form keeps where the cited lines are and drops only their text.
+            try std.testing.expect(std.mem.indexOf(u8, prepared.question, try std.fmt.allocPrint(a, "\nSource {s}, line 1", .{items[0].source_path})) != null);
             try std.testing.expect(std.mem.indexOf(u8, prepared.question, source[0..10]) == null);
         }
         const full_question = try a.alloc(u8, limits.max_text_bytes);
         @memset(full_question, 'q');
         const full = try prepare(a, full_question, reason, repeated, .{ .source_ids = &.{items[0].source_id} });
         try std.testing.expectEqualStrings(full_question, full.question);
-        try std.testing.expect(std.mem.indexOf(u8, full.why_required, "reference-context.md") != null);
+        try std.testing.expect(std.mem.indexOf(u8, full.why_required, "see the cited lines of the reference sources") != null);
     }
 }
 
@@ -8263,12 +8224,12 @@ test "clarification excerpts follow evidence selections and collapse exact conta
         const question = "Which reporting interval is required? Give its duration.";
         const reason = "The source establishes the output but gives no interval.";
         const scoped = try preparation.prepare(a, question, reason, &.{item}, .{ .citation_ids = &.{ outer.id, inner.id }, .source_ids = &.{item.source_id} });
-        try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, scoped.question, "Source 1, line 1: "));
+        try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, scoped.question, try std.fmt.allocPrint(a, "Source {s}, line 1: ", .{item.source_path})));
         try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, scoped.question, source));
         const source_only = try preparation.prepare(a, question, reason, &.{item}, .{ .source_ids = &.{item.source_id} });
         try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, source_only.question, source));
         const absent = try preparation.prepare(a, question, reason, &.{item}, .{});
-        try std.testing.expect(std.mem.indexOf(u8, absent.question, "reference-context.md") != null);
+        try std.testing.expect(std.mem.indexOf(u8, absent.question, "see the cited lines of the reference sources") != null);
         try std.testing.expect(std.mem.indexOf(u8, absent.question, source) == null);
         const no_sources = try preparation.prepare(a, question, reason, &.{}, .{});
         try std.testing.expectEqualStrings(question, no_sources.question);
@@ -8294,10 +8255,10 @@ test "clarification excerpts cite a span's lines as spec.md does" {
     const reason = "The source establishes the output but gives no interval.";
     const Case = struct { start: [2]u32, end: [2]u32, shown: []const u8, absent: []const u8 };
     for ([_]Case{
-        .{ .start = .{ 5, 1 }, .end = .{ 6, 1 }, .shown = "\nSource 1, line 5: ", .absent = "lines 5–6" },
-        .{ .start = .{ 5, 1 }, .end = .{ 8, 1 }, .shown = "\nSource 1, lines 5–7: ", .absent = "lines 5–8" },
-        .{ .start = .{ 6, 9 }, .end = .{ 6, 23 }, .shown = "\nSource 1, line 6: ", .absent = "lines 6–6" },
-        .{ .start = .{ 3, 1 }, .end = .{ 5, 1 }, .shown = "\nSource 1, lines 3–4: ", .absent = "lines 3–5" },
+        .{ .start = .{ 5, 1 }, .end = .{ 6, 1 }, .shown = ", line 5: ", .absent = "lines 5–6" },
+        .{ .start = .{ 5, 1 }, .end = .{ 8, 1 }, .shown = ", lines 5–7: ", .absent = "lines 5–8" },
+        .{ .start = .{ 6, 9 }, .end = .{ 6, 23 }, .shown = ", line 6: ", .absent = "lines 6–6" },
+        .{ .start = .{ 3, 1 }, .end = .{ 5, 1 }, .shown = ", lines 3–4: ", .absent = "lines 3–5" },
     }) |case| {
         var citation = original.citations[0];
         citation.value.location.start.line = case.start[0];
@@ -8307,7 +8268,8 @@ test "clarification excerpts cite a span's lines as spec.md does" {
         var item = original;
         item.citations = &.{citation};
         const prepared = try preparation.prepare(a, question, reason, &.{item}, .{ .citation_ids = &.{citation.id} });
-        try std.testing.expect(std.mem.indexOf(u8, prepared.question, case.shown) != null);
+        // The source is named by its path in the reference directory, then the lines.
+        try std.testing.expect(std.mem.indexOf(u8, prepared.question, try std.fmt.allocPrint(a, "\nSource {s}{s}", .{ item.source_path, case.shown })) != null);
         try std.testing.expect(std.mem.indexOf(u8, prepared.question, case.absent) == null);
     }
     // A span that closes before it opens is no citation: the preparation rejects it.
@@ -9425,32 +9387,16 @@ test "completed requirement links keep separate source sets and many-to-many lin
     });
     const basis = try fixture.value("The operation is visible.");
     const content = (try identifiers.assign(a, .{ .display_name = fixture_display_name, .primary_user_story = basis, .entities = .{ .disposition = .not_applicable, .basis = basis }, .records = &.{ first, second, third } }, .{}, &.{})).content;
-    const contracts = try @import("test_fixtures/extraction_contract.zig").Fixture.init(a);
-    const contract = try @import("domain/reference_extraction_contract.zig").capture(a, contracts.authority, fixture.context.inputs.chunks.partition);
-    const snapshot = try @import("domain/reference_snapshot.zig").build(.{ .bytes = "references" }, fixture.context.inputs, fixture.extracted, fixture.context.references, fixture.context.registry, contract);
-    const traces = try @import("domain/specification_projection.zig").traceSnapshot(a, snapshot, content);
+    const traces = try @import("domain/specification_projection.zig").traceRequirements(a, fixture.context.inputs, @import("domain/reference_support.zig").records(fixture.context.references), content);
     try std.testing.expectEqual(@as(usize, 3), traces.len);
     for (traces, &[_][]const r.ClaimId{ &.{ one, exact }, &.{two}, &.{ one, two } }) |trace, expected| {
         try std.testing.expectEqual(expected.len, trace.occurrences.len);
         for (expected, trace.occurrences) |claim, occurrence| try std.testing.expectEqualDeep(claim, occurrence.claim_id);
     }
-    const linked = try @import("domain/reference_context.zig").render(a, snapshot, traces);
-    for ([_]struct { id: []const u8, present: []const u8, absent: ?[]const u8 }{
-        .{ .id = "FR-001", .present = "claim 3", .absent = "claim 2" },
-        .{ .id = "FR-002", .present = "claim 2", .absent = "claim 1" },
-        .{ .id = "FR-003", .present = "claim 1", .absent = "claim 3" },
-    }) |check| {
-        const marker = try std.fmt.allocPrint(a, "- **{s}**:", .{check.id});
-        const start = std.mem.indexOf(u8, linked, marker) orelse return error.MissingRequirementLink;
-        const rest = linked[start..];
-        const line = rest[0 .. std.mem.indexOfScalar(u8, rest, '\n') orelse return error.MissingRequirementLink];
-        try std.testing.expect(std.mem.indexOf(u8, line, check.present) != null);
-        try std.testing.expect(std.mem.indexOf(u8, line, check.absent.?) == null);
-    }
 }
 
-test "a criterion with no Given round-trips through persisted state, projection and the editable view" {
-    // ADR 0038 Decision 3: an absent Given is persisted as such, reads back as such and
+test "a criterion with no Given is a valid candidate, projects and round-trips through the editable view" {
+    // ADR 0038 Decision 3: an absent Given stays absent through projection and
     // renders as the When and Then pair. A held Given in the same specification keeps its own text policy.
     const sessions = @import("domain/specification_session.zig");
     const state = @import("domain/specification_state.zig");
@@ -9480,37 +9426,32 @@ test "a criterion with no Given round-trips through persisted state, projection 
     const contracts = try @import("test_fixtures/extraction_contract.zig").Fixture.init(a);
     const binding = try @import("domain/reference_extraction_contract.zig").capture(a, contracts.authority, fixture.context.inputs.chunks.partition);
     const snapshot: state.State = .{
-        .schema = state.schema,
-        .principle_registry = try @import("test_fixtures/principles.zig").registry(a, null),
         .feature = current.feature,
-        .revision = 1,
-        .stage = .specified,
         .reference = try @import("domain/reference_snapshot.zig").build(.{ .bytes = "first" }, fixture.context.inputs, fixture.extracted, fixture.context.references, fixture.context.registry, binding),
         .brief = brief,
         .content = assigned.content,
-        .id_ledger = assigned.ledger,
         .coverage = try @import("domain/specification_coverage.zig").validate(a, fixture.context.references, brief, assigned.content),
         .clarification = .{ .state_ordinal = 1, .revision = 1 },
     };
-    const restored = (try state.parse(a, try std.json.Stringify.valueAlloc(a, snapshot, .{}), current.feature, contracts.port(), text.normalizer)).specified().?;
-    const criterion_index = for (restored.content.records, 0..) |record, index| {
+    try state.validate(a, snapshot, current.feature, contracts.port(), text.normalizer);
+    const criterion_index = for (snapshot.content.records, 0..) |record, index| {
         if (record.proposal.content == .acceptance_criterion) break index;
     } else return error.MissingCriterion;
-    try std.testing.expect(restored.content.records[criterion_index].proposal.content.acceptance_criterion.given == null);
-    const projected = try projection.project(a, fixture.context, restored.reference.directory, restored.content);
+    try std.testing.expect(snapshot.content.records[criterion_index].proposal.content.acceptance_criterion.given == null);
+    const projected = try projection.project(a, fixture.context, snapshot.reference.directory, snapshot.content);
     try std.testing.expect(projected.records[criterion_index].content.acceptance_criterion.given == null);
     const markdown = try @import("domain/specification_markdown.zig").render(a, projected);
     try std.testing.expect(std.mem.indexOf(u8, markdown, "- **AC-001**: **When** The application starts. **Then** The application displays ") != null);
     try std.testing.expectEqualDeep(projected, try @import("domain/specification_markdown.zig").parse(a, markdown));
-    // A Given held beside it is still text: one that breaks the policy never reads back.
+    // A Given held beside it is still text: one that breaks the policy is no valid candidate.
     var tampered = snapshot;
     const ruined = try a.dupe(spec.IdentifiedRecord, snapshot.content.records);
     ruined[criterion_index].proposal.content.acceptance_criterion.given = .{ .segments = &.{.{ .literal = .{ .value = "Invalid scalar\x01" } }} };
     tampered.content.records = ruined;
-    try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, try std.json.Stringify.valueAlloc(a, tampered, .{}), current.feature, contracts.port(), text.normalizer));
+    try std.testing.expectError(error.InvalidSpecificationState, state.validate(a, tampered, current.feature, contracts.port(), text.normalizer));
 }
 
-test "mixed record lineage survives completed readback and rejects a missing derived citation" {
+test "mixed record lineage is a valid candidate and a missing derived citation is rejected" {
     const sessions = @import("domain/specification_session.zig");
     const state = @import("domain/specification_state.zig");
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -9540,27 +9481,18 @@ test "mixed record lineage survives completed readback and rejects a missing der
         const contracts = try @import("test_fixtures/extraction_contract.zig").Fixture.init(a);
         const binding = try @import("domain/reference_extraction_contract.zig").capture(a, contracts.authority, fixture.context.inputs.chunks.partition);
         const snapshot: state.State = .{
-            .schema = state.schema,
-            .principle_registry = try @import("test_fixtures/principles.zig").registry(a, null),
             .feature = current.feature,
-            .revision = 1,
-            .stage = .specified,
             .reference = try @import("domain/reference_snapshot.zig").build(.{ .bytes = "first" }, fixture.context.inputs, fixture.extracted, fixture.context.references, fixture.context.registry, binding),
             .brief = brief,
             .content = assigned.content,
-            .id_ledger = assigned.ledger,
             .coverage = try @import("domain/specification_coverage.zig").validate(a, fixture.context.references, brief, assigned.content),
             .clarification = .{ .state_ordinal = 1, .revision = 1 },
         };
-        const bytes = try std.json.Stringify.valueAlloc(a, snapshot, .{});
-        const restored = (try state.parse(a, bytes, current.feature, contracts.port(), text.normalizer)).specified().?;
-        const traces = try @import("domain/specification_projection.zig").traceSnapshot(a, restored.reference, restored.content);
-        try std.testing.expectEqual(restored.content.records.len, traces.len);
-        for (restored.content.records, traces) |record, trace| try std.testing.expectEqualDeep(record.id, trace.id);
-        const linked = try @import("domain/reference_context.zig").render(a, restored.reference, traces);
-        try std.testing.expect(std.mem.indexOf(u8, linked, "## Generated Requirement Sources") != null);
-        try std.testing.expect(std.mem.indexOf(u8, linked, "(#cit-") != null);
-        const projected = try @import("domain/specification_projection.zig").project(a, fixture.context, restored.reference.directory, restored.content);
+        try state.validate(a, snapshot, current.feature, contracts.port(), text.normalizer);
+        const traces = try @import("domain/specification_projection.zig").traceRequirements(a, snapshot.reference.inputs, try @import("domain/reference_support.zig").snapshot(a, snapshot.reference), snapshot.content);
+        try std.testing.expectEqual(snapshot.content.records.len, traces.len);
+        for (snapshot.content.records, traces) |record, trace| try std.testing.expectEqualDeep(record.id, trace.id);
+        const projected = try @import("domain/specification_projection.zig").project(a, fixture.context, snapshot.reference.directory, snapshot.content);
         const criterion_index = for (projected.records, 0..) |record, index| {
             if (record.content == .acceptance_criterion) break index;
         } else return error.MissingCriterion;
@@ -9574,12 +9506,12 @@ test "mixed record lineage survives completed readback and rejects a missing der
                 continue;
             }
             try std.testing.expectEqual(@as(usize, 1), record.sources.len);
-            try std.testing.expectEqualDeep(try shown.sourceLines(a, restored.reference.directory, restored.reference.inputs, trace.occurrences), record.sources);
+            try std.testing.expectEqualDeep(try shown.sourceLines(a, snapshot.reference.directory, snapshot.reference.inputs, trace.occurrences), record.sources);
         }
         // An occurrence whose source isn't in the corpus has no line to show.
         const foreign = try a.dupe(@import("domain/reference_support.zig").Occurrence, traces[0].occurrences);
         foreign[0].citation.value.source_id.ordinal = 99;
-        try std.testing.expectError(error.InvalidSpecification, shown.sourceLines(a, restored.reference.directory, restored.reference.inputs, foreign));
+        try std.testing.expectError(error.InvalidSpecification, shown.sourceLines(a, snapshot.reference.directory, snapshot.reference.inputs, foreign));
         try std.testing.expect(std.mem.indexOf(u8, projected.records[criterion_index].content.acceptance_criterion.then.bytes, all.entries[all.entries.len - 1].claim.content.preserved_token.value.raw_value.bytes) != null);
         const markdown = try @import("domain/specification_markdown.zig").render(a, projected);
         try std.testing.expectEqualDeep(projected, try @import("domain/specification_markdown.zig").parse(a, markdown));
@@ -9587,7 +9519,7 @@ test "mixed record lineage survives completed readback and rejects a missing der
         const altered = try a.dupe(spec.IdentifiedRecord, snapshot.content.records);
         altered[criterion_index].proposal.provenance.citation_ids = all.entries[0].claim.citation_ids;
         tampered.content.records = altered;
-        try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, try std.json.Stringify.valueAlloc(a, tampered, .{}), current.feature, contracts.port(), text.normalizer));
+        try std.testing.expectError(error.InvalidSpecificationState, state.validate(a, tampered, current.feature, contracts.port(), text.normalizer));
 
         // Skipping a token-only record task does not erase its aggregate exact
         // obligation. Even a legitimate incidental mapping cannot satisfy it.
@@ -9610,7 +9542,7 @@ test "mixed record lineage survives completed readback and rejects a missing der
         try std.testing.expectEqual(@as(usize, 0), (try @import("domain/specification_coverage.zig").exactTargets(a, missing_exact.brief, missing_exact.content, exact)).len);
         // The stored provenance remains valid; current coverage is what fails.
         try provenance.validateStored(a, fixture.context.inputs, .{ .records = fixture.context.registry.records, .occurrences = fixture.context.registry.occurrences }, @import("domain/reference_support.zig").records(fixture.context.references), missing_exact.brief, missing_exact.content);
-        try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, try std.json.Stringify.valueAlloc(a, missing_exact, .{}), current.feature, contracts.port(), text.normalizer));
+        try std.testing.expectError(error.InvalidSpecificationState, state.validate(a, missing_exact, current.feature, contracts.port(), text.normalizer));
     }
 }
 
@@ -11108,31 +11040,24 @@ test "equal-byte originals retain mixed-kind exact duties through one representa
     const state = @import("domain/specification_state.zig");
     const brief = current.units[0].?.response.content.brief;
     const stored: state.State = .{
-        .schema = state.schema,
-        .principle_registry = try @import("test_fixtures/principles.zig").registry(a, null),
         .feature = current.feature,
-        .revision = 1,
-        .stage = .specified,
         .reference = snapshot,
         .brief = brief,
         .content = assigned.content,
-        .id_ledger = assigned.ledger,
         .coverage = covered,
         .clarification = .{ .state_ordinal = 1, .revision = 1 },
     };
-    const restored = (try state.parse(a, try std.json.Stringify.valueAlloc(a, stored, .{}), current.feature, contracts.port(), text.normalizer)).specified().?;
-    try std.testing.expectEqualDeep(stored.coverage, restored.coverage);
-    try std.testing.expectEqualDeep(stored.reference.extraction, restored.reference.extraction);
-    // Every original duplicate duty participates in readback equality even
+    try state.validate(a, stored, current.feature, contracts.port(), text.normalizer);
+    // Every original duplicate duty participates in the candidate's coverage equality even
     // though the representative supplies the single exact byte witness.
     var omitted = stored;
     omitted.coverage.obligations = covered.obligations[0..2];
-    try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, try std.json.Stringify.valueAlloc(a, omitted, .{}), current.feature, contracts.port(), text.normalizer));
+    try std.testing.expectError(error.InvalidSpecificationState, state.validate(a, omitted, current.feature, contracts.port(), text.normalizer));
     var forged = stored;
     const dispositions = try a.dupe(r.ClaimDisposition, snapshot.dispositions);
     dispositions[all.entries[3].claim.id.ordinal - 1].related_claim_ids = &.{all.entries[2].claim.id};
     forged.reference.dispositions = dispositions;
-    try std.testing.expectError(error.InvalidSpecificationState, state.parse(a, try std.json.Stringify.valueAlloc(a, forged, .{}), current.feature, contracts.port(), text.normalizer));
+    try std.testing.expectError(error.InvalidSpecificationState, state.validate(a, forged, current.feature, contracts.port(), text.normalizer));
 }
 
 test "records name the claims they support from their group, requirements own their claims, and an uncovered behaviour claim gets an engine-bound criterion" {

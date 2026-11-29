@@ -1,4 +1,4 @@
-//! Engine-owned monotonic record allocation. Persistence belongs to publication.
+//! Engine-owned monotonic record allocation. A run allocates from 1 in each family and keeps no counters afterwards.
 const std = @import("std");
 const spec = @import("specification.zig");
 pub const Error = std.mem.Allocator.Error || spec.Error;
@@ -10,7 +10,7 @@ pub const Assigned = struct { content: spec.IdentifiedContent, ledger: Ledger };
 /// records `assign` receives (`scenario_link.zig`).
 pub const Outcome = struct { edge_case: usize, criterion: usize };
 /// `outcomes` holds exactly one link for each edge case of `candidate`, to a criterion
-/// `scenario_link.candidate` accepts: the rule readback rechecks. The IDs each link stores are the
+/// `scenario_link.candidate` accepts: the rule the candidate's validation rechecks. The IDs each link stores are the
 /// ones this assignment gives, so nothing else predicts them.
 pub fn assign(allocator: std.mem.Allocator, candidate: spec.ContentProposal, prior: Ledger, outcomes: []const Outcome) Error!Assigned {
     for (prior.next) |ordinal| if (ordinal == 0) return error.InvalidSpecification;

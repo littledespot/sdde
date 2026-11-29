@@ -5,75 +5,28 @@ Part of the [proposed design](../design.md#24-state-sequence-and-recovery-withou
 
 ### 24.1 Workflow state
 
-- The selected workflow execution carries current state in memory, but crash/restart authority
-  for the initial SDD suite is always persisted at the required `WorkflowCanonicalState`
-  singleton selected by the validated `WorkflowArtifactRegistry`.
+- The selected workflow execution carries current state in memory. A Spec execution reads no
+  prior workflow state ([ADR 0009](../decisions/0009-atomic-workflow-execution.md)); what a
+  later execution of the initial SDD suite reads is the published `spec.md`, parsed by the
+  codec, the `clarify/SNN.md` forms and the clarification state, selected by the validated
+  `WorkflowArtifactRegistry`. No record stores that a specification is complete: the run
+  report and exit status are the only completion record.
 - The registry unambiguously binds `canonicalSpecsFeatureRoot` to `<paths.specs>/<featureId>`
-  for specification views/forms/logs, `canonicalEngineFeatureRoot` to
+  for specification views, forms and logs (`logs/`), `canonicalEngineFeatureRoot` to
   `<paths.workflows>/features/<featureId>` for engine-owned feature data, and
   `canonicalEngineStateRoot` to that engine root's `state/` child.
-- `WorkflowCanonicalState` resolves its state-root-relative child `workflow.json` beneath
-  `canonicalEngineStateRoot` (equivalently feature-relative `state/workflow.json`).
-- The exact result is `<paths.workflows>/features/<featureId>/state/workflow.json`; logs remain
-  beneath `<paths.specs>/<featureId>/logs/`.
-- The clarification state and the actor-evidence registry
-  ([ADR 0025](../decisions/0025-clarification-answer-authentication.md)) are its siblings,
-  `state/clarifications.json` and `state/actor-evidence.json`. A run that writes the registry writes it
-  before the clarification state, and `workflow.json` stays last.
+- The clarification state is `clarifications.json` beneath `canonicalEngineStateRoot`:
+  `<paths.workflows>/features/<featureId>/state/clarifications.json`.
 - These paths are neither optional nor ad hoc and cannot be independently configured, supplied
-  by a model/workflow definition, or replaced by another state layout:
+  by a model/workflow definition, or replaced by another state layout.
 
-[View the Workflow state sample](../code.md#workflow-state).
-
-Published reference snapshots retain the exact extraction-contract comparison
-evidence defined by [§12.7](12-model-boundary.md#127-workflow-defined-model-operations).
-Readback resolves current compiled authority and rejects missing or changed bindings
-before model calls; it never executes persisted contract bytes.
-
-Completed and clarification-pending specification state share one versioned
-`specification-state` contract (currently v30,
-[ADR 0015](../decisions/0015-specification-principle-review.md),
-[ADR 0023](../decisions/0023-advisory-post-generation-review.md),
-[ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decisions 3 and 7,
-[ADR 0048](../decisions/0048-engine-derived-specification-title.md) and
-[ADR 0025](../decisions/0025-clarification-answer-authentication.md), whose `clarification-state/v4` joins each
-response to the actor-evidence registry and whose answered reconciliation records the claims it kept in the
-reference snapshot) over canonical `specification/v8` content, in which
-an acceptance criterion holds a `given` only where its sources state a starting situation
-(ADR 0038 Decision 3), an edge case holds its own `given` and the ID of the acceptance criterion it links to, and
-readback checks the link against the candidate rule of ADR 0038 Decision 7, and the display name is native text
-that readback derives again from the captured sources (ADR 0048);
-stage discriminators distinguish the variants. Earlier versions reject without
-migration, aliases or a compatibility reader. The completed variant keeps the captured
-principle registry identity as its own `principle_registry` field, which the next
-run's capture reads as its prior registry. The pending variant retains reference and
-clarification data without claiming completed attributed content. Changed authority
-invalidates affected descendants through the stage rules below.
-
-- **Associations.** State stores required `source_group_ids` inside attributed
-  values and shared-provenance records, with no persisted presentation roles and
-  no change to general `Selection`/`Provenance` or a parallel association registry.
-  Readback resolves those exact captured group occurrences, preserves complete
-  member order and legitimate overlap, then recomputes explicit support and lineage.
-  Missing, foreign, inactive, stale or inconsistent associations reject; equal claim
-  lists or displayed bytes cannot replace an occurrence, and stored projection errors
-  are never repaired by substituting a fresh union.
-- **Exact values.** Readback validates exact handles against the current captured
-  ledger and checks field roles, explicit `S`, derived `E` and `L`, citations and
-  coverage (ADR 0020). It recomputes native token
-  classification, dispositions and complete original-occurrence coverage (ADR 0024).
-  Inconsistent stored authority rejects instead of being inferred from matching
-  display bytes. Request-native exact scope binds its snapshot and eligible occurrence
-  bytes; `model-request-debug/v23` retains it for diagnostics, not state recovery.
-  Published-state validation needs no model request, historical capture or operation
-  port. It validates each stored citation against its claim's chunk and the source's bytes
-  with the admission check, and re-quotes each stored extraction claim from its citations
-  with the pure Unicode normalizer (ADR 0036).
-- **Review evidence.** State holds no review evidence (ADR 0023). Source-review
-  findings, including §12's nullable `authority_gap` and ADR 0023's source-only
-  readiness evidence, are execution-local, and readback restores none of them.
-- **Text wire.** Model-facing prose/composition conversion is never applied to
-  persisted authority to guess a missing fragment, separator or source occurrence.
+- The clarification state is the versioned `clarification-state/v5`
+  ([ADR 0025](../decisions/0025-clarification-answer-authentication.md)). Each response holds
+  its own authentication evidence, and the answered reconciliation's kept claims live in the
+  run's reference snapshot. Earlier versions reject without migration, aliases or a
+  compatibility reader.
+- **Review evidence.** Source-review findings, including §12's nullable `authority_gap` and
+  ADR 0023's source-only readiness evidence, are execution-local and never published.
 
 It contains no content hashes or fingerprints. Preset IDs/versions and artifact paths are metadata, not freshness proofs.
 
@@ -81,14 +34,17 @@ It contains no content hashes or fingerprints. Preset IDs/versions and artifact 
 
 [View the Stage transition state machine sample](../code.md#stage-transition-state-machine).
 
-- Each in-progress execution can terminate as `blocked`, `failed`, or `cancelled`.
+- Each in-progress execution can terminate as `invalid`, `blocked`, `failed` or `cancelled`,
+  each distinct from completion; `needs_user` ends it in a clarification pause (below).
 - Generated definition state is committed before entering its review-pending state.
 - `planned` and `tasked` are entered only after approval tied to the exact current plan or
   task-definition ID.
 
-- `spec_clarification_pending`, `plan_clarification_pending`, and `tasks_clarification_pending`
-  are non-failure pauses with a committed clarification-registry revision and no newly accepted
-  stage IR.
+- A Spec clarification pause stores no workflow state: the run publishes the incomplete
+  `spec.md`, the open forms and the clarification state
+  ([ADR 0017](../decisions/0017-incomplete-specification-publication.md)).
+  `plan_clarification_pending` and `tasks_clarification_pending` are non-failure pauses with a
+  committed clarification-registry revision and no newly accepted stage IR.
 - A current validated authority resolution or authenticated response to the current record
   revision returns to `specifying`, `planning`, or `tasking`; the accepted response is held in
   memory, then every generation unit in the owning stage is regenerated from its current complete
@@ -116,7 +72,7 @@ State alone never authorizes a stage.
   required slot; execution IDs, regenerated authority IDs, wording and transient gap reasons do
   not define a new clarification. The subject selector is the source text the engine derives from
   its citations: each cited source's normalized relative path with the exact lines, persisted in
-  `clarification-state/v4`, which `specification-state` binds by ordinal and revision only
+  `clarification-state/v5`
   ([ADR 0025](../decisions/0025-clarification-answer-authentication.md), the clarification subject).
 - Current applicability is validated separately; changed evidence may reopen only an unprotected
   record, and §23.2 governs a protected one.
@@ -125,7 +81,7 @@ State alone never authorizes a stage.
 - The editable `spec.md` is reparsed and fully validated.
 - The current clarification registry and `clarify/` inventory are parsed/validated (§23.2 names the unmatched open forms a rerun sets aside and the files the inventory leaves alone); only registered current-revision answer regions are imported, and the requested stage's closed-prefix matrix is enforced.
 - When canonical plan state exists, the engine compares current normalized `SpecificationIR` directly with the stored plan-input `SpecificationIR`. A difference invalidates plan/task canonical state and approvals and returns the workflow to `specified`.
-- Canonical reference, the published `PlanInputAuthorityState`, its bound `PlanState`, task-definition, and task-runtime IR are loaded from engine state and revalidated directly.
+- The published `PlanInputAuthorityState`, its bound `PlanState`, task-definition, and task-runtime IR are loaded from engine state and revalidated directly.
 - Current repository facts are rebuilt. Each gate-sensitive value is directly compared through `CompareRepositoryFactValueAction`; during implementation, only a `transition_requires_task_binding` fact with a matching approved `FactTransitionBinding`, transition rule, and validated named-task execution evidence may differ from the plan input. An unexplained difference triggers the relevant plan/task reconciliation path.
 - The complete authority-requirement and reconciliation projections are rebuilt from current canonical inputs. Any non-success entry blocks the requested stage and routes by its compiler-locked earliest owner; a downstream gate cannot treat predecessor success, an old approval, or existing code as a substitute resolution.
 - Read-only views are checked by exact re-rendering under [§23.1](23-rendering.md#231-canonical-byte-contract); an edited view never changes execution state.

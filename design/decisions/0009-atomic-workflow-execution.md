@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-05
-- **Decision authority:** User decisions, 5 and 7 September 2026
+- **Decision authority:** User decisions, 5 and 7 September and 30 November 2026
 - **Amends:** ADR 0003, Design Sections 7.3, 20, 24–25, 28, 30–31, F0006 and F0007
 - **Amended by:** [ADR 0017](0017-incomplete-specification-publication.md),
   [ADR 0025](0025-clarification-answer-authentication.md),
@@ -25,6 +25,10 @@
   but failed, blocked, cancelled or interrupted executions never report success.
 - A later invocation starts the workflow again from the beginning, revalidating current
   inputs; it never resumes a saved step, task, model response or checkpoint.
+- A Spec invocation reads no prior workflow state and starts fresh from its inputs. The
+  clarification forms and `clarifications.json`, which the clarification exception below
+  keeps, are the only earlier output it reads; its own feature logs are read only to
+  validate and prune earlier runs' segments ([ADR 0026](0026-header-identity-log-retention.md)).
 
 ### Execution-local state
 
@@ -56,8 +60,8 @@
 ### Clarification exception
 
 - Clarifications are the explicit persistence exception. [ADR 0017](0017-incomplete-specification-publication.md)
-  extends this exception to the validated incomplete specification, current reference
-  context and pending workflow state published alongside Spec clarifications.
+  extends this exception to the validated incomplete `spec.md` published alongside Spec
+  clarifications.
 - Preserve their stable identity and relevant answers across executions; do not
   duplicate them or overwrite user-resolved (user-closed) clarification files.
 - Unresolved forms are completely overwritten at the same registered paths, retaining
@@ -108,7 +112,7 @@
 
 - Validate the complete output set before writing.
 - A write failure or interruption may leave already-replaced files in place, but must
-  never report success or record new successful completion.
+  never leave the run reported successful.
 - A fresh invocation starts from the beginning and overwrites the registered outputs;
   there is no rollback, recovery store or saved continuation.
 - User-closed clarification files remain protected.

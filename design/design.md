@@ -43,13 +43,10 @@ The design has eight defining properties:
    composed from registered generic operation contracts, and executes a
    selected validated graph through the common runner. Every workflow operation
    is addressable from concise YAML; the engine contains no hidden workflow
-   graph or built-in model-route catalogue. Under
-   [ADR 0030](decisions/0030-engine-owned-model-request.md),
-   the stages of one model request are kernel work behind one YAML-selected
-   `request-model` step, not workflow operations. Under
-   [ADR 0031](decisions/0031-stage-actions.md), the internal
-   steps of a stage action are functions, not workflow operations; the stage action
-   itself is addressable.
+   graph or built-in model-route catalogue. The stages of one model request, behind one
+   YAML-selected `request-model` step ([ADR 0030](decisions/0030-engine-owned-model-request.md)),
+   and the internal steps of an addressable stage action
+   ([ADR 0031](decisions/0031-stage-actions.md)) are not workflow operations.
 2. **Ordered SDD suite:** one feature flows through `specify`, `plan`, `tasks`,
    and `implement` in that order. Each of those workflows revalidates its
    predecessor before it starts; unrelated workflows do not inherit this order.
@@ -70,15 +67,14 @@ The resulting boundary is:
   enforcement, policy, facts, identifiers, paths, artifact locations,
   rendering, side effects, validation, hard ceilings, diagnostics, and
   completion evidence.
-- **The LLM owns:** understanding arbitrary reference material, extracting intent, writing business-facing requirements, making justified design choices, decomposing work, and generating or repairing code. The primary user story is not LLM-owned: the engine joins the source's quoted business claims ([ADR 0047](decisions/0047-engine-composed-primary-story.md)). Nor is the specification title: the engine takes the sources' level-1 heading ([ADR 0048](decisions/0048-engine-derived-specification-title.md)).
+- **The LLM owns:** understanding arbitrary reference material, extracting intent, writing business-facing requirements, making justified design choices, decomposing work, and generating or repairing code. The primary user story is not LLM-owned: the engine joins the source's quoted business claims and any `open_question` claim an applied user answer kept ([ADR 0047](decisions/0047-engine-composed-primary-story.md), [ADR 0025](decisions/0025-clarification-answer-authentication.md)). Nor is the specification title: the engine takes the sources' level-1 heading ([ADR 0048](decisions/0048-engine-derived-specification-title.md)).
 - **Executable evidence owns:** syntax, build, lint, test, and other preset-defined checks. An LLM assertion never substitutes for executable evidence.
 
 ---
 
 ## 2. Normative resolutions
 
-The predecessor toolkit left these operational choices to model instructions. The
-engine fixes them:
+The engine, not model instructions, fixes these operational choices:
 
 | Concern | Rule |
 | --- | --- |
@@ -88,7 +84,7 @@ engine fixes them:
 | Specify launch | `--feature <feature-directory>` and `--reference <relative-selector>` are independent and both required; neither is inferred from business prose. Every specification has one non-empty selector beneath `paths.references`; there is no reference-free mode. Missing or invalid reference input blocks before activation, logging, model calls or writes. |
 | Reference precedence | Every decoded reference artifact is an authoritative peer within the feature-intent domain. `README.md` may organize them but has no precedence. Conflicts become blocking questions; sources whose level-1 title headings differ block instead ([ADR 0048](decisions/0048-engine-derived-specification-title.md)). |
 | Artifact paths | The engine assigns `spec.md`, `plan.md`, `tasks.md` and every other canonical artifact location. |
-| Editability | `spec.md` is the only user-editable stage output. `clarify/SNN.md`, `PNN.md` and `TNN.md` accept edits only in their status/answer regions. `reference-context.md`, plan/design views and `tasks.md` are read-only projections. |
+| Editability | `spec.md` is the only user-editable stage output. `clarify/SNN.md`, `PNN.md` and `TNN.md` accept edits only in their status/answer regions. Plan/design views and `tasks.md` are read-only projections. |
 | User validation | Plan views require explicit approval before Tasks; the tasks view requires approval before Implement. Rejection supplies feedback through the engine. |
 | Planning artifacts | `plan.md`, `research.md` and `quickstart.md` are required. `data-model.md` and `contracts/` need an explicit `required` or `not_applicable` decision; absence is never interpreted. |
 | Verification order | A verification task precedes dependent implementation only when the resolved preset, repository and plan support it; otherwise the plan names an executable manual verification. |
@@ -112,9 +108,7 @@ engine fixes them:
   steps of a stage action are not composable on their own; a different combination
   of them needs a new stage action and a rebuild.
 - Keep workflow YAML concise while making every workflow operation, resource,
-  parameter, and outcome transition explicit and configurable. ADR 0030
-  treats one model request's lifecycle stages as engine mechanics, not workflow
-  operations.
+  parameter, and outcome transition explicit and configurable.
 - Give nano-class models concrete, bounded assignments instead of large agentic prompts.
 - Validate every model-proposed filename and path against a project/environment preset.
 - Repair invalid model output without regenerating valid unrelated work.
@@ -155,7 +149,7 @@ engine fixes them:
 13. Model-supplied commands are never executed. Only named, preset/config-defined commands can run.
 14. Identifiers, checkboxes, Markdown headings, and status text are rendered by the engine wherever possible.
 15. The same normalized engine input and the same accepted structured model payload produce byte-stable rendered artifacts.
-16. Only `spec.md` accepts free user edits as a stage artifact. A registered clarification form accepts edits only in its declared status/answer regions; generated plan/task/reference views are never parsed as authoritative state.
+16. Only `spec.md` accepts free user edits as a stage artifact. A registered clarification form accepts edits only in its declared status/answer regions; generated plan/task views are never parsed as authoritative state.
 17. Implementation cannot begin until the user has approved the current plan and current task graph.
 18. Every actionable project-file reference in model output is a typed `fileId` or a planning-stage `ProjectPathCandidate`. Prose and display content are inert (§7.1): punctuation or a rendered link never authorizes a file, command or network operation.
 19. Every datum or decision marked required by a closed schema, obligation, policy, or accepted authority has exactly one current supported resolution before its owning stage can commit.
@@ -205,7 +199,7 @@ engine fixes them:
     workflow-owned resource aliases. Large prompts and schemas are declared
     once and referenced; they are never hidden packaged defaults or repeatedly
     copied into nodes.
-30. The whole workflow is validated before publication. [ADR 0017](decisions/0017-incomplete-specification-publication.md) permits a separately validated incomplete specification with clarification publication, never completion authority. Other non-success abandons unpublished candidates; a new execution starts at `start`. Publication failure may leave already-replaced files but never records new successful completion (Section 25). No transaction, durable checkpoint or provider-recovery subsystem may be introduced.
+30. The whole workflow is validated before publication. [ADR 0017](decisions/0017-incomplete-specification-publication.md) permits a separately validated incomplete specification with clarification publication, which never authorizes a later stage. Other non-success abandons unpublished candidates; a new execution starts at `start`. Publication failure may leave already-replaced files but a failed or interrupted write never leaves the run reported successful (Section 25). No transaction, durable checkpoint or provider-recovery subsystem may be introduced.
 31. Clarification persistence and rerun replacement:
     - Clarification records survive output replacement and abandoned executions. A closed answer survives as the user's
       protected form, and the next run accepts it again; accepted responses persist only when a run publishes them
@@ -236,16 +230,6 @@ engine fixes them:
     ([ADR 0015](decisions/0015-specification-principle-review.md),
     [Section 11](contracts/11-path-validation.md)).
 
-- Runner rejections retain their closed diagnostics through the top-level workflow result rather
-  than selecting YAML outcome edges.
-- `invoke-model` accounts actual usage before response publication, cancellation or deadline
-  rejection; budget overshoots retain their full usage and exact error.
-- Response decoding and lifecycle terminalization are engine-run stages of one `request-model`
-  step, like inference and protocol correction
-  ([ADR 0030](decisions/0030-engine-owned-model-request.md)).
-  The step's `retry-limit` still bounds the correction locally, and usage accounting is
-  unchanged.
-
 ---
 
 ## 4. Deterministic and LLM responsibility boundary
@@ -258,8 +242,8 @@ Deterministic checks should be used wherever the answer can be computed from con
 | Feature directory and brief | Validate the supplied directory, containment, no-follow safety and exact output paths; take the title from the sources' level-1 heading ([ADR 0048](decisions/0048-engine-derived-specification-title.md)); validate brief schema/citations | Derive the description and goal from reconciled references | The directory identifies the feature; no model-derived name or ownership registry. |
 | Reference discovery | Root containment, traversal, symlinks, inventory, ordering, readability, size, decoder availability | None | Unsupported inputs block or require an installed reader according to policy. |
 | Reference understanding | Source span validity, exact token preservation for structured formats, coverage ledger | Extract requirements, classify signals, recognize semantic conflicts | The engine can prove a citation exists; it cannot prove every semantic implication was found. |
-| Business/technical split | None; explicit references and exact values keep their typed rules ([§21.2](contracts/21-validation.md) records the removed lint) | Place generated content in the business spec or technical context ([§17.5](contracts/17-specify.md)) | The human who reviews and edits the published `spec.md` judges placement; no native check or post-generation review does (ADR 0023). |
-| Spec structure | Required fields, IDs, uniqueness, status, citation schema, required sidecar; the primary story joined from quoted business claims ([ADR 0047](decisions/0047-engine-composed-primary-story.md)); typed rendering emits no placeholder and readback accepts only its closed grammar | Acceptance criteria, business rules, assumptions, non-goals | Testability and ambiguity are semantic reviews unless reducible to a schema rule. |
+| Business/technical split | None; explicit references and exact values keep their typed rules ([§21.2](contracts/21-validation.md) records the removed lint) | Keep technical content out of the business spec ([§17.5](contracts/17-specify.md)) | The human who reviews and edits the published `spec.md` judges placement; no native check or post-generation review does (ADR 0023). |
+| Spec structure | Required fields, IDs, uniqueness, status, citation schema; the primary story joined from quoted business claims and any `open_question` claim an applied user answer kept ([ADR 0047](decisions/0047-engine-composed-primary-story.md)); typed rendering emits no placeholder and readback accepts only its closed grammar | Acceptance criteria, business rules, assumptions, non-goals | Testability and ambiguity are semantic reviews unless reducible to a schema rule. |
 | Repository facts | File inventory, manifests, installed dependencies, scripts, source/test roots, AST parse, tool availability | Interpret which existing areas are relevant to the feature | A model may select among real facts but may not invent facts. |
 | Plan structure | Artifact manifest, canonical paths, applicability, required sections, requirement coverage, allowed commands | Architecture, trade-offs, research rationale, minimal change choice, verification strategy, principle interpretation | Principle conflicts requiring judgment remain LLM/human decisions. |
 | Planned filenames | Authorize the exact project/kind/role option; derive locations and filename shape; enumerate, validate, and identify candidates; validate the selected candidate | Select an allowed semantic name source and then one engine-enumerated `pathCandidateId` | Raw filename/path proposal is disabled by default; fallback-only invalid paths receive preset-specific atomic repair guidance. |
@@ -314,7 +298,7 @@ exact copies ([ADR 0020](decisions/0020-derived-exact-reference-lineage.md)).
 - <a id="71-shared-types"></a>[7.1 Shared types](contracts/07-domain-representations.md#71-shared-types)
 - <a id="72-stage-irs"></a>[7.2 Stage IRs](contracts/07-domain-representations.md#72-stage-irs)
   - <a id="specification-ir"></a>[Specification IR](contracts/07-domain-representations.md#specification-ir)
-  - <a id="reference-context-ir"></a>[Reference-context IR](contracts/07-domain-representations.md#reference-context-ir)
+  - <a id="preserved-tokens"></a>[Preserved tokens](contracts/07-domain-representations.md#preserved-tokens)
   - <a id="plan-ir"></a>[Plan IR](contracts/07-domain-representations.md#plan-ir)
   - <a id="task-ir"></a>[Task IR](contracts/07-domain-representations.md#task-ir)
   - <a id="implementation-ir"></a>[Implementation IR](contracts/07-domain-representations.md#implementation-ir)
@@ -383,11 +367,10 @@ operation. Planning selects validated identities; later stages consume approved 
 
 ## 12. LLM interaction boundary
 
-Model assignments contain typed data, evidence, guidance, and a closed result schema. Under
-[ADR 0030](decisions/0030-engine-owned-model-request.md), one model request's
-lifecycle stages (preparation, attempt accounting, authorization, invocation, decoding and
-payload validation, protocol correction, closure) run inside one `request-model` step. Explicit
-workflow operations own review and repair under the shared authority boundary.
+Model assignments contain typed data, evidence, guidance, and a closed result schema. One
+model request's lifecycle stages run inside one `request-model` step, in the one stage list
+of [ADR 0030](decisions/0030-engine-owned-model-request.md). Explicit workflow operations own
+review and repair under the shared authority boundary.
 
 [Complete §12 contract](contracts/12-model-boundary.md).
 
@@ -409,9 +392,8 @@ The catalogue has one entry per registered operation: its code owner, what it re
 writes, its single responsibility and its rejections. An entry marked "Proposed, no code"
 names a responsibility no code registers yet; Plan, Tasks and Implement design rewrites those
 when it starts (user decision, 9 November 2026). Under
-[ADR 0031](decisions/0031-stage-actions.md), the entries a stage action
-absorbs become one stage-action entry that lists its internal steps, each keeping its former
-entry's rules. All actions follow [§6](#6-common-action-and-orchestrator-contract) and
+[ADR 0031](decisions/0031-stage-actions.md), each stage action has one entry that lists its
+internal steps with their rules. All actions follow [§6](#6-common-action-and-orchestrator-contract) and
 [§25](#25-atomic-workflow-execution-and-output).
 
 - <a id="131-bootstrap-and-configuration-actions"></a>[13.1 Bootstrap and configuration actions](contracts/actions/13-01-bootstrap-configuration.md)
@@ -554,7 +536,8 @@ require declared authority; completion depends on validation of the whole workfl
 
 ## 21. Deterministic validation catalogue
 
-The validator catalogue specifies each check, its failure behavior, and its evidence. Locked
+The validator catalogue specifies each check's deterministic rule and its blocking condition or
+semantic remainder, and each cross-stage check's repair owner. Locked
 safety validation remains mandatory; semantic review is identified separately.
 
 [Complete §21 contract](contracts/21-validation.md).
@@ -573,7 +556,7 @@ safety validation remains mandatory; semantic review is identified separately.
 Repair changes only the engine-authorized unit under current identity, revision, and old-value
 preconditions. Impacted validation and full-candidate validation precede acceptance. Under
 [ADR 0033](decisions/0033-generic-repair-operations.md), repairs run
-through four generic operations with owner-supplied rules, and these boundaries are unchanged.
+through four generic operations with owner-supplied rules.
 
 [Complete §22 contract](contracts/22-repair.md).
 
@@ -624,7 +607,7 @@ fingerprints.
 ## 25. Atomic workflow execution and output
 
 Validate the complete output before publication. Success requires all required writes; failure
-may leave replaced files but cannot record new successful completion. Clarifications retain
+may leave replaced files but cannot leave the run reported successful. Clarifications retain
 their explicit persistence and protection rules.
 
 [Complete §25 contract](contracts/25-publication.md).
@@ -685,8 +668,6 @@ requirements.
 ## 29. Suggested package/module structure
 
 The package layout reflects the required dependency boundaries and native Zig distribution.
-Under ADR 0032, engine routines live in `src/application/*_routine.zig`
-and import only domain and port modules.
 
 [Complete §29 contract](contracts/29-package-structure.md).
 
@@ -703,7 +684,7 @@ and import only domain and port modules.
 - Define config, workflow-definition, project-toolchain, preset, and model-response schemas.
 - Define IR, diagnostic, evidence, action, orchestrator, and state contracts.
 - Implement the compiler-locked requiredness/ownership/reconciliation registries, structural authority-requirement ledger, closed reconciliation outcomes, complete-ledger validator, and generic earliest-owner gap router before enabling any workflow model operation.
-- Bind the invocation working directory as project root and resolve only its exact `.sddtoolkit.json`, failing the invocation when it is absent; validate the seven configured directory roots and exact `paths.providers` file location, then derive only the fixed clarification/log and workflow `features/` children without an ancestor, descendant, fixed provider path, source-tree, or packaged-example fallback.
+- Implement configuration and root binding ([§9.1](contracts/09-configuration.md#91-required-configuration-shape); acceptance criteria 2 and 3).
 - Implement the fixed nonselectable engine-startup routine and workflow-authority
   loading: inventory, definition/resource capture and schema validation,
   registered-operation project graph
@@ -724,7 +705,7 @@ and import only domain and port modules.
 - Implement invocation/identity and reference preflight.
 - Add the initial reader registry and citation system.
 - Implement the structured reference/spec operations declared by their workflow YAML definitions.
-- Add specification/reference-context validators, atomic repair, rendering, and commit.
+- Add specification validators, atomic repair, rendering, and commit.
 - Integrate the shared reconciliation boundary for every specification-owned field, reference-meaning decision, and preserved obligation; specification-local rules may contribute requirements/candidates only.
 - Capture principles canonically (ADR 0015); Spec runs no principle
   assessment. Native required policy and actionable missing decisions retain their
@@ -761,7 +742,7 @@ and import only domain and port modules.
 
 - Ship and test React/Node/Java/.NET compositions.
 - Add remaining reference readers.
-- Complete cross-stage crash/fault/security, clarification, logging, and root/preset/principle conformance testing; telemetry here means dashboards/metrics over the mandatory logging foundation delivered in Increment 1, not deferred event logging.
+- Complete cross-stage crash/fault/security, clarification, logging, and root/preset/principle conformance testing.
 - Generate human-facing prompt/reference documentation from the authoritative workflow operation/resource definitions to avoid duplicated prompt drift.
 
 Each increment must be usable with a fake `LLMProviderInterface` before integrating a real provider.
@@ -783,14 +764,8 @@ The new engine is ready for production evaluation when all of the following are 
     - The initial SDD workflow gates still prohibit `plan` before a valid committed
       specification, `tasks` before an approved current plan state, and `implement` before an
       approved current task-definition state.
-    - The composition-root-owned startup routine can build the registry before a project graph
-      exists but is neither selectable nor project-extensible and acquires no workflow execution
-      capability.
-    - After exact selection, the separate fixed model-provider bootstrap routine
-      derives its branch only from the graph's compiled model-binding requirements
-      and provider-call capabilities and is likewise nonselectable and not project-extensible.
-      Under [ADR 0032](decisions/0032-engine-routines.md), the startup
-      and provider bootstrap are typed engine routines.
+    - The startup and provider-bootstrap routines meet invariant 27; startup builds the
+      registry before a project graph exists and acquires no workflow execution capability.
     - The generic workflow engine contains no branch on workflow names, invokes the selected
       YAML-named invocation operation once, and follows the exactly selected immutable graph
       only through runner-owned child bindings; the common runner remains the sole node
@@ -802,16 +777,9 @@ The new engine is ready for production evaluation when all of the following are 
       history cannot restore current authority.
 
 2. **Configuration and provider authority.**
-    - Bootstrap treats the invocation working directory as project root and accepts only its
-      exact `.sddtoolkit.json` up to the internal 1,048,576-byte guard.
-    - Any safe-read failure returns `ENGINE_CONFIG_READ_ERROR`; any JSON/closed-shape failure
-      returns `ENGINE_CONFIG_PARSE_ERROR`; either exits nonzero before workflow work.
-    - It requires exactly `specs`, `references`, `specsArchive`, `workflows`, `toolchainPreset`,
-      `principles`, `templates`, and `providers`; applies only the
-      `specsArchive`-beneath-`specs` nesting exception; requires `providers` to identify a
-      distinct project-relative `.sddproviders.json` file; never searches a parent/child
-      directory; and never treats `design/examples/.sddtoolkit.json`, a fixed provider filename,
-      a source tree, or a packaged asset as runtime configuration/fallback.
+    - Bootstrap reads only the invocation directory's exact `.sddtoolkit.json` under
+      [§9](contracts/09-configuration.md)'s reader contract and §9.1's closed shape, including
+      the exact eight `paths` keys and their separation rule, with no search or fallback.
     - The fixed run-preparation boundary derives model-provider requiredness only from the
       exactly selected compiled graph's typed model-binding requirements or exact
       `model-provider` capability.
@@ -841,23 +809,19 @@ The new engine is ready for production evaluation when all of the following are 
       hard-coded or repeated root.
     - The validated resolved directory identifies the feature; no reference-derived name,
       ownership registry or active/archive ownership inventory exists.
-    - Same-directory reruns replace the selected workflow's known outputs while preserving
-      user-closed clarification files byte-for-byte.
     - The title/description/goal remain reference-derived.
 
 5. No LLM action has a filesystem, process, state, logger, or unrestricted tool interface.
 
 6. No orchestrator imports or directly uses infrastructure/domain-operation ports; actions
     cannot contain/call actions or orchestrators, while orchestrators may contain only
-    runner-owned child bindings to actions/orchestrators. Under
-    [ADR 0032](decisions/0032-engine-routines.md), a runner-owned
-    child binding may also reach the provider-bootstrap engine routine.
+    runner-owned child bindings to actions, orchestrators or the provider-bootstrap routine
+    ([ADR 0032](decisions/0032-engine-routines.md)).
 
 7. Every action and orchestrator conforms to the same typed `PipelineNode` contract,
     communicates through immutable validated envelopes/deltas, and has the required isolated
-    action or spy-child orchestrator tests. An ADR 0032 engine routine is
-    not a node. It instead has the fake-port routine tests and step tests that the ADR lists,
-    and orchestrators reach it only through runner-owned child bindings.
+    action or spy-child orchestrator tests. An ADR 0032 engine routine is not a node; it has
+    the fake-port routine tests and step tests that the ADR lists.
 
 8. **Mandatory feature logging.**
     - Mandatory metadata event logs use fixed-header pipe-delimited `feature-log/v2` beneath
@@ -918,16 +882,12 @@ The new engine is ready for production evaluation when all of the following are 
       defect identity and validated-progress rules in §22.7.
     - Normal filename selection packets contain only complete bounded option/candidate choices;
       complete raw-fallback rules are never truncated.
-    - Provider APIs own model-call size limits; no engine/operation/slot byte ceilings, size
-      estimates or static-capacity checks gate calls.
-    - No configuration, binding, request, correction, capture or replay carries an
-      output allowance below the model's own maximum. Every inference request, for every
-      provider, sends the catalogue's documented model maximum (ADR 0028). Every provider-applied stop is
-      logged at warning level with its exact reason (ADR 0011).
-    - Actual reported input/output usage is retained even on budget overshoot, and no subsequent
-      call is allowed at or above the execution budget. Prove this across generation,
-      review and correction without partitioning usage. A global-budget rejection is
-      fatal.
+    - Invariant 32 holds, proved across generation, review and correction without
+      partitioning usage: no engine, operation or slot byte ceiling, size estimate or
+      static-capacity check gates a call; no configuration, binding, request, correction,
+      capture or replay carries an output allowance below the catalogue's documented model
+      maximum; every provider-applied stop is logged at warning level with its exact reason;
+      usage is retained on budget overshoot.
     - Configured response parts follow [ADR 0016](decisions/0016-configured-json-response-composition.md):
       one complete schema, generic derived part schemas, independent request identities,
       prompt-free native assembly with actual producer provenance, and full validation.
@@ -943,7 +903,7 @@ The new engine is ready for production evaluation when all of the following are 
 15. Every repaired candidate receives impacted/dependent validation followed by full-candidate
     validation before persistence. Validated resolution permits repair of another target;
     recurrence retains its own history under §22.7. Exhaustion of the selected defect's
-    explicit operation retry allowance blocks/fails and never weakens policy.
+    explicit operation retry allowance fails and never weakens policy.
     JSON/schema rejection that cannot be corrected is a terminal error under §22.6,
     even with open clarifications. The run still fails and publishes neither a completed
     specification nor a clarification pause.
@@ -951,8 +911,8 @@ The new engine is ready for production evaluation when all of the following are 
 16. Unsupported references are reported and cannot be silently omitted; every selected source,
     decoded block, and bounded chunk has an exact disposition and accounting record.
 
-17. Persisted reference citations, provenance, claims, conflicts, and exact preserved tokens are
-    mechanically verifiable across restart without a content fingerprint.
+17. Reference citations, provenance, claims, conflicts, and exact preserved tokens are
+    mechanically verified against the captured sources without a content fingerprint.
 
 18. Native defects retain their owning repair/rejection outcome. Neither engine nor model
     invents a requirement, architecture decision, task fact, path, command or resolution.
@@ -966,7 +926,7 @@ The new engine is ready for production evaluation when all of the following are 
     - Review diagnostics alone are not actionable questions. Do not ask users to
       restate supported behavior in the engine's internal specification categories.
     - Combined candidate defects and genuine gaps obey §12.8.1 in every finding
-      order; §28.9 tests the complete path through publication and fresh readback.
+      order; §28.9 tests the complete path through publication and the fresh rerun.
     - Open forms expose only controlled fields; closed historical views are read-only.
     - Reruns reconsider current reference/principle/answer authorities and regenerate the
       complete owning stage.
@@ -984,13 +944,13 @@ The new engine is ready for production evaluation when all of the following are 
 
 21. `spec.md` is business-only as judged by the human who reviews and edits it (no
     deterministic lint, §21.2, and no post-generation review, ADR 0023), while
-    technical/reference data remains in the sidecar, except the source line §23 gives each
+    technical/reference data stays out of it, except the source line §23 gives each
     criterion, requirement and entity.
 
 22. **Project principle authority.**
     - Semantic Markdown principles are free text: the engine assigns no category from a
       filename or body, and their complete bounded bodies are captured.
-    - The exact current principle registry is loaded at Spec capture, and
+    - The exact current principle registry is captured from the principles in every Spec run, and
       cited at plan, tasks, implement and fresh clarification-rerun gates. It never
       invents or erases specification requirements. Spec runs no principle
       assessment (ADR 0015); Plan rechecks current principles and resolves its native
@@ -1027,30 +987,20 @@ The new engine is ready for production evaluation when all of the following are 
     Complete diagnostic capture under §27 includes failures and every correction
     attempt; full model bodies without production event records are insufficient.
 
-31. **Publication and fresh execution.**
-    - The selected workflow validates its complete output before publication.
-    - Non-success abandons unpublished candidates; a write failure/interruption may leave
-      already-replaced files but cannot record new successful completion.
-    - A new invocation starts again.
-    - No project/feature transaction store, WAL, transaction-ID ledger, durable checkpoint or
-      provider-effect recovery is permitted.
-    - Clarifications retain their explicit persistence exception, including ADR 0017
-      incomplete specification/reference views and pending state; these never authorize Plan.
-      A valid clarification pause publishes `spec.md`; terminal validation failure
-      remains failure even when clarification records already exist.
+31. **Publication and fresh execution.** Invariants 30 and 31 hold, a write failure or
+    interruption included, with no project/feature transaction store, WAL, transaction-ID
+    ledger, durable checkpoint or provider-effect recovery. ADR 0017's incomplete
+    specification never authorizes Plan: a valid clarification pause publishes an incomplete
+    `spec.md`, and a terminal validation failure stays a failure even when clarification
+    records already exist (criterion 15).
 
 32. Stage state, fresh-invocation validation, comparisons and invalidation work without
     storing/comparing artifact fingerprints and without depending on Git flow.
 
-33. **View integrity and rerun replacement.**
-    - Generated views exactly match canonical rendering; tampering is detected and regenerated
-      rather than imported.
-    - Every workflow rerun MUST completely overwrite all its registered replaceable output files
-      and unresolved clarification forms at the same paths, retaining clarification subject IDs
-      but not old unresolved form bytes.
-    - It MUST NOT overwrite clarification files resolved (closed) by the user.
-    - Section 23.2 applies to every registered workflow, with no append, merge, skip, suffix or
-      separate overwrite approval.
+33. **View integrity and rerun replacement.** Read-only plan/task views exactly match their
+    canonical rendering; an edited one is regenerated rather than imported. Every registered
+    workflow's reruns meet invariant 31 and
+    [§23.2](contracts/23-rendering.md#232-workflow-reruns-and-protected-clarification-files).
 
 34. `debug` and `trace` capture every production model attempt's complete assembled request
     and available raw response, with credential redaction before lossless bounded chunking.
@@ -1064,7 +1014,7 @@ The new engine is ready for production evaluation when all of the following are 
     - They cover selection and execution of an unrelated valid workflow composed from registered
       nodes.
     - They cover project-toolchain inheritance, semantic principles, inert templates, S/P/T
-      clarification gates and reruns, approvals, and generated-view tampering.
+      clarification gates and reruns, approvals, and edited read-only plan/task views.
     - They cover mandatory event logging and recovery, malformed output, atomic repair, and
       operation-local retry exhaustion.
     - They cover per-execution total-token-budget exhaustion and isolation, copy/replace,
@@ -1111,7 +1061,8 @@ The new engine is ready for production evaluation when all of the following are 
 ## 32. Accepted and deferred implementation choices
 
 Accepted ADRs amend only their stated scope. Each record states its decision and, in its
-status line, anything of it that is not built; this index gives its title.
+status line, anything of it that is not built or on hold; this index gives its title and
+status.
 
 | ADR | Title | Status |
 | --- | --- | --- |
@@ -1157,24 +1108,15 @@ status line, anything of it that is not built; this index gives its title.
 
 Additional accepted feature boundaries:
 
-- [F0005 §3.1](features/F0005-WorkflowDefinitionRegistryService.md#31-file-and-yaml-contract)
-  owns the accepted v1 workflow-definition format contract;
-- [F0008](features/F0008-LLMProviderConfigService.md): the required
-  `.sddtoolkit.json` `paths.providers` value is the sole provider-document path
-  authority. F0004 reserves its distinct opaque `.sddproviders.json` file
-  capability, and F0008 alone performs its bounded read-only capture without
-  parsing, provider-registry construction, fixed-location fallback, or
-  unconditional loading;
-- [F0006](features/F0006-LLMProviderInterface.md) (accepted feature design): provider
-  and request authority, including the production Bedrock contracts, closed
-  configuration, native-schema projection and concrete adapters;
-- [F0007](features/F0007-AWSBedrockProvider.md) implements the accepted production
-  integration and environment-only credential choice: a narrow infrastructure source
-  reads only `AWS_BEARER_TOKEN_BEDROCK` into an invocation-owned snapshot before
-  no-I/O lease preparation. No key value may be hardcoded or supplied through
-  repository configuration, workflow YAML, prompts, arguments, source,
-  examples, fixtures, or binaries; no fallback credential source or refresh is
-  permitted.
+- [F0005 §3.1](features/F0005-WorkflowDefinitionRegistryService.md#31-file-and-yaml-contract):
+  the v1 workflow-definition format contract;
+- [F0006](features/F0006-LLMProviderInterface.md): provider and request authority, including
+  the Bedrock and Anthropic contracts, closed configuration, native-schema projection and
+  concrete adapters;
+- [F0007](features/F0007-AWSBedrockProvider.md): the production Bedrock integration and its
+  environment-only credential;
+- [F0008](features/F0008-LLMProviderConfigService.md): `paths.providers` as the sole
+  provider-document path authority, and the document's bounded read-only capture.
 
 The following choices remain deferred. Resolve them under the project's
 explicit decision/approval rules before dependent implementation:

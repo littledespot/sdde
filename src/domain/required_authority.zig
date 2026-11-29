@@ -47,7 +47,7 @@ pub fn isConflictDisposition(id: Id) bool {
 }
 
 /// What a clarification subject calls an identity (ADR 0025): the tags of its kind, of its unit's kind and of its
-/// slot. They are persisted in `clarification-state/v4`, so a tag is part of that format. A unit that carries an
+/// slot. They are persisted in `clarification-state/v5`, so a tag is part of that format. A unit that carries an
 /// ordinal (a record or a decision) is named by its tag followed by that ordinal in the subject itself.
 pub const SubjectNames = struct { requirement: []const u8, unit: []const u8, slot: []const u8 };
 

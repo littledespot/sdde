@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-17
-- **Decision authority:** User decisions, 3, 17 and 18 October and 1, 26 and 27 November 2026
+- **Decision authority:** User decisions, 3, 17 and 18 October and 1, 26, 27 and 30 November 2026
 - **Amends:** Design §§3.3 (invariants 20 and 22), 9, 12.2, 12.6–12.8, 17.3–17.4, 18.1, 22 and
   24; [ADR 0019](0019-single-request-debugger.md)'s request description
 - **Amended by:** [ADR 0046](0046-complete-dispositions-at-admission.md)
@@ -176,7 +176,7 @@ validates their identity and current captured authority. Empty, duplicate, forei
 or stale selections and forged nonempty canonical claims/citations reject.
 
 The packet, wire decoder, admission and collection validation share this evidence
-rule (state persists no review evidence). The model receives no claim-selection or provenance field. Authored values
+rule (the run records no review evidence). The model receives no claim-selection or provenance field. Authored values
 retain their exact bound provenance; source-preservation and reference-subject
 exact claim sets remain unchanged. This amends §12's restriction of source-only
 evidence to negative findings for this native pre-generation source-purpose context
@@ -187,12 +187,10 @@ only. It does not make semantic review deterministic proof.
 Spec runs no principle assessment; [ADR 0015](0015-specification-principle-review.md) owns
 principle capture and its use.
 
-## Persistence and evidence
+## Evidence
 
-Completed and clarification-pending `specification-state` holds no post-generation review,
-principle assessment or incomplete-advice evidence, and keeps the captured principle registry
-identity as its own `principle_registry` field, which the next run's capture reads as its prior
-registry. Earlier contracts reject without migration or a compatibility reader. Stored
-validation recomputes native policy, authority currentness, provenance and coverage.
-Execution-local receipts and their origins remain separate from persisted workflow authority; a
+No published output holds post-generation review, principle assessment or
+incomplete-advice evidence. Before publication, candidate validation recomputes native
+policy, authority currentness, provenance and coverage.
+Execution-local receipts and their origins remain in the execution; a
 fresh invocation starts at `start`.

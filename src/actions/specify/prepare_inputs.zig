@@ -5,7 +5,6 @@ const identity = @import("../../domain/feature_identity.zig");
 const path = @import("../../domain/relative_directory_path.zig");
 const reference = @import("../../domain/reference_selector.zig");
 const artifacts = @import("../../domain/workflow_artifact_registry.zig");
-const state = @import("../../domain/specification_state.zig");
 const clarification = @import("../../domain/clarification_inputs.zig");
 const forms = @import("../../domain/clarification_form.zig");
 const rejection = @import("../../domain/clarification_form_rejection.zig");
@@ -13,7 +12,6 @@ const invocation_types = @import("../../domain/specify_invocation.zig");
 const normalizer_port = @import("../../ports/unicode_normalizer.zig");
 const feature_port = @import("../../ports/feature_directory_inspector.zig");
 const reference_port = @import("../../ports/reference_directory_inspector.zig");
-const state_port = @import("../../ports/workflow_state_source.zig");
 const input_port = @import("../../ports/feature_input_source.zig");
 const parser_port = @import("../../ports/clarification_input_parser.zig");
 
@@ -26,8 +24,6 @@ pub const Step = enum {
     validate_reference,
     inspect_reference,
     resolve_paths,
-    capture_state,
-    parse_state,
     capture_clarifications,
     parse_clarification_state,
     validate_clarification_state,
@@ -38,14 +34,13 @@ pub const Step = enum {
 /// did not start. The binding hands it to the runner (ADR 0031).
 pub const Diagnostic = struct { step: ?Step = null };
 
-/// The failure representation of the thirteen absorbed actions, unchanged. `Cancelled` means the
-/// runtime stopped being active or a port call was cancelled; the runner reports the cancellation.
+/// The failure representation of the stage's steps. `Cancelled` means the runtime stopped being active or a port call was
+/// cancelled; the runner reports the cancellation.
 pub const Error = normalizer_port.Error || feature.Error || feature_port.Error || reference.Error ||
-    reference_port.Error || artifacts.FeaturePathError || state_port.Error || state.Error ||
+    reference_port.Error || artifacts.FeaturePathError ||
     input_port.Error || clarification.Error || error{Cancelled};
 
-/// What crosses the stage edge. Everything is allocated from the scratch allocator except `prior`,
-/// which owns its data in the retained allocator.
+/// What crosses the stage edge. Everything is allocated from the scratch allocator.
 pub const Outputs = struct {
     feature: feature.Directory,
     selector: feature.Selector,
@@ -53,7 +48,6 @@ pub const Outputs = struct {
     paths: artifacts.FeaturePaths,
     captures: clarification.Captures,
     inputs: clarification.Inputs,
-    prior: state.Prior,
 };
 
 /// What the stage's last step decides about the clarification forms: all are accepted, or each form that broke a rule is
@@ -69,18 +63,16 @@ pub const Rejected = struct { outputs: Outputs, forms: rejection.FormRejections 
 pub const Result = union(enum) { ready: Outputs, rejected: Rejected };
 
 /// One stage: validate the invocation's feature directory and reference selector, inspect both,
-/// resolve the feature's artifact paths, then read and validate the prior specification state and
-/// the clarification inputs. Its steps route no outcome of their own: each success continues to
-/// the next and every failure ends the stage. A clarification form that breaks a rule is no failure:
-/// the last step names each such form with its rule, and the stage ends with that result (ADR 0025).
+/// resolve the feature's artifact paths, then read and validate the clarification inputs. A run reads no earlier run's
+/// output but the user's clarification forms and the state that records their accepted answers. Its steps route no outcome
+/// of their own: each success continues to the next and every failure ends the stage. A clarification form that breaks a
+/// rule is no failure: the last step names each such form with its rule, and the stage ends with that result (ADR 0025).
 pub const Action = struct {
     normalizer: normalizer_port.Normalizer,
     feature_roots: ?feature.Roots = null,
     artifact_roots: ?artifacts.FeatureRoots = null,
     feature_inspector: feature_port.Inspector,
     reference_inspector: reference_port.Inspector,
-    state_source: ?state_port.Capturer = null,
-    contracts: ?state.ContractSource = null,
     input_source: input_port.Capturer,
     state_parser: parser_port.StateParser,
     form_parser: parser_port.FormParser,
@@ -88,13 +80,12 @@ pub const Action = struct {
         .id = "prepare-inputs",
         .kind = .action,
         .requires = &.{.specify_invocation},
-        .produces = &.{ .feature_directory, .relative_feature_directory, .reference_directory, .feature_artifact_paths, .prior_specification_state, .prior_principle_registry, .raw_clarification_inputs, .clarification_inputs },
+        .produces = &.{ .feature_directory, .relative_feature_directory, .reference_directory, .feature_artifact_paths, .raw_clarification_inputs, .clarification_inputs },
         .side_effect = .filesystem_read,
     };
 
-    /// Intermediates and the edge values live in `scratch`; the prior state and the bytes it was
-    /// parsed from live in `retained`.
-    pub fn execute(self: Action, scratch: std.mem.Allocator, retained: std.mem.Allocator, runtime: pipeline.NodeRuntime, diagnostic: *Diagnostic, invocation: invocation_types.Invocation) Error!Result {
+    /// Intermediates and the edge values live in `scratch`.
+    pub fn execute(self: Action, scratch: std.mem.Allocator, runtime: pipeline.NodeRuntime, diagnostic: *Diagnostic, invocation: invocation_types.Invocation) Error!Result {
         const feature_candidate = steps.normalizeFeature(self.normalizer, scratch, invocation) catch |err| return stopped(diagnostic, .normalize_feature, err);
         try checkpoint(diagnostic, runtime, .validate_feature);
         const selector = steps.validateFeature(scratch, feature_candidate, self.feature_roots) catch |err| return stopped(diagnostic, .validate_feature, err);
@@ -108,10 +99,6 @@ pub const Action = struct {
         const reference_directory = steps.inspectReference(self.reference_inspector, scratch, reference_selector) catch |err| return stopped(diagnostic, .inspect_reference, err);
         try checkpoint(diagnostic, runtime, .resolve_paths);
         const paths = steps.resolvePaths(scratch, self.artifact_roots, observed) catch |err| return stopped(diagnostic, .resolve_paths, err);
-        try checkpoint(diagnostic, runtime, .capture_state);
-        const state_bytes = steps.captureState(self.state_source, retained, observed, paths) catch |err| return stopped(diagnostic, .capture_state, err);
-        try checkpoint(diagnostic, runtime, .parse_state);
-        const prior = steps.parseState(retained, self.contracts, self.normalizer, observed.selector.feature_id, state_bytes) catch |err| return stopped(diagnostic, .parse_state, err);
         try checkpoint(diagnostic, runtime, .capture_clarifications);
         const captures = steps.captureClarifications(self.input_source, scratch, observed, paths) catch |err| return stopped(diagnostic, .capture_clarifications, err);
         try checkpoint(diagnostic, runtime, .parse_clarification_state);
@@ -130,7 +117,6 @@ pub const Action = struct {
                 .accepted => |accepted| accepted,
                 .rejected => .{ .state = validated, .submissions = &.{}, .protected_forms = &.{} },
             },
-            .prior = prior,
         };
         return switch (verdict) {
             .accepted => .{ .ready = outputs },
@@ -151,7 +137,7 @@ fn checkpoint(diagnostic: *Diagnostic, runtime: pipeline.NodeRuntime, next: Step
     if (runtime.status() != .active) return stopped(diagnostic, next, error.Cancelled);
 }
 
-/// The thirteen internal steps. Each is one typed function with its own tests; none is
+/// The eleven internal steps. Each is one typed function with its own tests; none is
 /// registered, addressable or composable from workflow YAML. A step that reaches a port takes
 /// exactly that port, never the `Action`, and a step that reads does not parse.
 pub const steps = struct {
@@ -185,15 +171,6 @@ pub const steps = struct {
 
     pub fn resolvePaths(allocator: std.mem.Allocator, roots: ?artifacts.FeatureRoots, selected: feature.Directory) artifacts.FeaturePathError!artifacts.FeaturePaths {
         return artifacts.resolveFeaturePaths(allocator, roots orelse return error.InvalidFeatureArtifactPath, selected.selector);
-    }
-
-    /// Reads the state file's bytes, or reports it absent; it never parses them.
-    pub fn captureState(source: ?state_port.Capturer, allocator: std.mem.Allocator, selected: feature.Directory, paths: artifacts.FeaturePaths) state_port.Error!?[]const u8 {
-        return (source orelse return error.FeatureInputUnavailable).capture(allocator, selected, paths);
-    }
-
-    pub fn parseState(allocator: std.mem.Allocator, contracts: ?state.ContractSource, normalizer: normalizer_port.Normalizer, selected: identity.FeatureId, bytes: ?[]const u8) state.Error!state.Prior {
-        return state.parse(allocator, bytes, selected, contracts, normalizer);
     }
 
     pub fn captureClarifications(source: input_port.Capturer, allocator: std.mem.Allocator, observed: feature.Directory, paths: artifacts.FeaturePaths) input_port.Error!clarification.Captures {

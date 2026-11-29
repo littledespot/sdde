@@ -722,7 +722,7 @@ test "report measures separate sends, corrections, re-sends, stages and publicat
     try testing.expectEqual(Outcome.Publication.none, (try fromReport(a, recorded)).outcome.publication);
     // ADR 0041's marked incomplete set is its own class, for a failed or blocked run only.
     var incomplete = report;
-    incomplete.incomplete_publication = &.{ .specification, .reference_context };
+    incomplete.incomplete_publication = &.{.specification};
     try testing.expectEqual(Outcome.Publication.incomplete, (try fromReport(a, incomplete)).outcome.publication);
     incomplete.workflow_outcome = .blocked;
     try testing.expectEqual(Outcome.Publication.incomplete, (try fromReport(a, incomplete)).outcome.publication);

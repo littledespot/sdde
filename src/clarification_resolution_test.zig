@@ -83,7 +83,7 @@ fn answered(id: []const u8, status: c.EngineStatus, schema: c.AnswerSchema, subj
 }
 
 fn response(id: u64, clarification: []const u8, answer: c.Answer) c.Response {
-    return .{ .id = id, .clarification_id = clarification, .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = answer, .actor_id = "fixture-user", .authentication_evidence_id = "AE-1", .answered_at = "2026-09-05T00:00:00Z" };
+    return .{ .id = id, .clarification_id = clarification, .input_state_ordinal = 1, .input_state_revision = 1, .input_record_revision = 1, .submitted_form_bytes = "form", .answer = answer, .actor_id = "fixture-user", .authentication = .{ .provider = .os_account, .assurance = .invoking_account, .run_id = "RUN-1" }, .answered_at = "2026-09-05T00:00:00Z" };
 }
 
 test "only a resolved Specify conflict form that offered options grants a choice, and everything else stays protected and unused" {

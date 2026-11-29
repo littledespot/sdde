@@ -8,10 +8,6 @@ unrelated F0004 design.
 
 **Implementation:** The bounded configured-root capability increment is
 implemented by [the startup routine](../../src/application/startup_routine.zig).
-It begins with F0001's immutable configuration and exact
-project-root descriptor and ends with one service exposing the validated
-immutable `BootstrapRootRegistry`. It does not inventory or read workflow
-definitions or the provider document.
 
 **Classification:** Core, read-only bootstrap path authority
 
@@ -48,28 +44,14 @@ is bound to the canonical invocation project root.
 
 ## 2. Minimal design
 
-The fixed composition-root-owned startup routine runs these steps:
-
-| Step | Sole responsibility |
-| --- | --- |
-| `validate_root_paths` | Normalize one configured directory path under the compiler-locked portability rules. |
-| `validate_provider_path` | Normalize the provider-document path under the same rules and require the exact `.sddproviders.json` basename. |
-| `resolve_roots` | Join one normalized directory path to the canonical project root without following an alias or deriving a child path. |
-| `resolve_provider_path` | Join the normalized provider-document path to the canonical project root the same way. |
-| `validate_roots` | Convert that one candidate into its typed root-role capability after normalization, containment, representability, no-follow, and existence/type checks. |
-| `build_registry_id` | Construct only the self-validating `(canonical project root, bootstrap-root contract version)` identity. |
-| `build_root_registry` | Assemble the seven validated directory capabilities and one provider-document capability exactly once under that identity. |
-| `validate_root_registry` | Prove exact key/role coverage and the complete configured-location collision and nesting policy. |
-
-- No step calls another step.
-- Under [ADR 0032](../decisions/0032-engine-routines.md), the startup sequence is a typed
-  engine routine run by the composition root, which alone constructs the filesystem/path
-  adapter and its ports.
-  - Each step takes only the port it uses, and values pass as typed arguments instead of
-    runner-applied deltas.
-  - Fake-port routine tests verify the steps.
-- Only after final registry validation does the composition root construct one
-  `BootstrapRootRegistryService`.
+The fixed composition-root-owned startup routine builds the registry in eight typed steps,
+from `validate_root_paths` to `validate_root_registry`; the
+[13.1 catalogue](../contracts/actions/13-01-bootstrap-configuration.md#bootstrap-roots) owns
+each step's input, output and rejection. Under
+[ADR 0032](../decisions/0032-engine-routines.md) the composition root alone constructs the
+filesystem/path adapter and its ports, each step takes only the port it uses, and fake-port
+routine tests verify the steps. Only after final registry validation does the composition root
+construct one `BootstrapRootRegistryService`.
 
 ## 3. Input, output, and ownership
 

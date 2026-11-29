@@ -9,9 +9,9 @@ live in `src/domain/` (`feature_log_decisions.zig`, `feature_log_rows.zig`,
 execution-local until whole-workflow publication; [§25](../25-publication.md) and the
 clarification exception apply.
 
-[F0002](../../features/F0002-LogService.md) owns the logging contract (events, record format,
-segments, locks and the emergency record) and [§26.5](../26-security.md) the levels and emission
-rule. The runner-owned logging observer submits trusted lifecycle events and the
+[F0002](../../features/F0002-LogService.md) owns the event registry, record format, policy
+constants and emergency line; [§26.5](../26-security.md#265-secrets-and-logging) owns the levels,
+emission rule, log paths, capture, and the segment, lock, recovery and retention rules. The runner-owned logging observer submits trusted lifecycle events and the
 `WorkflowTelemetryFact`s the runner emits to the runtime logging lifecycle through the telemetry
 barrier; their IDs are not observed recursively. The lifecycle calls the routines, and composition's
 `Assembly.fail` calls the failure routine directly for a failure that has no active lifecycle; the
@@ -37,6 +37,12 @@ configured-level canonicalization and logging-policy compilation; both reject
 `LoggingPolicyInvalid`.
 
 ## Activation
+
+Feature-log identities ([ADR 0018](../../decisions/0018-debug-model-exchange-logging.md)): one
+adapter builds the policy ID (`LOGPOL-` and the SHA-256 of the compiled policy), a fresh random
+`RUN-` ID and the binding ID together
+([`feature_log_identity.zig`](../../../src/adapters/system/feature_log_identity.zig)); no
+registered action builds them, and nothing recomputes the policy ID.
 
 ## `feature_logging_workflow.Activate` (`activate-feature-logging`)
 
@@ -131,8 +137,18 @@ configured-level canonicalization and logging-policy compilation; both reject
 · **Steps:** `read_clock`, `acquire`, `check_open`, `recover_tail`, `serialize_trailer`,
 `close_stream`, `verify_closed`, `release`.
 
-- **Does:** Closes one crashed prior run's open tail of one stream ([§14.10](../14-orchestration.md),
-  [ADR 0026](../../decisions/0026-header-identity-log-retention.md)): reads the trusted clock, takes
+- **Called:** in [§14.10](../14-orchestration.md#1410-logging-policy-per-run-and-restart)'s
+  order. Discovery finds prior-run history only at the validated `WorkflowArtifactRegistry`'s
+  fixed event and prompt collection paths, validates and identifies every bounded prior binding
+  group as [§26.5](../26-security.md#265-secrets-and-logging) states (a failure blocks the run),
+  and visits groups in `(runId, bindingId, stream rank)` order. The routine runs for each group
+  whose last segment is an active tail with a complete header row. A tail torn before its header
+  row was complete has no identity to close and is left whole; a closed-only group is never
+  written. Any prior run's active tail is crashed by assumption: concurrent runs of one feature
+  are unsupported. Retention then prunes a finalized group like any closed one once its trailer's
+  close time passes the retention period.
+- **Does:** Closes one crashed prior run's open tail of one stream
+  ([ADR 0026](../../decisions/0026-header-identity-log-retention.md)): reads the trusted clock, takes
   the prior run's own stream lock, proves under it that the group still ends in an active tail,
   recovers the tail by truncating it to its last complete row, writes one `segment_trailer` stamped
   with the clock's reading, proves the group closed, and releases the lock on every path. A group
@@ -146,8 +162,7 @@ configured-level canonicalization and logging-policy compilation; both reject
 [`src/application/feature_log_failure_routine.zig`](../../../src/application/feature_log_failure_routine.zig)
 · **Steps:** `format`, `write`.
 
-- **Does:** Makes one bounded write of
-  `SDDE_LOG_FAILURE workflow=<SHORTCODE> level=fatal code=<FAILURE_CODE>` to the emergency sink,
-  with no retry or recursive logging.
+- **Does:** Makes one bounded write of F0002 §6.4's emergency line to the emergency sink, with
+  no retry or recursive logging.
 - **Rejects:** none; a line that cannot be formatted or written is lost, because a report of that
   would be a second report of one failure.

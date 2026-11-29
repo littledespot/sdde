@@ -9,18 +9,20 @@ workflow outcome; the selected development case decides whether it was expected.
 Approved by the user on 17 October 2026: **80% aggregate**, with a minimum of
 **3/4 for every behavior, source-grounding, clarity/testability and proportionate
 scope criterion**. `organization` contributes to the aggregate without a separate
-veto. Any uncertainty remains unresolved. These values are explicit in the two
-case rubrics, never native defaults.
+veto. Any uncertainty remains unresolved. These values are explicit in each case
+rubric, never native defaults.
 
-Both source-complete cases expect `publication`. A clarification fails their
-expected outcome. Future cases may explicitly expect `clarification`; success
-then requires native `needs_user`, validated partial publication and actual
-registered open clarification handles. A case may expect `clarification_then_publication`
-([e2e.md](e2e.md#case-and-publication-contract)): each leg's report states its own outcome, never the combined one.
-The first leg passes as a `clarification` run, mechanically and with no adjudication, and the second is a `publication`
-run that awaits adjudication like any publication, scored on the case rubric with the declared answer counted as
-source. The adjudication record covers the second leg only, since the first publishes an incomplete specification that
-stays ungraded (ADR 0017). A first leg that paused on no single open form that offers the answer's key (`answer_unavailable`) fails as an unexpected
+The source-complete development cases, hello-world and loan-renewal, expect
+`publication`; a clarification fails their expected outcome. A case may explicitly
+expect `clarification`; success then requires native `needs_user`, validated partial
+publication and actual registered open clarification handles. A case may expect
+`clarification_then_publication` ([e2e.md](e2e.md#case-and-publication-contract)):
+each leg's report states its own outcome, never the combined one. The first leg passes
+as a `clarification` run, mechanically and with no adjudication. The second is a
+`publication` run that awaits adjudication like any publication, scored on the case
+rubric with the declared answer counted as source. The adjudication record covers the
+second leg only, since the first publishes an incomplete specification that stays
+ungraded (ADR 0017). A first leg that ends `answer_unavailable` fails as an unexpected
 outcome.
 
 Raw model grades cannot authoritatively accept or reject a published specification.
@@ -64,20 +66,17 @@ cannot produce successful commands.
 
 The E2E command returns zero only for accepted cases. A mechanically valid
 publication remains `adjudication_required` and exits nonzero until adjudicated; failed
-and unresolved remain distinct in JSON. The supplied-spec evaluator also retains raw
-calibration diagnostics and exits 2 for pending human acceptance. Provider/input
-failures exit 1. Model scoring never changes production state.
+and unresolved remain distinct in JSON. The supplied-spec evaluator's exit codes are
+[its own](evaluator.md#reports-and-origin).
 
 ## Adjudicate a published run offline
 
 The `/evaluate-e2e` skill writes `spec-adjudication-record/v1`: `reviewer` (the skill
 and its SHA-256), `reviewed_at_utc` in UTC ISO 8601, and `proposal:{"results":[...]}`
-using the same complete criterion/evidence contract as model judgments. Nothing else
-writes or applies one (AGENTS.md). Evidence cites inclusive, 1-based line ranges of the
-captured documents (`rubric-judgment/v2`). CR, LF and CRLF each end a line, and a final
-terminator starts no extra line ([evaluator](evaluator.md)). An editor may show an
-empty last line after a final newline; citing it is out of range. The skill scores the
-exact captured sources and published specification.
+using the same complete criterion/evidence contract as model judgments
+(`rubric-judgment/v2`, [line locators](evaluator.md#judgments-and-evidence)). Nothing
+else writes or applies one (AGENTS.md). The skill scores the exact captured sources and
+published specification.
 
 ```sh
 zig build adjudicate-spec -- \
@@ -110,7 +109,7 @@ There are no old-version compatibility readers.
 
 ## Review and qualify the grader
 
-The calibration panels (`test/integration/fixtures/*/calibration/panel.json`) contain
+The calibration panels (`test/integration/fixtures/**/calibration/panel.json`) contain
 nine Hello World specimens (including UTC omission and wrong timezone) and fifteen
 loan-renewal specimens. Each includes two faithful paraphrases, omissions,
 contradictions, unsupported scope and embedded instructions.
@@ -147,35 +146,13 @@ and qualification. No real grader is currently qualified by these pending record
 
 ## Closed schemas
 
-- `evaluation-case/v2`: required qualification paths for the supplied-spec evaluator.
-- `evaluation-rubric/v2`: required nullable critical minima.
-- `evaluation-report/v8`: raw assessment, line-locator evidence, per-attempt purpose
-  and diagnostic, the resolved `evaluation-config/v2` judge configuration with its
-  Bedrock family, and explicit grader/acceptance evidence with an always-unresolved
-  decision.
-- `spec-e2e-case/v5`: required expected outcome and answers; no judge configuration; the actor-evidence registry
-  among its five expected artifacts. A report's `continued_from` (`spec-e2e-report/v27`) names the first leg a second leg
-  continues.
-- `spec-e2e-report/v27` (v27 adds `continued_from` and the status `answer_unavailable`; v18, with the admission audit's field member `edge_given` in place of
-  `edge_condition` ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md)
-  Decision 7), plus the closed `reason` of an `authority` terminal rejection,
-  which includes the repair-key and request-assignment population bounds and the
-  authentication-lease reasons of [ADR 0025](../decisions/0025-clarification-answer-authentication.md), the
-  `first_cause` the run kept beside its terminal rejection, the actor-evidence registry among the
-  artifacts a missing artifact names, and every repair merge the
-  steps retained in `repairs`, not the last of each candidate): the
-  single total token budget and aggregate actual usage,
-  each attempt's request purpose and owner, ADR 0041's incomplete-publication marker,
-  expected outcome, captured evaluation inputs, replayable admission evidence and
-  separate acceptance, with ADR 0048's `no_title_heading` and
-  `conflicting_title_headings` among the native rejections, and ADR 0038's
-  `scenario_coverage` unit defect in place of the `uncovered_member` schema rejection, and
-  its `equal_items` schema rejection, and ADR 0036's `disagreeing_items` schema rejection. It
-  embeds no model evaluation.
 - `spec-adjudication-record/v1`, `spec-adjudication/v3`: the `/evaluate-e2e` skill's
   rubric judgment and derived development acceptance.
 - `grader-calibration-panel/v1`, `grader-calibration-review/v1`,
   `grader-qualification/v1`: closed evidence records.
+
+The [evaluator](evaluator.md#contracts-and-scoring) owns the `evaluation-*` formats and
+the [E2E harness](e2e.md#retained-results) the `spec-e2e-*` case and report formats.
 
 The engine design remains Proposed. This development policy does not amend
 accepted production workflow contracts.

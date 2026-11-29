@@ -67,10 +67,7 @@ steps:
       failed: end.failed
   logging:
     use: activate-feature-logging
-    on: {ok: actor-evidence, blocked: end.blocked, failed: end.failed, cancelled: end.cancelled}
-  actor-evidence:
-    use: prepare-actor-evidence
-    on: {ok: authenticate, failed: end.failed}
+    on: {ok: authenticate, blocked: end.blocked, failed: end.failed, cancelled: end.cancelled}
   authenticate:
     call: authenticate-clarifications
     on: {ok: extract, cancelled: cancellation, failed: end.failed}
@@ -873,9 +870,6 @@ subgraphs:
         on: {ok: build-specification-state, failed: end.failed}
       build-specification-state:
         use: build-specification-state
-        on: {ok: render-reference-context, failed: end.failed}
-      render-reference-context:
-        use: render-reference-context
         on: {ok: prepare-specification-output, failed: end.failed}
       prepare-specification-output:
         use: prepare-specification-output

@@ -16,7 +16,7 @@ Part of the [proposed design](../design.md#27-observability), as amended by the
 
 [View the Observability events sample](../code.md#observability-events).
 
-Event fields include the validated four-character workflow shortcode, run/feature/stage/node IDs, parent/correlation IDs, attempt, duration, workflow model-operation/model-slot identity, token usage, diagnostic codes, stage-action step ID, repair unit kind, command ID, exit code, and evidence status. Field definitions are registry-owned and sensitive content is excluded or redacted before serialization.
+Event fields are the closed registry's ([F0002 §6.2](../features/F0002-LogService.md#62-levels-and-content-safety)); sensitive content is excluded or redacted before serialization ([§26.5](26-security.md#265-secrets-and-logging)).
 
 Under [ADR 0030](../decisions/0030-engine-owned-model-request.md),
 the stages of one `request-model` step are not YAML nodes. The runner still emits one
@@ -31,14 +31,10 @@ diagnostic slot, which the binding hands the runner's step slot before the uncha
 propagates; the runner records it in the `action.failed` event ([F0002](../features/F0002-LogService.md)).
 
 [ADR 0018](../decisions/0018-debug-model-exchange-logging.md)'s prompt capture at
-`debug` and `trace` (every production model attempt's complete assembled request and
-available raw returned body, including malformed output and failed attempts), its
-credential redaction, fragmenting and failure rules, and event emission follow
-[§26.5](26-security.md#265-secrets-and-logging): an event an ADR requires to be logged
-is emitted at every level. A partial or no-body capture never claims a complete
-response, and the event stream remains metadata-only. The selected graph activates its
-feature log after deterministic reference preflight; a run-local directory capability
-binds newly created roots to subsequent reads and publication.
+`debug` and `trace`, its credential redaction, fragmenting and failure rules, feature-log
+activation and event emission follow [§26.5](26-security.md#265-secrets-and-logging).
+Activation's run-local directory capability binds newly created roots to subsequent reads
+and publication.
 
 - Candidate diagnostics retain typed rule, target, rejected value and admissible scope.
 - The shared diagnostic projection distinguishes a response origin, an assembled-candidate
@@ -83,9 +79,8 @@ binds newly created roots to subsequent reads and publication.
 Completeness applies to successful and failed work:
 retain every executed operation's outcome, JSON/schema rejection, correction attempt,
 native repair, retry exhaustion, token-accounting result and terminal disposition.
-An earlier error remains inspectable after recovery. Capture every available model
-body under ADR 0018; retain partial/no-response provenance and credential redaction.
-Diagnostic runs must enable full capture. Console output is a mirror, not a substitute
+An earlier error remains inspectable after recovery. Model bodies are captured under
+§26.5, and diagnostic runs must enable full capture. Console output is a mirror, not a substitute
 for persisted records. A harness-only trace does not satisfy production logging.
 
 A later failure does not erase an earlier one. The terminal rejection stays the later
@@ -110,14 +105,12 @@ response bodies to reconstruct facts. Capture/serialization/append/flush failure
 remain an explicit terminal failure, with the existing emergency diagnostic when the
 file sink is unusable. Never claim a complete record after a logging failure.
 
-**Publication finalization:** retain ADR 0018 and
-§25.1's close-before-write barrier. `publication.prepared` records the validated
+**Publication finalization** keeps [§25.1](25-publication.md#251-one-execution-one-output-boundary)'s
+close-before-write barrier. `publication.prepared` records the validated
 intended `ok`, `needs_user` or `cancelled` outcome; it is not a successful write. Actual publication
 results remain in the terminal result and harness report. Non-publication terminal
-outcomes are recorded before close. Close failure prevents publication, repeated
-finalization preserves failure, and no event is appended after close. The feature
-stream starts at activation after preflight; pre-activation errors use the existing
-terminal/emergency path. No second sink or completion authority is introduced.
+outcomes are recorded before close. Repeated finalization preserves failure, and no event
+is appended after close. No second sink or completion authority is introduced.
 
 The runner projects action starts/outcomes, model attempts and reconciled usage,
 protocol/schema admission and current native rejection evidence. `retry.admitted`
@@ -184,10 +177,10 @@ Useful metrics:
 The metrics distinguish deterministic rejection from semantic-review rejection. This is necessary to see whether failures come from model capability, poor initial guidance, preset errors, or repository problems.
 
 [ADR 0019](../decisions/0019-single-request-debugger.md) adds the native browser
-request debugger and single-request replay. `prompt-columns/v3` retains caller
+request debugger and single-request replay, whose boundary is
+[§26.5](26-security.md#265-secrets-and-logging)'s. `prompt-columns/v3` retains caller
 and YAML-entry attribution, exact request descriptions, body lengths and explicit
-retry/repair lineage. Debugger records remain diagnostic and never grant workflow
-authority; replay requires an explicit user-triggered request for one call.
+retry/repair lineage.
 
 ### Bound preservation comparison origins
 

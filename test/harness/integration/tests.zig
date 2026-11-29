@@ -4,9 +4,9 @@ const fixture = @import("../e2e/fixture.zig");
 const oracle = @import("../e2e/oracle.zig");
 const run_directory = @import("../e2e/run_directory.zig");
 const artifacts = @import("../../../src/domain/workflow_artifact_registry.zig");
-const expected = [_]c.Artifact{ .specification, .reference_context, .clarification_state, .workflow_state, .actor_evidence };
+const expected = [_]c.Artifact{ .specification, .clarification_state };
 const selected: c.Case = .{
-    .schema = "spec-e2e-case/v5",
+    .schema = "spec-e2e-case/v6",
     .id = "one-reference",
     .workflow_id = "spec-generation",
     .expected_outcome = .publication,
@@ -44,7 +44,7 @@ test "E2E case is closed and cannot preseed arbitrary destination collisions" {
     const valid = try std.json.Stringify.valueAlloc(a, selected, .{});
     _ = try c.parse(a, valid);
     for ([_][2][]const u8{
-        .{ "\"spec-e2e-case/v5\"", "\"spec-e2e-case/v4\"" },
+        .{ "\"spec-e2e-case/v6\"", "\"spec-e2e-case/v5\"" },
         // An answer belongs to a case that answers a form, exactly one of it, and a key the form can carry.
         .{ "\"answers\":[]", "\"answers\":[{\"key\":\"a.md.1\"}]" },
         .{ "\"answers\":[],", "" },
@@ -60,7 +60,7 @@ test "E2E case is closed and cannot preseed arbitrary destination collisions" {
         .{ "references/first/source.md", "../spec.md" },
         .{ "references/first/source.md", ".sddtoolkit.json" },
         .{ "source.md\",\"destination", "/source.md\",\"destination" },
-        .{ "\"reference_context\"", "\"specification\"" },
+        .{ "\"clarification_state\"", "\"specification\"" },
     }) |change| {
         const invalid = try std.mem.replaceOwned(u8, a, valid, change[0], change[1]);
         try std.testing.expect(!std.mem.eql(u8, valid, invalid));
@@ -106,7 +106,6 @@ fn preparedOutput(allocator: std.mem.Allocator, paths: artifacts.FeaturePaths) !
         .feature = .{ .selector = paths.feature, .root_observation = .absent, .observation = .absent },
         .paths = paths,
         .prior = .{ .state = null, .forms = &.{} },
-        .prior_workflow_state = .{ .captured = null },
         .files = files,
     };
 }
@@ -579,10 +578,10 @@ test "E2E oracle requires actual publication and every expected file" {
             try std.testing.expect(result.specification_bytes == null);
         } else try std.testing.expect(result.specification == null);
     }
-    try project.dir.deleteFile(io, paths.get(.workflow_state).project_relative);
+    try project.dir.deleteFile(io, paths.get(.clarification_state).project_relative);
     const missing = try oracle.inspect(io, a, project.dir, .ok, .{ .confirmed = &prepared }, &expected, paths);
     try std.testing.expectEqual(.artifact_missing, missing.status);
-    try std.testing.expectEqual(.workflow_state, missing.missing_artifact.?);
+    try std.testing.expectEqual(.clarification_state, missing.missing_artifact.?);
     try std.testing.expect(missing.specification == null);
     try std.testing.expectEqual(.artifact_missing, (try oracle.inspect(io, a, project.dir, .needs_user, .{ .confirmed = &prepared }, &expected, paths)).status);
 }
@@ -1103,7 +1102,6 @@ test "unrepairable responses preserve complete production logs and forbid public
             try std.testing.expect(std.mem.indexOf(u8, event_bytes, "|run.completed|") == null);
             try std.testing.expect(std.mem.indexOf(u8, event_bytes, "segment_trailer|") != null);
             try std.testing.expectError(error.FileNotFound, project.dir.access(io, paths.get(.specification).project_relative, .{}));
-            try std.testing.expectError(error.FileNotFound, project.dir.access(io, paths.get(.workflow_state).project_relative, .{}));
             try std.testing.expectEqualStrings(form_bytes, try project.dir.readFileAlloc(io, form_path.project_relative, a, .limited(16384)));
             try std.testing.expectEqualStrings(state_bytes, try project.dir.readFileAlloc(io, paths.get(.clarification_state).project_relative, a, .limited(16384)));
             try std.testing.expect(log_runtime.finalized and runtime.boot.ready.logs.lifecycle.active == null);
@@ -2172,7 +2170,6 @@ test "production workflow enforces one global token budget and fails required st
         const selected_feature = try @import("../../../src/domain/feature_directory.zig").validate(a, .{ .bytes = choice.feature }, roots.featureDirectoryRoots());
         const paths = try artifacts.resolveFeaturePaths(a, roots.featureArtifactRoots(), selected_feature);
         try std.testing.expectError(error.FileNotFound, project.dir.access(io, paths.get(.specification).project_relative, .{}));
-        try std.testing.expectError(error.FileNotFound, project.dir.access(io, paths.get(.workflow_state).project_relative, .{}));
         if (mode == .global_budget) {
             try std.testing.expect(outcome == .execution_rejected);
             try std.testing.expect(outcome.execution_rejected == .token_budget);
@@ -2674,7 +2671,7 @@ const OfflineRun = struct {
         try std.testing.expect(wire.failure == null);
     }
 
-    /// Neither the specification nor the workflow state exists, and the harness read none.
+    /// No specification exists, and the harness read none.
     fn expectNothingPublished(self: *OfflineRun, io: std.Io) !void {
         const a = self.arena.allocator();
         var config = try @import("../../../src/domain/engine_config_decode.zig").decode(a, self.captured.config);
@@ -2685,7 +2682,6 @@ const OfflineRun = struct {
         try std.testing.expectEqual(.not_run, self.report.publication_check);
         for ([_][]const u8{
             try std.fs.path.join(a, &.{ paths.specs, self.choice.feature, artifacts.specification_filename }),
-            try std.fs.path.join(a, &.{ paths.workflows, "features", self.choice.feature, "state", artifacts.workflow_state_filename }),
         }) |path| try std.testing.expectError(error.FileNotFound, self.project.dir.access(io, path, .{}));
     }
 
@@ -2765,7 +2761,7 @@ const FakeAccount = struct {
         return .{ .context = @ptrCast(self), .observe_fn = observe };
     }
 
-    fn observe(context: *@import("../../../src/ports/actor_authentication.zig").Context, allocator: std.mem.Allocator) @import("../../../src/ports/actor_authentication.zig").Error!@import("../../../src/domain/actor_evidence.zig").Observation {
+    fn observe(context: *@import("../../../src/ports/actor_authentication.zig").Context, allocator: std.mem.Allocator) @import("../../../src/ports/actor_authentication.zig").Error!@import("../../../src/domain/actor_observation.zig").Observation {
         const self: *FakeAccount = @ptrCast(@alignCast(context));
         self.observations += 1;
         if (self.failure) |failure| return failure;
@@ -2773,13 +2769,12 @@ const FakeAccount = struct {
     }
 };
 
-test "an authenticated closed clarification form is accepted, published with its evidence, and reused by the rerun" {
+test "an authenticated closed clarification form is accepted, published with its authentication, and reused by the rerun" {
     const io = std.testing.io;
     @import("../../../src/composition/root.zig").Interrupt.resetForTest();
     const forms = @import("../../../src/domain/clarification_form.zig");
     const fixtures = @import("../../../src/test_fixtures/clarification_inputs.zig");
     const cl = @import("../../../src/domain/clarification_inputs.zig");
-    const evidence = @import("../../../src/domain/actor_evidence.zig");
     const strict_json = @import("../../../src/domain/strict_json.zig");
     var account: FakeAccount = .{};
     var offline: OfflineRun = undefined;
@@ -2802,7 +2797,6 @@ test "an authenticated closed clarification form is accepted, published with its
     try offline.project.dir.createDirPath(io, state_directory);
     const form_path = try std.fs.path.join(a, &.{ form_directory, "S01.md" });
     const state_path = try std.fs.path.join(a, &.{ state_directory, artifacts.clarification_state_filename });
-    const registry_path = try std.fs.path.join(a, &.{ state_directory, artifacts.actor_evidence_filename });
     const form = try forms.render(a, record, fixtures.binding(seeded, record), .closed, "Approved theme.");
     try offline.project.dir.writeFile(io, .{ .sub_path = form_path, .data = form });
     try offline.project.dir.writeFile(io, .{ .sub_path = state_path, .data = try std.json.Stringify.valueAlloc(a, seeded, .{}) });
@@ -2812,37 +2806,36 @@ test "an authenticated closed clarification form is accepted, published with its
     try offline.execute(io, &wire);
     try std.testing.expectEqual(@as(?@import("../../../src/domain/workflow.zig").OutcomeTag, .ok), offline.report.workflow_outcome);
     try std.testing.expectEqual(.passed, offline.report.publication_check);
-    // The published state holds the response and the registry the evidence it joins, naming the observed account.
+    // The published state holds the response, which carries the authentication of the observed account itself.
     const state_limits: strict_json.Limits = .{ .maximum_bytes = cl.max_state_bytes, .maximum_depth = cl.max_state_depth };
     const published = try strict_json.decode(cl.State, a, try offline.project.dir.readFileAlloc(io, state_path, a, .limited(cl.max_state_bytes)), state_limits);
     try std.testing.expectEqualStrings(cl.schema_version, published.schema);
     try std.testing.expectEqual(@as(usize, 1), published.responses.len);
     try std.testing.expectEqual(cl.EngineStatus.resolved_by_user, published.records[0].status);
-    try std.testing.expectEqualStrings("AE-1", published.responses[0].authentication_evidence_id);
     try std.testing.expectEqualStrings(account.actor, published.responses[0].actor_id);
+    try std.testing.expectEqualStrings("RUN-fake", published.responses[0].authentication.run_id);
+    try std.testing.expectEqualStrings("2026-11-23T08:15:00Z", published.responses[0].answered_at);
     // One lease, so one observation, for the one form.
     try std.testing.expectEqual(@as(usize, 1), account.observations);
     try std.testing.expectEqualStrings(form, published.responses[0].submitted_form_bytes);
-    const registry_limits: strict_json.Limits = .{ .maximum_bytes = evidence.max_bytes, .maximum_depth = evidence.max_depth };
-    const registry = try strict_json.decode(evidence.Registry, a, try offline.project.dir.readFileAlloc(io, registry_path, a, .limited(evidence.max_bytes)), registry_limits);
-    try std.testing.expectEqual(@as(u64, 1), registry.revision);
-    try std.testing.expectEqual(@as(usize, 1), registry.entries.len);
-    try std.testing.expectEqualStrings(account.actor, registry.entries[0].actor_id);
-    try std.testing.expectEqualStrings(published.responses[0].answered_at, registry.entries[0].occurred_at);
-    try evidence.validateJoin(registry, published);
     // The user's closed form is preserved byte for byte.
     try std.testing.expectEqualStrings(form, try offline.project.dir.readFileAlloc(io, form_path, a, .limited(cl.max_form_bytes)));
+    // No file of the feature's holds a run's output but the specification, the forms and the clarification state.
+    for ([_][]const u8{ "reference-context.md", "actor-evidence.json", "workflow.json" }) |name| {
+        try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, try std.fs.path.join(a, &.{ paths.specs, feature, name }), .{}));
+        try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, try std.fs.path.join(a, &.{ state_directory, name }), .{}));
+    }
 
-    // The rerun reuses the response: nothing awaits an account, no entry is appended, and the form is still protected.
+    // The rerun reuses the response: nothing awaits an account, and the form is still protected.
     offline.evidence.cleanup();
     offline.evidence = std.testing.tmpDir(.{});
     offline.report = .{ .started_at_utc = "2026-09-11T00:00:00Z", .status = .input_invalid };
     var rerun: ScriptedWire = .{};
     try offline.execute(io, &rerun);
     try std.testing.expectEqual(@as(?@import("../../../src/domain/workflow.zig").OutcomeTag, .ok), offline.report.workflow_outcome);
-    const reused = try strict_json.decode(evidence.Registry, a, try offline.project.dir.readFileAlloc(io, registry_path, a, .limited(evidence.max_bytes)), registry_limits);
-    try std.testing.expectEqual(@as(u64, 1), reused.revision);
-    try std.testing.expectEqual(@as(usize, 1), reused.entries.len);
+    try std.testing.expectEqual(@as(usize, 1), account.observations);
+    const reused = try strict_json.decode(cl.State, a, try offline.project.dir.readFileAlloc(io, state_path, a, .limited(cl.max_state_bytes)), state_limits);
+    try std.testing.expectEqual(@as(usize, 1), reused.responses.len);
     try std.testing.expectEqualStrings(form, try offline.project.dir.readFileAlloc(io, form_path, a, .limited(cl.max_form_bytes)));
 }
 
@@ -2860,7 +2853,6 @@ fn conflictAnsweredByOptionKey(open_question_claims: bool) !void {
     const io = std.testing.io;
     @import("../../../src/composition/root.zig").Interrupt.resetForTest();
     const cl = @import("../../../src/domain/clarification_inputs.zig");
-    const evidence = @import("../../../src/domain/actor_evidence.zig");
     const strict_json = @import("../../../src/domain/strict_json.zig");
     const workflow = @import("../../../src/domain/workflow.zig");
     var account: FakeAccount = .{};
@@ -2879,7 +2871,6 @@ fn conflictAnsweredByOptionKey(open_question_claims: bool) !void {
     try offline.project.dir.writeFile(io, .{ .sub_path = try std.fs.path.join(a, &.{ "references", feature, "stories.md" }), .data = "# Library Loan Renewal\n\nA loan may be renewed once.\n" });
     const form_path = try std.fs.path.join(a, &.{ paths.specs, feature, "clarify", "S01.md" });
     const state_path = try std.fs.path.join(a, &.{ paths.workflows, "features", feature, "state", artifacts.clarification_state_filename });
-    const registry_path = try std.fs.path.join(a, &.{ paths.workflows, "features", feature, "state", artifacts.actor_evidence_filename });
     const state_limits: strict_json.Limits = .{ .maximum_bytes = cl.max_state_bytes, .maximum_depth = cl.max_state_depth };
 
     // Run 1 raises one form that offers each claim as an option, and publishes no specification.
@@ -3048,21 +3039,10 @@ fn conflictAnsweredByOptionKey(open_question_claims: bool) !void {
     const text = offline.specification.?;
     try std.testing.expect(std.mem.indexOf(u8, text, "renewed twice") != null);
     try std.testing.expect(std.mem.indexOf(u8, text, "renewed once") == null);
-    // The published snapshot keeps the one claim the answer kept, and the reference context lists a question it decided apart
-    // from the questions still open.
-    const state_json = try std.json.parseFromSliceLeaky(std.json.Value, a, try offline.project.dir.readFileAlloc(io, try std.fs.path.join(a, &.{ paths.workflows, "features", feature, "state", "workflow.json" }), a, .limited(64 * 1024 * 1024)), .{});
-    try std.testing.expectEqual(@as(usize, 1), state_json.object.get("reference").?.object.get("answer_retained").?.array.items.len);
-    const context = try offline.project.dir.readFileAlloc(io, try std.fs.path.join(a, &.{ paths.specs, feature, artifacts.reference_context_filename }), a, .limited(cl.max_form_bytes * 64));
-    const answered_at = std.mem.indexOf(u8, context, "## Answered Questions\n\n- **SIG-") != null;
-    try std.testing.expectEqual(open_question_claims, answered_at);
-    // The one question the sources hold is the answered one, so no question is left open; with no question answered the
-    // view has no such section.
-    try std.testing.expectEqual(open_question_claims, std.mem.indexOf(u8, context, "## Open Questions\n\n\n## Answered Questions") != null);
-    try std.testing.expectEqual(open_question_claims, std.mem.indexOf(u8, context, "## Answered Questions") != null);
     // The form is protected byte for byte.
     try std.testing.expectEqualStrings(answered, try offline.project.dir.readFileAlloc(io, form_path, a, .limited(cl.max_form_bytes)));
 
-    // A rerun reads the published state back (validating its reference snapshot), reuses the response and publishes again.
+    // A rerun starts again from its inputs, reuses the recorded response and publishes again.
     offline.evidence.cleanup();
     offline.evidence = std.testing.tmpDir(.{});
     offline.report = .{ .started_at_utc = "2026-09-11T00:00:00Z", .status = .input_invalid };
@@ -3072,9 +3052,8 @@ fn conflictAnsweredByOptionKey(open_question_claims: bool) !void {
     try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), offline.report.workflow_outcome);
     try std.testing.expectEqual(.passed, offline.report.publication_check);
     try std.testing.expectEqual(@as(usize, 1), account.observations);
-    const registry_limits: strict_json.Limits = .{ .maximum_bytes = evidence.max_bytes, .maximum_depth = evidence.max_depth };
-    const registry = try strict_json.decode(evidence.Registry, a, try offline.project.dir.readFileAlloc(io, registry_path, a, .limited(evidence.max_bytes)), registry_limits);
-    try std.testing.expectEqual(@as(u64, 1), registry.revision);
+    const rerun_state = try strict_json.decode(cl.State, a, try offline.project.dir.readFileAlloc(io, state_path, a, .limited(cl.max_state_bytes)), state_limits);
+    try std.testing.expectEqual(@as(usize, 1), rerun_state.responses.len);
     try std.testing.expectEqualStrings(answered, try offline.project.dir.readFileAlloc(io, form_path, a, .limited(cl.max_form_bytes)));
 }
 
@@ -3245,9 +3224,7 @@ test "answering both overlapping conflict forms keeps both chosen claims, closes
     const published = try strict_json.decode(cl.State, a, try offline.project.dir.readFileAlloc(io, state_path, a, .limited(cl.max_state_bytes)), state_limits);
     // Both forms stay the user's: neither was dropped by an answer, so the engine closes none.
     for (published.records) |record| try std.testing.expectEqual(cl.EngineStatus.resolved_by_user, record.status);
-    // The snapshot keeps both claims the answers kept, each once.
-    const state_json = try std.json.parseFromSliceLeaky(std.json.Value, a, try offline.project.dir.readFileAlloc(io, try std.fs.path.join(a, &.{ paths.workflows, "features", feature, "state", "workflow.json" }), a, .limited(64 * 1024 * 1024)), .{});
-    try std.testing.expectEqual(@as(usize, 2), state_json.object.get("reference").?.object.get("answer_retained").?.array.items.len);
+    // The specification holds both claims the answers kept, and not the one they dropped.
     const text = offline.specification.?;
     try std.testing.expect(std.mem.indexOf(u8, text, "renewed twice") != null);
     try std.testing.expect(std.mem.indexOf(u8, text, "renewed once") != null);
@@ -3256,7 +3233,7 @@ test "answering both overlapping conflict forms keeps both chosen claims, closes
         try std.testing.expectEqualStrings(answered, try offline.project.dir.readFileAlloc(io, try std.fs.path.join(a, &.{ paths.specs, feature, "clarify", name }), a, .limited(cl.max_form_bytes)));
     }
 
-    // A rerun reads the published state back (validating its reference snapshot), reuses both responses and publishes again.
+    // A rerun starts again from its inputs, reuses both recorded responses and publishes again.
     offline.evidence.cleanup();
     offline.evidence = std.testing.tmpDir(.{});
     offline.report = .{ .started_at_utc = "2026-09-11T00:00:00Z", .status = .input_invalid };
@@ -3266,13 +3243,12 @@ test "answering both overlapping conflict forms keeps both chosen claims, closes
     try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), offline.report.workflow_outcome);
 }
 
-test "a valid cancel beside an answered form ends the run cancelled before its first request and publishes only the clarification state and its evidence" {
+test "a valid cancel beside an answered form ends the run cancelled before its first request and publishes only the forms and the clarification state" {
     const io = std.testing.io;
     @import("../../../src/composition/root.zig").Interrupt.resetForTest();
     const forms = @import("../../../src/domain/clarification_form.zig");
     const fixtures = @import("../../../src/test_fixtures/clarification_inputs.zig");
     const cl = @import("../../../src/domain/clarification_inputs.zig");
-    const evidence = @import("../../../src/domain/actor_evidence.zig");
     const strict_json = @import("../../../src/domain/strict_json.zig");
     var account: FakeAccount = .{};
     var offline: OfflineRun = undefined;
@@ -3295,7 +3271,6 @@ test "a valid cancel beside an answered form ends the run cancelled before its f
     try offline.project.dir.createDirPath(io, form_directory);
     try offline.project.dir.createDirPath(io, state_directory);
     const state_path = try std.fs.path.join(a, &.{ state_directory, artifacts.clarification_state_filename });
-    const registry_path = try std.fs.path.join(a, &.{ state_directory, artifacts.actor_evidence_filename });
     const answered = try forms.render(a, seeded_records[0], fixtures.binding(seeded, seeded_records[0]), .closed, "Approved theme.");
     const withdrawn = try forms.render(a, seeded_records[1], fixtures.binding(seeded, seeded_records[1]), .cancel, "cancel: No longer needed.");
     const waiting = try forms.render(a, seeded_records[2], fixtures.binding(seeded, seeded_records[2]), .open, "");
@@ -3313,11 +3288,8 @@ test "a valid cancel beside an answered form ends the run cancelled before its f
     try std.testing.expectEqual(c.Status.workflow_cancelled, offline.report.status);
     try std.testing.expect(offline.specification == null);
     try std.testing.expectEqual(.not_run, offline.report.publication_check);
-    // Its output is the clarification state and its evidence; no specification, reference context or workflow state exists.
-    for ([_][]const u8{ artifacts.specification_filename, artifacts.reference_context_filename }) |name| {
-        try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, try std.fs.path.join(a, &.{ paths.specs, feature, name }), .{}));
-    }
-    try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, try std.fs.path.join(a, &.{ paths.workflows, "features", feature, "state", artifacts.workflow_state_filename }), .{}));
+    // Its output is the forms and the clarification state; no specification exists.
+    try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, try std.fs.path.join(a, &.{ paths.specs, feature, artifacts.specification_filename }), .{}));
     const state_limits: strict_json.Limits = .{ .maximum_bytes = cl.max_state_bytes, .maximum_depth = cl.max_state_depth };
     const published = try strict_json.decode(cl.State, a, try offline.project.dir.readFileAlloc(io, state_path, a, .limited(cl.max_state_bytes)), state_limits);
     try std.testing.expectEqual(@as(usize, 2), published.responses.len);
@@ -3327,13 +3299,12 @@ test "a valid cancel beside an answered form ends the run cancelled before its f
     try std.testing.expectEqualStrings(answered, published.responses[0].submitted_form_bytes);
     try std.testing.expectEqualStrings(withdrawn, published.responses[1].submitted_form_bytes);
     try std.testing.expectEqualStrings("No longer needed.", published.responses[1].answer.cancel_reason);
-    for (published.responses) |response| try std.testing.expectEqualStrings(account.actor, response.actor_id);
+    for (published.responses) |response| {
+        try std.testing.expectEqualStrings(account.actor, response.actor_id);
+        try std.testing.expectEqualStrings("RUN-fake", response.authentication.run_id);
+    }
     // The loop ran two passes under two leases: one observation for each form that awaited an account, none for the form left open.
     try std.testing.expectEqual(@as(usize, 2), account.observations);
-    const registry_limits: strict_json.Limits = .{ .maximum_bytes = evidence.max_bytes, .maximum_depth = evidence.max_depth };
-    const registry = try strict_json.decode(evidence.Registry, a, try offline.project.dir.readFileAlloc(io, registry_path, a, .limited(evidence.max_bytes)), registry_limits);
-    try std.testing.expectEqual(@as(usize, 2), registry.entries.len);
-    try evidence.validateJoin(registry, published);
     // The user's closed form is preserved byte for byte.
     try std.testing.expectEqualStrings(answered, try offline.project.dir.readFileAlloc(io, try std.fs.path.join(a, &.{ form_directory, names[0] }), a, .limited(cl.max_form_bytes)));
     // The run logged its publication, as any run that publishes does, and no failure.
@@ -3343,8 +3314,8 @@ test "a valid cancel beside an answered form ends the run cancelled before its f
 }
 
 /// One open record with the closed form a user answered it with, and the state that names it, written where the feature's
-/// inputs are read. Returns the form's bytes and the paths of the state and the registry.
-const SeededAnswer = struct { form: []const u8, form_path: []const u8, state_path: []const u8, registry_path: []const u8, state_bytes: []const u8 };
+/// inputs are read. Returns the form's bytes and the paths of the form and the state.
+const SeededAnswer = struct { form: []const u8, form_path: []const u8, state_path: []const u8, state_bytes: []const u8 };
 
 fn seedAnsweredForm(io: std.Io, offline: *OfflineRun) !SeededAnswer {
     const forms = @import("../../../src/domain/clarification_form.zig");
@@ -3367,7 +3338,6 @@ fn seedAnsweredForm(io: std.Io, offline: *OfflineRun) !SeededAnswer {
         .form = try forms.render(a, record, fixtures.binding(seeded, record), .closed, "Approved theme."),
         .form_path = try std.fs.path.join(a, &.{ form_directory, "S01.md" }),
         .state_path = try std.fs.path.join(a, &.{ state_directory, artifacts.clarification_state_filename }),
-        .registry_path = try std.fs.path.join(a, &.{ state_directory, artifacts.actor_evidence_filename }),
         .state_bytes = try std.json.Stringify.valueAlloc(a, seeded, .{}),
     };
     try offline.project.dir.writeFile(io, .{ .sub_path = result.form_path, .data = result.form });
@@ -3401,10 +3371,9 @@ test "an account the engine cannot read or cannot name ends the run failed befor
         try std.testing.expectEqual(@as(?OutcomeTag, .failed), offline.report.workflow_outcome);
         try std.testing.expectEqual(c.Status.workflow_failed, offline.report.status);
         try std.testing.expectEqual(@as(usize, 1), account.observations);
-        // Nothing was published: the user's form and the state are as they were, and no registry was written.
+        // Nothing was published: the user's form and the state are as they were.
         try std.testing.expectEqualStrings(seeded.form, try offline.project.dir.readFileAlloc(io, seeded.form_path, a, .limited(cl.max_form_bytes)));
         try std.testing.expectEqualStrings(seeded.state_bytes, try offline.project.dir.readFileAlloc(io, seeded.state_path, a, .limited(cl.max_state_bytes)));
-        try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, seeded.registry_path, .{}));
         try offline.expectNothingPublished(io);
     }
 }
@@ -3414,7 +3383,6 @@ test "a run that fails after accepting a form publishes nothing, and the next ru
     @import("../../../src/composition/root.zig").Interrupt.resetForTest();
     const OutcomeTag = @import("../../../src/domain/workflow.zig").OutcomeTag;
     const cl = @import("../../../src/domain/clarification_inputs.zig");
-    const evidence = @import("../../../src/domain/actor_evidence.zig");
     const strict_json = @import("../../../src/domain/strict_json.zig");
     var account: FakeAccount = .{};
     var offline: OfflineRun = undefined;
@@ -3431,8 +3399,7 @@ test "a run that fails after accepting a form publishes nothing, and the next ru
     try std.testing.expectEqual(@as(usize, 1), account.observations);
     try std.testing.expectEqualStrings(seeded.form, try offline.project.dir.readFileAlloc(io, seeded.form_path, a, .limited(cl.max_form_bytes)));
     try std.testing.expectEqualStrings(seeded.state_bytes, try offline.project.dir.readFileAlloc(io, seeded.state_path, a, .limited(cl.max_state_bytes)));
-    try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, seeded.registry_path, .{}));
-    // Run 2 finds the form as the user left it, authenticates it again and publishes it with one entry of evidence.
+    // Run 2 finds the form as the user left it, authenticates it again and publishes it with its own authentication.
     offline.evidence.cleanup();
     offline.evidence = std.testing.tmpDir(.{});
     offline.report = .{ .started_at_utc = "2026-09-11T00:00:00Z", .status = .input_invalid };
@@ -3442,10 +3409,8 @@ test "a run that fails after accepting a form publishes nothing, and the next ru
     try std.testing.expectEqual(@as(usize, 2), account.observations);
     const published = try strict_json.decode(cl.State, a, try offline.project.dir.readFileAlloc(io, seeded.state_path, a, .limited(cl.max_state_bytes)), .{ .maximum_bytes = cl.max_state_bytes, .maximum_depth = cl.max_state_depth });
     try std.testing.expectEqual(@as(usize, 1), published.responses.len);
-    const registry = try strict_json.decode(evidence.Registry, a, try offline.project.dir.readFileAlloc(io, seeded.registry_path, a, .limited(evidence.max_bytes)), .{ .maximum_bytes = evidence.max_bytes, .maximum_depth = evidence.max_depth });
-    try std.testing.expectEqual(@as(u64, 1), registry.revision);
-    try std.testing.expectEqual(@as(usize, 1), registry.entries.len);
-    try evidence.validateJoin(registry, published);
+    try std.testing.expectEqualStrings(account.actor, published.responses[0].actor_id);
+    try std.testing.expectEqualStrings("RUN-fake", published.responses[0].authentication.run_id);
 }
 
 test "an operator interrupt raised while a request is in flight cancels the harness run and publishes nothing" {

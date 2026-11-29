@@ -3,7 +3,6 @@ const data = @import("pipeline_data.zig");
 
 pub const DataKey = enum {
     principle_registry,
-    prior_principle_registry,
     packet_guidance,
     llm_provider_registry,
     repository_model_allowlist,
@@ -50,12 +49,10 @@ pub const DataKey = enum {
     clarification_views,
     prepared_workflow_output,
     published_workflow_output,
-    prior_specification_state,
     specification_publication_state,
     incomplete_specification_state,
     rendered_incomplete_specification,
     reference_snapshot,
-    rendered_reference_context,
     citable_reference_inputs,
     structured_token_candidates,
     raw_reference_extraction,
@@ -92,7 +89,6 @@ pub const DataKey = enum {
     raw_specification_unit,
     parsed_specification_unit,
     validated_specification_unit,
-    specification_id_ledger,
     specification_coverage,
     specification_support_review,
     specification_support_repair,
@@ -111,8 +107,6 @@ pub const DataKey = enum {
     required_authority_observations,
     required_authority_result,
     required_authority_gate,
-    raw_actor_evidence,
-    actor_evidence_registry,
     authentication_progress,
     actor_observation,
 };

@@ -101,11 +101,9 @@ pub fn inspect(comptime T: type, comptime ancestors: []const type) Inspection {
     if (T == @import("../ports/reference_directory_inspector.zig").Inspector) return .grants(.reference_read);
     if (T == @import("../ports/feature_directory_inspector.zig").Inspector) return .grants(.feature_read);
     if (T == @import("../ports/feature_input_source.zig").Capturer) return .grants(.feature_input_read);
-    if (T == @import("../ports/workflow_state_source.zig").Capturer) return .grants(.feature_input_read);
     if (T == @import("../ports/workflow_output.zig").Port) return .grants(.feature_output_write);
     const clarification_parser = @import("../ports/clarification_input_parser.zig");
     if (T == clarification_parser.StateParser or T == clarification_parser.FormParser) return .{};
-    if (T == @import("../ports/actor_evidence_parser.zig").Parser) return .{};
     const toolchain_source = @import("../ports/toolchain_authority_source.zig");
     if (T == toolchain_source.ProjectCapturer or T == toolchain_source.PresetEnumerator or T == toolchain_source.PresetCapturer) return .grants(.toolchain_read);
     if (T == @import("../ports/toolchain_document_parser.zig").Parser) return .grants(.toolchain_parser);

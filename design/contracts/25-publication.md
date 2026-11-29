@@ -10,8 +10,9 @@ Part of the [proposed design](../design.md#25-atomic-workflow-execution-and-outp
 - The selected workflow runs from its compiled `start` to its terminal outcome.
 - Model results, repairs, implementation tasks, candidate files, evidence and state updates
   belong to that execution.
-- Whole-workflow validation precedes publication; success requires the complete output to be
-  written.
+- Whole-workflow validation of the complete output set precedes the first write; success
+  requires every required output to be written, and the run is reported successful only
+  after them. The run report and exit status are the only completion record.
 - No model step or implementation task publishes independently.
 
 - There is no project-, feature-, task- or provider-level transaction subsystem: no WAL,
@@ -25,25 +26,23 @@ Candidate preparation still enforces path authorization, ownership,
 write-set checks, approvals, rendering and validation. These rules do not
 create intermediate publication or restart checkpoints.
 
-- Validate the complete output set before the first write.
-- Publication may replace files sequentially across configured roots.
+- Publication may replace files sequentially across configured roots. The shared writer
+  replaces them in its fixed order, with prior-byte preconditions on the files it replaces.
 - If a write fails or execution is interrupted, already-replaced files may remain; report
-  failure when possible and never record new successful completion.
+  failure when possible and never leave the run reported successful.
 - Under [ADR 0018](../decisions/0018-debug-model-exchange-logging.md), registered
   `workflow_publication` operations must pass the common logging-finalization barrier
   before any output write. A failed stream close prevents publication.
 - Every compiled successor of a publication operation is the corresponding terminal
   outcome. No later node may perform work, emit telemetry or fail after publication.
   Preparation selects a closed `ok`, `needs_user` or `cancelled` outcome from validated state (`cancelled`
-  only for the output of a run whose user's own `cancel` was accepted, which holds the forms, the
-  actor evidence and the clarification state and no model-derived content,
+  only for the output of a run whose user's own `cancel` was accepted, which holds the forms and
+  the clarification state and no model-derived content,
   [ADR 0025](../decisions/0025-clarification-answer-authentication.md)); the
   publisher returns it only after all writes succeed. A
   blocked clarification refresh is rejected before writing. Pure progress checks also precede publication.
-- Write successful completion state only after all required outputs have been written.
 - Existing files alone do not prove the current run succeeded.
-- This explicit failure rule does not relax protected clarification checks or authorize
-  rollback/recovery machinery.
+- A partial publication failure never relaxes protected clarification checks.
 
 ### 25.2 Abandonment and reruns
 
@@ -58,9 +57,8 @@ create intermediate publication or restart checkpoints.
   persistence exception that protects user-resolved forms, follow Section 23.2 and
   [ADR 0009](../decisions/0009-atomic-workflow-execution.md) for every workflow execution.
 - [ADR 0017](../decisions/0017-incomplete-specification-publication.md) extends Spec
-  clarification publication to a validated incomplete `spec.md`, current reference
-  context and explicit pending state. The full pending set is validated before writes,
-  and its state is written last. It grants no completed-stage or downstream authority.
+  clarification publication to a validated incomplete `spec.md`. The full set is validated
+  before writes. It grants no completed-stage or downstream authority.
 - Open clarifications gate later stages under §24.2's matrix
   ([§24.2](24-workflow-state.md#242-stage-transition-state-machine)).
 
@@ -72,8 +70,9 @@ create intermediate publication or restart checkpoints.
   replay-approval gate.
 - Within one execution, retries remain explicit YAML transitions with the owning operation's
   declared `retry-limit` ([§22.7](22-repair.md#227-repair-retry-limit-and-escalation), which
-  also states the ADR 0030 change).
-
-Logs are observations, never completion or continuation authority. This does not
-authorize additional external effects or weaken command
-safety, path authorization, candidate-only model output or secret handling.
+  also states the ADR 0030 change). The one engine-owned re-send after a provider
+  `OUTPUT_LIMIT` stop is outside any `retry-limit`
+  ([ADR 0039](../decisions/0039-configured-temperatures-and-runaway-resend.md)).
+- None of this authorizes additional external effects or weakens command safety, path
+  authorization, candidate-only model output or secret handling. Logs are observations, never
+  completion or continuation authority ([§26.5](26-security.md#265-secrets-and-logging)).

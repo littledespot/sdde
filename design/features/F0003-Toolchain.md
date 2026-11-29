@@ -20,8 +20,8 @@ SDDE against a target project.
 SDDToolKitConfigService](F0001-SDDToolKitConfigService.md); [F0002 —
 LogService](F0002-LogService.md); [F0004 — BootstrapRootRegistryService](F0004-BootstrapRootRegistryService.md);
 and the [configuration paths](../contracts/09-configuration.md#91-required-configuration-shape).
-The [`_structure.yaml`](../toolchainPresets/_structure.yaml) file is reviewed
-as source material in Section 5; it is not promoted to runtime authority.
+The [`_structure.yaml`](../toolchainPresets/_structure.yaml) file is source material
+([§10.9](../contracts/10-toolchain-presets.md#109-legacy-preset-source-material)); it is not promoted to runtime authority.
 
 ---
 
@@ -38,92 +38,45 @@ consumers, `compile-naming-policy` and `prepare-reference-tokens`.
   registry, inheritance closure, deterministic composition, and effective merged policy
   have all passed their owning validators.
 
-- F0003 names the resulting nominal value `ValidToolchain`.
-- It is the canonical immutable post-inheritance, post-composition, safety-valid result,
-  not a wrapper around raw YAML or another projection of the same authority.
-- Captured bytes, decoded values, schema-valid layers, registry candidates, and merged
-  pre-safety candidates remain function-local values inside the `prepare-toolchain` stage
-  action; none is pipeline data.
-
-- After the safety gate succeeds, the runner's envelope owns the original sealed
-  `ValidToolchain` allocation.
-- The two declared consumers borrow only `*const ValidToolchain`, read from the envelope as
-  `valid_toolchain`. No service or facade type stands between them and the value.
-- No service registry, generic or string-key query, cache, copied projection,
-  reread, or second authority is introduced.
-- A borrowed value cannot outlive its envelope value; replacement, invalidation,
-  rejection, and execution cleanup release native owners through the shared value
-  lifecycle.
-
-- Registered policy descriptors include explicit naming rules.
-- The separate, pure `compile-naming-policy` operation normalizes all selected rules
-  from `ValidToolchain` for the shared lexical detector; it never infers rules from
-  package names or source examples.
-- Full environment/file-kind authorization and repository discovery remain separate
-  work.
-- See [F0100
-  §3.6](F0100-SpecWorkflow.md#36-shared-naming-policy-and-path-token-grammar).
+- F0003 names the resulting nominal value `ValidToolchain`: the canonical immutable
+  post-inheritance, post-composition, safety-valid result, not a wrapper around raw YAML or
+  another projection of the same authority. [§3.4](#34-safety-and-publication) owns its
+  construction, ownership and borrowing.
+- Registered policy descriptors carry explicit naming rules, which the separate
+  `compile-naming-policy` operation normalizes ([§3.5](#35-registered-lexical-naming-rules);
+  [F0100 §3.6](F0100-SpecWorkflow.md#36-shared-naming-policy-and-path-token-grammar)). Full
+  environment/file-kind authorization and repository discovery remain separate work.
 
 ### Workflow bindings
 
-The single operation registry exposes two toolchain operations. Each has `ok` and `failed`
-transitions and no parameters.
-
-`prepare-toolchain` is one registered [stage action](../decisions/0031-stage-actions.md)
-(`src/actions/toolchain/prepare_toolchain.zig`):
-
-- it has `ok` and `failed` outcomes and side effect `filesystem_read`;
-- its ports are the existing `toolchain-read` and `toolchain-parser` ports, so no workflow
-  policy that runs these steps needs a new capability;
-- it outputs `valid_toolchain`.
-
-Its internal steps run in this order: capture the project layer, inventory the presets, capture
-the presets, parse the documents, validate the project, validate the registry, resolve
-inheritance, compose, and validate safety. Every step only passes `ok` on and `failed` to the end,
-so the sequence hides no routed choice. Each step keeps the rules below as a separate internal
-function with its own tests; only the safety step can construct `ValidToolchain`. The
-intermediates are function-local values passed only between those functions, private, distinctly
-typed and unable to stand in for `ValidToolchain`. The stage action checks for cancellation
-between internal steps and cleans up what it owns. The nine former operation IDs and their
-intermediate keys no longer exist; `compile-naming-policy` stays a separate operation.
-
-| Operation | Output key |
-| --- | --- |
-| `prepare-toolchain` | `valid_toolchain` |
-| `compile-naming-policy` | `compiled_naming_policy` |
+The single operation registry exposes two toolchain operations, each with `ok` and `failed`
+transitions and no parameters: the
+[stage action](../decisions/0031-stage-actions.md) `prepare-toolchain`, which writes
+`valid_toolchain`, and `compile-naming-policy`, which writes `compiled_naming_policy`. The
+[13.1 catalogue](../contracts/actions/13-01-bootstrap-configuration.md#toolchain) owns their
+ports, the stage's internal step order, outcomes and cancellation; no other toolchain operation
+ID or intermediate key exists.
 
 - Composition binds each source port to its exact F0004 root capability after startup,
-  before invocation.
-- Roots are not copied into workflow data or supplied by YAML.
-- The source ports derive `toolchain-read`; the parser port derives `toolchain-parser`.
-- The registered `core.toolchain@1` profile allows those two capabilities only.
-- Unreferenced setup operations perform no reads.
-- Cancellation is checked between the stage action's internal steps, the runner reports the
-  runtime's own stop, and the stage cleans up what it owns. A source port's `Cancelled` ends the
-  stage `Cancelled`; any other source fault is `InvalidToolchain`.
+  before invocation; roots are not copied into workflow data or supplied by YAML.
+- The source ports derive `toolchain-read` and the parser port `toolchain-parser`; the
+  registered `core.toolchain@1` profile allows those two capabilities only.
 
 ## 2. Path authority and the requested upstream service
 
-- F0004's `BootstrapRootRegistryService` is the sole upstream path-authority provider.
-- F0003 consumes only the registry's typed `projectPrinciples()` and
-  `toolchainPresetRegistry()` capabilities.
-- It does not receive F0001 config, derive a capability from a decoded path string,
-  reread configuration, accept a caller path, or create another path authority.
-- The filesystem adapter resolves the exact `toolchain.yaml` child only through the
-  typed principles capability; the preset loader receives only the typed preset-registry
-  capability.
-
-The two legal source locations are:
+F0004's `BootstrapRootRegistryService` is the sole upstream path authority. F0003 reads only
+through two typed registry capabilities:
 
 | Source | Location authority |
 | --- | --- |
-| Project toolchain layer | The exact no-follow child `toolchain.yaml` resolved through F0004's typed `projectPrinciples()` capability. |
+| Project toolchain layer | The exact no-follow child `toolchain.yaml`, resolved by the filesystem adapter only through F0004's typed `projectPrinciples()` capability. |
 | Preset registry | F0004's exact typed `toolchainPresetRegistry()` capability. |
 
-Decoded path strings are information, not filesystem authority. F0003 never
-accepts a caller path, absolute path, alternate filename, environment override,
-ancestor/descendant search result, `paths.templates` substitute, source-tree
-example, or packaged fallback.
+Decoded path strings are information, not filesystem authority. F0003 receives no F0001
+configuration, derives no capability from a decoded path string, rereads no configuration and
+creates no other path authority. It never accepts a caller path, absolute path, alternate
+filename, environment override, ancestor/descendant search result, `paths.templates`
+substitute, source-tree example, or packaged fallback.
 
 ## 3. Closed loading and publication contract
 
@@ -134,7 +87,8 @@ example, or packaged fallback.
   `.toolchain-preset.yaml`; directories, links, special nodes, alternate suffixes, and
   more than 256 entries reject the complete registry.
 - Each document is at most 1 MiB, the captured total is at most 16 MiB, nesting is at
-  most 16, and a document contains at most 32 package references and 64 policy
+  most 16, a document parses into at most 4,096 YAML events and 4,096 tokens with scalars of
+  at most 4,096 bytes, and a document contains at most 32 package references and 64 policy
   references.
 
 All files are YAML 1.2, one document, without aliases or custom tags. Duplicate
@@ -202,37 +156,27 @@ policies: [project.zig@1]
 
 Only the safety gate constructs `ValidToolchain`. It owns the immutable compiled
 policy descriptors; it contains no raw YAML, source path, mutable map,
-unregistered policy, or pre-safety candidate. The runner's envelope then owns it.
+unregistered policy, or pre-safety candidate.
 
-The two declared consumers read `valid_toolchain` from the envelope view as a borrowed
-`*const ValidToolchain`. No wrapper, facade or service type returns it.
-
-- Reading it performs no filesystem read, parse, merge, validation, or allocation.
-- Repeated reads return the same borrowed immutable value.
-- The runner releases the envelope-owned value once on every terminal branch.
-- There is no generic `query()`, field lookup, raw-document accessor, or pre-safety
-  value.
-
-- Every declared inheritance binding names an exact preset package identity and version,
-  not a directory, filename guess, version range, implicit `latest`, or untyped map.
-- Preset packages may have a validated transitive composition graph; the project
-  `toolchain.yaml` supplies only its exact direct bindings and policy union entries.
-- Project-layer validation alone makes no safety claim; the post-composition safety
-  validator rejects any effective merged result that weakens compiler-locked safety.
+- Captured bytes, decoded values, schema-valid layers, registry candidates, preset bytes and
+  merged pre-safety candidates are private, distinctly typed function-local values of the
+  `prepare-toolchain` stage action. None is pipeline data, authority or published, and none can
+  stand in for `ValidToolchain`; there is no consumer exception.
+- The runner's envelope owns the sealed value. The two declared consumers borrow it as
+  `valid_toolchain`, a `*const ValidToolchain`, with no wrapper, facade, service, registry,
+  generic or string-key `query()`, field lookup, raw-document accessor, cache, copied
+  projection, reread or second authority.
+- Reading it performs no filesystem read, parse, merge, validation, or allocation, and repeated
+  reads return the same value. A borrowed value cannot outlive its envelope value; the runner
+  releases it once on every terminal branch through the shared value lifecycle.
+- The project `toolchain.yaml` supplies only its exact direct bindings and policy union entries;
+  project-layer validation alone makes no safety claim.
+- Publication of validated authority remains with the complete owning workflow under ADR
+  0009, outside this read-only boundary.
 
 Authority-change routing, environment compilation and downstream invalidation
 belong to their declared workflow operations and policy owners. F0003 does not
 hide these responsibilities behind an accessor.
-
-- F0003 publishes no raw YAML, decoded/raw value, schema-valid layer,
-  registry candidate, mutable map, source path, preset bytes, partially merged
-  candidate, or pre-safety policy.
-- Its sole consumer-visible value is the borrowed immutable `ValidToolchain` constructed
-  after post-composition safety validation.
-- There is no consumer exception; the stage action's intermediate values are not
-  authority.
-- Publication of validated authority remains with the complete owning workflow under ADR
-  0009, outside this read-only boundary.
 
 ### 3.5 Registered lexical naming rules
 
@@ -293,27 +237,12 @@ separate approved F0002 contract.
 
 ## 5. Detailed `_structure.yaml` review
 
-- `_structure.yaml` is a useful checklist of legacy concern families: framework, package
-  management, build, test, physical path policy, quality, and AST support.
-- It is not a closed schema and is not the structure of an accepted runtime object.
-
-| Inconsistency | Evidence and consequence | F0003 treatment |
-| --- | --- | --- |
-| No enforceable contract | Requiredness exists only in comments and every `<!-- IMPLEMENT -->` marker is a valid YAML scalar. `_structure.yaml` itself defines no unknown-field, duplicate-key, conditional, or supported-version policy. | Privately parse into an owned raw value, validate it into the closed Zig layer, reject placeholders and unknown structure before inheritance, and never publish either intermediate. |
-| Identity and inheritance are absent | `version: "1.0"` carries no API/package identity, exact package version, layer discriminator, direct project-binding contract, transitive preset-dependency contract, or typed override contract. | Keep project-layer bindings and preset-package identity/dependencies in separate typed contracts. Never infer identity from a filename. |
-| Layer responsibilities are mixed | The seed nests language under build, while sibling examples combine framework, package manager, runtime/language, build, test, protection, and parser policy in monoliths. | Preserve composable language/runtime/framework/build/test/environment package layers from governing Section 10. |
-| Shapes drift across source examples | Siblings add undeclared `protection`, `test.runner`, and `build.language.name`; grammar values alternate between scalars and untagged objects. | Treat the seed and siblings as inconsistent source evidence, not as a union to accept. |
-| Commands are unsafe raw text | Commands, detached flags, and placeholders are strings; siblings contain redirection, glob expansion, nested quoting, and unproven `npx` behavior. No argv, cwd, environment, network, timeout, resource, mutability, effect, or sandbox contract exists. | F0003 never admits commands in project or preset documents. A separate command-policy contract would be required before commands could become runtime authority. |
-| Merge behavior is unspecified | The file defines neither per-field precedence nor map, set, array, atomic-command, append, remove, or locked-rule semantics. | Use only contract-declared operators and reject an unsafe effective merge. No generic recursive merge belongs in F0003. |
-| Paths and patterns are ambiguous | Roots and globs lack stable rule IDs, base/target domains, pattern type, case policy, ownership, and portability semantics. Brace globs used by siblings are outside the governing grammar; `pathPolicies` covers only config/style. | Path-pattern and file-kind policy owners compile typed rules after inheritance. F0003 exposes nothing pre-compilation as authority. |
-| Parser/query identity is incomplete | Extension maps point to raw grammar names or project-relative query paths without package/version identity, required captures, containment, compilation, resolver, fallback, or missing-resource behavior. | Preset registry validation must close every declared asset reference before project selection. |
-| Capability absence is ambiguous | Some examples declare E2E locations without commands and cannot distinguish unsupported capability from omitted data. Other package-add commands do not prove manifest mutation. | The closed F0003 contract contains no inferred capability; absence is simply outside F0003's authority. |
-
-- The current `_structure.yaml` and sibling examples therefore remain non-normative
-  source material.
-- A separate offline migration may accept an explicitly selected legacy source, but
-  F0003 never reads these files as a default, silently upgrades them, or falls back to
-  them when runtime authority is absent.
+[§10.9](../contracts/10-toolchain-presets.md#109-legacy-preset-source-material) owns the review
+of `_structure.yaml` and its sibling examples: they are non-normative source material, and F0003
+never reads them as a default, silently upgrades them, or falls back to them. Package documents
+admit no command, path or capability (§3.4); command, path-pattern and file-kind policy would
+need their own contracts ([§10.3–§10.4](../contracts/10-toolchain-presets.md#103-file-kind-policies))
+before becoming runtime authority.
 
 ## 6. Acceptance criteria
 
