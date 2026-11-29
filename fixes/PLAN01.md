@@ -738,7 +738,7 @@ What each engine-track item means for Plan; its status is its owner's.
   - **Recommended bar:** Plan's rubrics carry R8's, an 80% aggregate and 3/4 on each critical
     criterion (acceptance.md:9-13), with the adjudication classes below as the critical
     criteria. The bar is the user's to approve, as R8's was, and a rubric without a threshold
-    stops the run before generation (design/harness/e2e.md:306-308).
+    stops the run before generation (design/harness/e2e.md:305-307).
 - **Defect classes.** Plan has no published-output defect classes or rubric criteria; AGENTS.md
   requires both before a change can be judged. Candidates from the intent's measures
   (intent.md:159-162), by what catches them:
