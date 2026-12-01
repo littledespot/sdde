@@ -1,6 +1,7 @@
 const std = @import("std");
 const pipeline = @import("../../domain/pipeline.zig");
 const feature = @import("../../domain/feature_directory.zig");
+const selection = @import("../../domain/feature_selection_steps.zig");
 const identity = @import("../../domain/feature_identity.zig");
 const path = @import("../../domain/relative_directory_path.zig");
 const reference = @import("../../domain/reference_selector.zig");
@@ -142,17 +143,15 @@ fn checkpoint(diagnostic: *Diagnostic, runtime: pipeline.NodeRuntime, next: Step
 /// exactly that port, never the `Action`, and a step that reads does not parse.
 pub const steps = struct {
     pub fn normalizeFeature(normalizer: normalizer_port.Normalizer, allocator: std.mem.Allocator, invocation: invocation_types.Invocation) normalizer_port.Error!feature.NormalizedCandidate {
-        const nfc = try normalizer.nfc(allocator, invocation.raw_feature, path.max_bytes);
-        defer allocator.free(nfc);
-        return .{ .bytes = try path.normalize(allocator, nfc) };
+        return selection.normalize(normalizer, allocator, invocation.raw_feature);
     }
 
     pub fn validateFeature(allocator: std.mem.Allocator, candidate: feature.NormalizedCandidate, roots: ?feature.Roots) feature.Error!feature.Selector {
-        return feature.validate(allocator, candidate, roots orelse return error.InvalidFeatureDirectory);
+        return selection.validate(allocator, candidate, roots);
     }
 
     pub fn inspectFeature(inspector: feature_port.Inspector, allocator: std.mem.Allocator, selector: feature.Selector) feature_port.Error!feature.Directory {
-        return inspector.inspect(allocator, selector);
+        return selection.inspect(inspector, allocator, selector);
     }
 
     pub fn normalizeReference(normalizer: normalizer_port.Normalizer, allocator: std.mem.Allocator, invocation: invocation_types.Invocation) normalizer_port.Error!reference.NormalizedCandidate {
@@ -170,7 +169,7 @@ pub const steps = struct {
     }
 
     pub fn resolvePaths(allocator: std.mem.Allocator, roots: ?artifacts.FeatureRoots, selected: feature.Directory) artifacts.FeaturePathError!artifacts.FeaturePaths {
-        return artifacts.resolveFeaturePaths(allocator, roots orelse return error.InvalidFeatureArtifactPath, selected.selector);
+        return selection.resolvePaths(allocator, roots, selected);
     }
 
     pub fn captureClarifications(source: input_port.Capturer, allocator: std.mem.Allocator, observed: feature.Directory, paths: artifacts.FeaturePaths) input_port.Error!clarification.Captures {

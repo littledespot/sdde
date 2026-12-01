@@ -500,6 +500,56 @@ Proposed, no code: append one immutable control event and advance only its names
 that needs two events appends them through two runner-owned child bindings against successive
 in-memory registry candidates; only the final revision is prepared with the output.
 
+## Plan first slice ([ADR 0049](../../decisions/0049-plan-first-slice.md))
+
+The actions of the first Plan workflow, after `prepare-plan-inputs`
+([13.2](13-02-invocation-stage-gates.md#prepareplaninputsaction-prepare-plan-inputs)).
+
+## `BuildPlanInputAction` (`build-plan-input`)
+
+- **Owner:** [`src/actions/plan/build_plan_input.zig`](../../../src/actions/plan/build_plan_input.zig)
+  (domain [`plan_request.zig`](../../../src/domain/plan_request.zig))
+- **Reads:** `plan_inputs`, `principle_registry` · **Writes:** `model_input_packet` · **Side effect:** `none`
+- **Does:** Build the plan's one request: the specification's title and story, each covered
+  record numbered from one in document order with its ID and text as the specification prints
+  it, each closed form's question, options and answer, and the project's principle files. The result definition is
+  restricted by an `exact_members` choice over the numbers, so one row for each number is the
+  only answer the response schema admits.
+- **Rejects:** `plan_request.Error`.
+
+## `AdmitPlanAction` (`admit-plan`)
+
+- **Owner:** [`src/actions/plan/admit_plan.zig`](../../../src/actions/plan/admit_plan.zig)
+  (domain [`plan.zig`](../../../src/domain/plan.zig))
+- **Reads:** `plan_inputs`, `model_request_identity_ledger`, `prepared_model_request`,
+  `model_input_packet`, `model_payload_schema_result` · **Writes:** `plan_document` ·
+  **Side effect:** `none`
+- **Does:** Read the admitted answer as a closed shape and require one row for each covered
+  record, each number once in any order, and written text in the approach and in every design
+  and verification. An answer that breaks one is the result `invalid`, never a repair or a retry
+  here: the binding ends the run `invalid` with `InvalidPlan` and nothing is published.
+- **Rejects:** none; the result carries the rejection.
+
+## `RenderPlanAction` (`render-plan`)
+
+- **Owner:** [`src/actions/plan/render_plan.zig`](../../../src/actions/plan/render_plan.zig)
+- **Reads:** `plan_inputs`, `plan_document` · **Writes:** `rendered_plan` · **Side effect:** `none`
+- **Does:** Render `plan.md`: the title, the approach and, for each covered record, a `### ID`
+  heading, the record exactly as `specification_markdown.recordBlock` prints it, then its design
+  and verification. The model's text is escaped one paragraph per line. Identical input renders
+  identical bytes.
+- **Rejects:** `InvalidPlan` for rows that don't match the covered records or a blank approach.
+
+## `PreparePlanOutputAction` (`prepare-plan-output`)
+
+- **Owner:** [`src/actions/plan/prepare_plan_output.zig`](../../../src/actions/plan/prepare_plan_output.zig)
+- **Reads:** `activated_feature_directory`, `feature_artifact_paths`, `raw_clarification_inputs`,
+  `plan_inputs`, `rendered_plan` · **Writes:** `prepared_workflow_output` · **Side effect:** `none`
+- **Does:** Prepare the one file `plan.md` for the generic writer. The writer's read
+  precondition is the clarification inputs and the exact `spec.md` bytes the gate read; a
+  `plan.md` output that names no specification fails the shape check. Nothing is written here.
+- **Rejects:** `InvalidWorkflowOutput`.
+
 ## Proposed, no code: Plan, Tasks and Implement
 
 - **Plan** ([§18](../18-plan.md)): plan input authority and plan state; research evidence;

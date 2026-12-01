@@ -3,6 +3,7 @@
 //! codec, so a codec change fails here before any live run, and the stored form stays closed.
 const std = @import("std");
 const markdown = @import("domain/specification_markdown.zig");
+const clarification = @import("domain/clarification_inputs.zig");
 const clarification_form = @import("domain/clarification_form.zig");
 const testing = std.testing;
 
@@ -40,7 +41,7 @@ test "every stored Plan input specification is valid and the stored form is clos
     defer arena.deinit();
     const a = arena.allocator();
     for (inputs) |directory| try testing.expect(try validSpecification(a, try read(a, directory, "spec.md")));
-    try testing.expect(clarification_form.isClosed(try read(a, form_input, "clarify/S01.md")));
+    try testing.expectEqual(clarification.RequestedStatus.closed, clarification_form.read(try read(a, form_input, "clarify/S01.md")).?.form.status);
 }
 
 test "a specification that fails to parse, loses a record ID or does not render back to its bytes is not valid" {
@@ -67,5 +68,5 @@ test "a form that is open is not closed" {
     const base = try read(a, form_input, "clarify/S01.md");
     const open = try std.mem.replaceOwned(u8, a, base, "requestedStatus: closed", "requestedStatus: open");
     try testing.expect(!std.mem.eql(u8, open, base));
-    try testing.expect(!clarification_form.isClosed(open));
+    try testing.expectEqual(clarification.RequestedStatus.open, clarification_form.read(open).?.form.status);
 }

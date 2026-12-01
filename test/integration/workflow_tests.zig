@@ -93,6 +93,8 @@ fn testBootstrappedInvocation(
 /// provider's services, whose provider and model identity the frozen request projection embeds.
 const MatrixProviderBootstrap = struct {
     allocator: std.mem.Allocator,
+    /// The model slots the test provider serves: the specification workflow's, unless a test names its own.
+    slots: []const []const u8 = &.{ "spec_generation", "repair" },
 
     fn binding(self: *MatrixProviderBootstrap) model_provider_bootstrap_binding.Binding {
         return .{ .context = self, .invoke_fn = prepare };
@@ -106,7 +108,7 @@ const MatrixProviderBootstrap = struct {
         _: *const bootstrap_root_registry.LLMProviderConfigCapability,
     ) model_provider_bootstrap_binding.Outcome {
         const self: *MatrixProviderBootstrap = @ptrCast(@alignCast(context));
-        return .{ .ready = @import("../../src/model_request_workflow_test.zig").providerServices(self.allocator, null, &.{ "spec_generation", "repair" }) catch unreachable };
+        return .{ .ready = @import("../../src/model_request_workflow_test.zig").providerServices(self.allocator, null, self.slots) catch unreachable };
     }
 };
 
@@ -3778,6 +3780,70 @@ test "registered output writer validates the complete set and a failed file stop
     try std.testing.expectEqualStrings("x\n", try project.dir.readFileAlloc(io, paths.get(.clarification_state).project_relative, a, .limited(128)));
 }
 
+test "registered output writer stops an output whose specification is no longer the one it was made from" {
+    const output = @import("../../src/domain/workflow_output.zig");
+    const io = std.testing.io;
+    var project = std.testing.tmpDir(.{});
+    defer project.cleanup();
+    try writeFeatureInputFixture(io, project.dir);
+    try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/preflight.workflow.yaml", .data = output_test_bootstrap });
+    try project.dir.createDirPath(io, "requirements/current/Chosen/Café");
+    try project.dir.writeFile(io, .{ .sub_path = "requirements/current/Chosen/Café/spec.md", .data = "specification\n" });
+    var boot = runInProject(io, std.testing.allocator, project.dir);
+    defer boot.deinit();
+    try std.testing.expect(boot == .ready);
+    const registry = boot.ready.roots.registry();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const selected = try @import("../../src/domain/feature_directory.zig").validate(a, .{ .bytes = "Chosen/Café" }, registry.featureDirectoryRoots());
+    var inspector_adapter: @import("../../src/adapters/filesystem/feature_directory_inspector.zig").Adapter = .{ .io = io, .project_root = project.dir };
+    var inspector = inspector_adapter.inspector();
+    inspector.capability = registry.featureDirectoryRead();
+    const observed = try inspector.inspect(a, selected);
+    const paths = try @import("../../src/domain/workflow_artifact_registry.zig").resolveFeaturePaths(a, registry.featureArtifactRoots(), selected);
+    const plan_path = paths.get(.plan).project_relative;
+    var prepared: output.Prepared = .{ .terminal_outcome = .ok, .feature = observed, .paths = paths, .prior = .{ .state = null, .forms = &.{} }, .specification = "another specification\n", .files = &.{.{ .target = .{ .artifact = .plan }, .bytes = "plan\n" }} };
+    var writer_adapter: @import("../../src/adapters/filesystem/workflow_output.zig").Adapter = .{ .io = io, .project_root = project.dir };
+    var writer = writer_adapter.port();
+    writer.capability = registry.featureOutputWrite();
+    // The specification on disk is not the one the output was made from: nothing is written.
+    try std.testing.expectError(error.OutputChanged, writer.publish(a, prepared));
+    try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, plan_path, .{}));
+    // The one it was made from: the output is published.
+    prepared.specification = "specification\n";
+    try writer.publish(a, prepared);
+    try std.testing.expectEqualStrings("plan\n", try project.dir.readFileAlloc(io, plan_path, a, .limited(128)));
+    // The specification removed after the plan was made: the output is stopped and the published bytes stay.
+    try project.dir.deleteFile(io, "requirements/current/Chosen/Café/spec.md");
+    prepared.files = &.{.{ .target = .{ .artifact = .plan }, .bytes = "replacement\n" }};
+    try std.testing.expectError(error.OutputChanged, writer.publish(a, prepared));
+    try std.testing.expectEqualStrings("plan\n", try project.dir.readFileAlloc(io, plan_path, a, .limited(128)));
+    // A plan that names no specification is no output: it is made from one.
+    prepared.specification = null;
+    try std.testing.expectError(error.InvalidWorkflowOutput, writer.publish(a, prepared));
+    try std.testing.expectEqualStrings("plan\n", try project.dir.readFileAlloc(io, plan_path, a, .limited(128)));
+    // A specification edited after one file was written stops the files after it, as it stops the first.
+    const access = @import("../../src/adapters/filesystem/file_access.zig");
+    const Editing = struct {
+        var directory: std.Io.Dir = undefined;
+        fn replace(replace_io: std.Io, allocator: std.mem.Allocator, parent: std.Io.Dir, name: []const u8, expected: access.Expected, bytes: []const u8) access.Error!void {
+            try access.replace(replace_io, allocator, parent, name, expected, bytes);
+            directory.writeFile(replace_io, .{ .sub_path = "requirements/current/Chosen/Café/spec.md", .data = "edited\n" }) catch return error.FileUnavailable;
+        }
+    };
+    Editing.directory = project.dir;
+    try project.dir.writeFile(io, .{ .sub_path = "requirements/current/Chosen/Café/spec.md", .data = "specification\n" });
+    prepared.specification = "specification\n";
+    prepared.files = &.{ .{ .target = .{ .artifact = .plan }, .bytes = "third\n" }, .{ .target = .{ .artifact = .clarification_state }, .bytes = "state\n" } };
+    var editing_adapter: @import("../../src/adapters/filesystem/workflow_output.zig").Writer(Editing.replace) = .{ .io = io, .project_root = project.dir };
+    var editing = editing_adapter.port();
+    editing.capability = registry.featureOutputWrite();
+    try std.testing.expectError(error.OutputChanged, editing.publish(a, prepared));
+    try std.testing.expectEqualStrings("third\n", try project.dir.readFileAlloc(io, plan_path, a, .limited(128)));
+    try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, paths.get(.clarification_state).project_relative, .{}));
+}
+
 // Writer tests need configured roots, not the native input-preflight graph.
 test "every registered publication write failure prevents completion and a fresh run replaces the complete set" {
     const access = @import("../../src/adapters/filesystem/file_access.zig");
@@ -4692,4 +4758,198 @@ test "principle capture uses one no-follow root" {
     reader.capability = capability;
     try project.dir.symLink(io, "core.md", ".sdd/principles/alias.md", .{});
     try std.testing.expectError(error.InvalidPrincipleRegistry, reader.read(a));
+}
+
+/// Runs a started plan invocation to its end, the engine's way: its first four phases already ran, and each step is the
+/// runner's own.
+const PlanDriver = struct {
+    runner: *@import("../../src/application/workflow_pipeline_runner.zig").Runner,
+    finalizer: @import("../../src/ports/feature_log_activation.zig").Finalizer,
+
+    fn run(self: *PlanDriver) run_outcome.Outcome {
+        return workflow_engine.run(.{ .context = self, .vtable = &.{ .validate_operation_registry = selected, .parse_invocation = selected, .select_workflow = selected, .prepare_workflow = ready, .selected_graph = graph, .invoke_invocation = invoke, .invoke_step = step, .finalize = finalize } });
+    }
+    fn selected(_: *anyopaque) @import("../../src/application/workflow_engine_child_bindings.zig").SelectionStepOutcome {
+        return .ok;
+    }
+    fn ready(_: *anyopaque) @import("../../src/application/workflow_engine_child_bindings.zig").PreparationOutcome {
+        return .ok;
+    }
+    fn graph(context: *const anyopaque) *const workflow_compilation.CompiledWorkflow {
+        const self: *const PlanDriver = @ptrCast(@alignCast(context));
+        return self.runner.selected.graph;
+    }
+    fn invoke(context: *anyopaque) workflow_execution.Applied {
+        const self: *PlanDriver = @ptrCast(@alignCast(context));
+        return self.runner.bindings().invokeInvocation();
+    }
+    fn step(context: *anyopaque, id: workflow.WorkflowStepId) workflow_execution.Applied {
+        const self: *PlanDriver = @ptrCast(@alignCast(context));
+        return self.runner.bindings().invokeStep(id);
+    }
+    fn finalize(context: *anyopaque, outcome: run_outcome.Outcome) run_outcome.Outcome {
+        const self: *PlanDriver = @ptrCast(@alignCast(context));
+        return self.finalizer.finish(outcome);
+    }
+};
+
+/// The stored inputs of the Plan E2E cases (the corrected `spec.md` of a published Spec run, and the closed form of the
+/// conflict case).
+const plan_cases = [_]struct { directory: []const u8, form: bool }{
+    .{ .directory = "test/e2e/wf-001-hello-world/node-vitest/plan", .form = false },
+    .{ .directory = "test/e2e/wf-002-loan-renewal/plan", .form = false },
+    .{ .directory = "test/e2e/wf-003-loan-renewal-conflict/plan", .form = true },
+};
+
+/// What one offline Plan run left behind.
+const PlanRun = struct {
+    outcome: ?workflow.OutcomeTag,
+    /// The model requests the run made.
+    calls: usize,
+    /// `plan.md`, or null when the run published none.
+    published: ?[]const u8,
+};
+
+/// The file's bytes, or null when the run wrote none.
+fn readIfPresent(io: std.Io, a: std.mem.Allocator, directory: std.Io.Dir, path: []const u8) !?[]const u8 {
+    return directory.readFileAlloc(io, path, a, .limited(1_048_576)) catch |err| switch (err) {
+        error.FileNotFound => null,
+        else => err,
+    };
+}
+
+/// One offline Plan run through the production composition: the shipped definition and its resources in a temporary
+/// project whose feature holds `specification` and `form` when given, a model that answers `answer`, and the scripted
+/// transport. The caller's arena owns what the result holds.
+fn planRun(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, form: ?[]const u8, answer: []const u8) !PlanRun {
+    const allocator = std.testing.allocator;
+    var phase: []const u8 = "setup";
+    errdefer |err| std.debug.print("plan run failed in {s}: {s}\n", .{ phase, @errorName(err) });
+    var project = std.testing.tmpDir(.{});
+    defer project.cleanup();
+    try writeFeatureInputFixture(io, project.dir);
+    try project.dir.createDirPath(io, ".sdd/principles");
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/core.md", .data = "Keep the design small.\n" });
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v1\npresets: []\npolicies: []\n" });
+    // The shipped Plan definition and its resources, installed as a project installs them.
+    try project.dir.createDirPath(io, "engine/workflows/plan");
+    try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/plan.workflow.yaml", .data = @embedFile("../../design/workflows/plan.workflow.yaml") });
+    inline for (comptime workflow_resources.paths(@embedFile("../../design/workflows/plan.workflow.yaml"))) |path| {
+        const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "design/workflows/" ++ path, a, .limited(1_048_576));
+        try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/" ++ path, .data = bytes });
+    }
+    // The feature the plan is made for.
+    try project.dir.createDirPath(io, "requirements/current/chosen/clarify");
+    if (specification) |bytes| try project.dir.writeFile(io, .{ .sub_path = "requirements/current/chosen/spec.md", .data = bytes });
+    if (form) |bytes| try project.dir.writeFile(io, .{ .sub_path = "requirements/current/chosen/clarify/S01.md", .data = bytes });
+
+    phase = "boot";
+    var production: composition.Runtime = undefined;
+    production.init(io, allocator, project.dir, .{});
+    defer production.deinit();
+    if (production.boot != .ready) std.debug.print("plan bootstrap: {any}\n", .{production.boot});
+    try std.testing.expect(production.boot == .ready);
+    phase = "invocation";
+    var test_providers: MatrixProviderBootstrap = .{ .allocator = allocator, .slots = &.{"design_section_generation"} };
+    var invocation = production.invocation(&.{ "plan-generation", "--feature", "chosen" }, .{ .snapshots = .initFill(null) });
+    defer invocation.deinit();
+    invocation.provider_bootstrap = test_providers.binding();
+    invocation.provider_runtime = null;
+    try prepareMatrixInvocation(&invocation);
+    const runner = &invocation.pipeline_runner.?;
+    var clock: @import("../../src/provider_authorization_test_fixture.zig").TestClock = .{};
+    runner.provider_clock = clock.port();
+    var authorization: @import("../../src/adapters/provider/fake_provider_authorization.zig").FakeProviderAuthorization = .{ .allocator = allocator };
+    production.native.model_requests.stages.prepare_authorization.action = .{ .authorization = authorization.port() };
+    var fake = @import("../../src/model_request_workflow_test.zig").invocationProvider(runner, allocator);
+    fake.invocation_plan = .{ .complete = .{ .content = answer, .input_tokens = 100, .output_tokens = 50 } };
+    production.native.model_requests.stages.invoke_model.action = .{ .provider = fake.interface() };
+    var driver: PlanDriver = .{ .runner = runner, .finalizer = production.logging.?.finalizer() };
+    phase = "run";
+    const result = driver.run();
+
+    phase = "outcome";
+    return .{ .outcome = result.executionStatus(), .calls = fake.invocation_call_count, .published = try readIfPresent(io, a, project.dir, "requirements/current/chosen/plan.md") };
+}
+
+/// The scripted answer: a design and a verification for each of `covered` records, `first_design` for the first.
+fn planAnswer(a: std.mem.Allocator, covered: usize, first_design: []const u8) ![]const u8 {
+    var answer: std.Io.Writer.Allocating = .init(a);
+    try answer.writer.writeAll("{\"approach\":\"Build it in one small module.\",\"coverage\":[");
+    for (1..covered + 1) |number| {
+        try answer.writer.print("{s}{{\"number\":{d},\"design\":\"", .{ if (number == 1) "" else ",", number });
+        if (number == 1) try answer.writer.writeAll(first_design) else try answer.writer.print("Design {d}.", .{number});
+        try answer.writer.print("\",\"verification\":\"Verification {d}.\"}}", .{number});
+    }
+    try answer.writer.writeAll("]}");
+    return answer.written();
+}
+
+test "an offline Plan run of each stored input publishes plan.md through the production composition" {
+    const io = std.testing.io;
+    const plan = @import("../../src/domain/plan.zig");
+    const markdown = @import("../../src/domain/specification_markdown.zig");
+    inline for (plan_cases) |case| {
+        var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const specification = try std.Io.Dir.cwd().readFileAlloc(io, case.directory ++ "/spec.md", a, .limited(1_048_576));
+        const form: ?[]const u8 = if (case.form) try std.Io.Dir.cwd().readFileAlloc(io, case.directory ++ "/clarify/S01.md", a, .limited(1_048_576)) else null;
+        const document = try markdown.parse(a, specification);
+        const covered = plan.count(document);
+        const run = try planRun(io, a, specification, form, try planAnswer(a, covered, "Design 1."));
+        try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), run.outcome);
+        try std.testing.expectEqual(@as(usize, 1), run.calls);
+        const published = run.published.?;
+        try std.testing.expect(std.mem.startsWith(u8, published, "# Implementation Plan: "));
+        try std.testing.expect(std.mem.indexOf(u8, published, "## Approach\n\nBuild it in one small module.\n\n## Coverage\n\n") != null);
+        // Each covered record is quoted as the specification prints it, followed by the model's design and verification.
+        var number: usize = 0;
+        for (document.records) |record| {
+            if (!plan.covers(std.meta.activeTag(record.content))) continue;
+            number += 1;
+            var block: std.Io.Writer.Allocating = .init(a);
+            try markdown.recordBlock(&block.writer, record);
+            const row = try std.fmt.allocPrint(a, "{s}**Design**\n\nDesign {d}.\n\n**Verification**\n\nVerification {d}.\n\n", .{ block.written(), number, number });
+            // The document ends after one line, so the last row has no blank line of its own.
+            try std.testing.expect(std.mem.indexOf(u8, published, if (number == covered) row[0 .. row.len - 1] else row) != null);
+        }
+        try std.testing.expectEqual(covered, number);
+    }
+}
+
+test "an answer no plan can be made from ends the Plan run invalid and publishes nothing" {
+    const io = std.testing.io;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const specification = try std.Io.Dir.cwd().readFileAlloc(io, plan_cases[0].directory ++ "/spec.md", a, .limited(1_048_576));
+    // The schema admits a design of one space; no plan can be made from it.
+    const run = try planRun(io, a, specification, null, try planAnswer(a, 6, " "));
+    try std.testing.expectEqual(@as(?workflow.OutcomeTag, .invalid), run.outcome);
+    try std.testing.expectEqual(@as(usize, 1), run.calls);
+    try std.testing.expect(run.published == null);
+}
+
+test "inputs a plan can't be made from block the Plan run before any model call and publish nothing" {
+    const io = std.testing.io;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const specification = try std.Io.Dir.cwd().readFileAlloc(io, plan_cases[2].directory ++ "/spec.md", a, .limited(1_048_576));
+    const form = try std.Io.Dir.cwd().readFileAlloc(io, plan_cases[2].directory ++ "/clarify/S01.md", a, .limited(1_048_576));
+    const open = try std.mem.replaceOwned(u8, a, form, "requestedStatus: closed", "requestedStatus: open");
+    try std.testing.expect(!std.mem.eql(u8, form, open));
+    const answer = try planAnswer(a, 1, "Design 1.");
+    const unplannable = [_]struct { specification: ?[]const u8, form: ?[]const u8 }{
+        .{ .specification = null, .form = null }, // no published specification
+        .{ .specification = "not a specification", .form = null }, // one that doesn't parse
+        .{ .specification = specification, .form = open }, // an unanswered question
+    };
+    for (unplannable) |case| {
+        const run = try planRun(io, a, case.specification, case.form, answer);
+        try std.testing.expectEqual(@as(?workflow.OutcomeTag, .blocked), run.outcome);
+        try std.testing.expectEqual(@as(usize, 0), run.calls);
+        try std.testing.expect(run.published == null);
+    }
 }

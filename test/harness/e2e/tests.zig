@@ -5,4 +5,6 @@ test {
     _ = @import("measures_cli.zig");
     _ = @import("run_directory.zig");
     _ = @import("contracts.zig");
+    _ = @import("plan_case.zig");
+    _ = @import("plan_report.zig");
 }

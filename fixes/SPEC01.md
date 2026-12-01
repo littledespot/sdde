@@ -355,8 +355,8 @@ On hold since 30 October 2026 (ADR 0041:3-4). Nothing under `src/` names `failur
 `spec_incomplete` or `run.incomplete_published`. To resume: implement ADR 0041 Decisions 1–8,
 taking the next `specification-state` version (v30, since E7 stage 4 took v29); align the measures
 (`test/harness/e2e/measures.zig:207`, test `:739-742`; e2e.md:652-653), design.md:202,
-24-workflow-state.md:88-93, F0100:1145 and `test/harness/e2e/contracts.zig:209-212` with
-Decision 7.1 (an `invalid` run stays `invalid` and may publish), and F0100:1139 with Decision
+24-workflow-state.md:88-93, F0100 §5.5 and `test/harness/e2e/contracts.zig:209-212` with
+Decision 7.1 (an `invalid` run stays `invalid` and may publish), and F0100 §5.5 with Decision
 7.8 (the title precedes the status line); add a test that a pre-E0 v16 report still decodes;
 flip every scenario asserting no publication after an eligible failure (the `spec.md`
 `FileNotFound` assertions after a failed or blocked run in `test/integration/workflow_tests.zig`;
@@ -429,7 +429,7 @@ lands with its stage's code, in ADR 0025 and the contracts it names:
   has its consumer: whether the occurrences are persisted (a passive occurrence's `Origin` is in the reference snapshot,
   `reference_snapshot.zig:16-17`, validated at `specification_state.zig:131`, so persisting them changes the state
   shape), how an origin resolves to trusted bytes, the order of their IDs, and who owns the scan. Stage 6 also amends
-  07-domain-representations.md:44-45 (the closed minting list) and F0100:404-406 (answers out of scope).
+  07-domain-representations.md:44-45 (the closed minting list) and F0100 §3.9 (answers out of scope).
 - **Proof regime and defect class.** Rule 10 for stage 6 (development-case runs have no responses, so their requests stay
   byte-identical; stage 4's projection is identical, Z_SPEC01) and a rule 6 set for stage 5. The measure is the
   clarification-expected case's complete-publication rate, zero without E7; guards: the chosen bullet kept

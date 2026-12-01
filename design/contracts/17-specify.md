@@ -517,7 +517,7 @@ The engine validates:
 - workflow-declared operation result schema and source references;
 - nonempty mandatory IR fields;
 - fixed singleton provenance keys plus engine-assigned, unique, well-formed `AC/UO/EC/FR/BR/AS/NG/PB/EN-*` identifiers; initial generation is gap-free per prefix, and edits follow §23.1's ID rules;
-- exactly one nonempty `when` and `then` field and at most one nonempty `given` field for each acceptance criterion; combined free-form, unlabeled, missing, duplicated, or reordered acceptance-condition content is invalid ([F0100 §5.3](../features/F0100-SpecWorkflow.md#53-acceptance-criterion-rendering) owns the rendered form);
+- exactly one nonempty `when` and `then` field and at most one nonempty `given` field for each acceptance criterion; combined free-form, unlabeled, missing, duplicated, or reordered acceptance-condition content is invalid ([§23.1](23-rendering.md#231-canonical-byte-contract) owns the rendered form);
 - duplicate or byte-identical requirements;
 - typed clarification state rather than fragile substring matching;
 - citation validity and reference-file accounting;
@@ -553,7 +553,7 @@ The document follows the exact hierarchy in
 [F0100 §5.1](../features/F0100-SpecWorkflow.md#51-ownership-and-hierarchy): its H1
 is the display name, and the mandatory parents are `User Scenarios & Testing`
 and `Requirements`. Acceptance criteria are nested beneath the first parent in
-the compact form owned by
+the compact form [§23.1](23-rendering.md#231-canonical-byte-contract) owns, shown in
 [F0100 §5.3](../features/F0100-SpecWorkflow.md#53-acceptance-criterion-rendering).
 
 - The H1 uses the `Feature Specification:` title prefix, and inapplicable sections are

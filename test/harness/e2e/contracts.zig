@@ -37,26 +37,32 @@ pub fn parse(allocator: std.mem.Allocator, bytes: []const u8) !Case {
     for (value.answers) |answer| if (!@import("../../../src/domain/clarification_inputs.zig").validToken(answer.key)) return error.InvalidE2ECase;
     try evaluator.path(value.feature);
     try evaluator.path(value.reference);
-    try evaluator.path(value.config);
     try evaluator.path(value.evaluation_case);
-    for (value.directories, 0..) |directory, index| {
-        try evaluator.path(directory);
-        if (relative.contains(".sddtoolkit.json", directory)) return error.InvalidE2ECase;
-        for (value.directories[0..index]) |prior| if (std.ascii.eqlIgnoreCase(prior, directory)) return error.InvalidE2ECase;
-    }
-    for (value.files, 0..) |file, index| {
-        try evaluator.path(file.source);
-        try evaluator.path(file.destination);
-        if (relative.contains(".sddtoolkit.json", file.destination)) return error.InvalidE2ECase;
-        for (value.directories) |directory| if (relative.contains(file.destination, directory)) return error.InvalidE2ECase;
-        for (value.files[0..index]) |prior| {
-            if (relative.contains(prior.destination, file.destination) or relative.contains(file.destination, prior.destination)) return error.InvalidE2ECase;
-        }
-    }
+    try validateFixture(value.config, value.directories, value.files);
     for (value.expected_artifacts, 0..) |artifact, index| {
         if (std.mem.indexOfScalar(Artifact, value.expected_artifacts[0..index], artifact) != null) return error.InvalidE2ECase;
     }
     return value;
+}
+
+/// The project a case builds, which every case contract shares: the configuration it copies, the directories it creates
+/// and the files it copies in. Destinations are safe, distinct, outside the configuration and outside each other.
+pub fn validateFixture(config: []const u8, directories: []const []const u8, files: []const Copy) !void {
+    try evaluator.path(config);
+    for (directories, 0..) |directory, index| {
+        try evaluator.path(directory);
+        if (relative.contains(".sddtoolkit.json", directory)) return error.InvalidE2ECase;
+        for (directories[0..index]) |prior| if (std.ascii.eqlIgnoreCase(prior, directory)) return error.InvalidE2ECase;
+    }
+    for (files, 0..) |file, index| {
+        try evaluator.path(file.source);
+        try evaluator.path(file.destination);
+        if (relative.contains(".sddtoolkit.json", file.destination)) return error.InvalidE2ECase;
+        for (directories) |directory| if (relative.contains(file.destination, directory)) return error.InvalidE2ECase;
+        for (files[0..index]) |prior| {
+            if (relative.contains(prior.destination, file.destination) or relative.contains(file.destination, prior.destination)) return error.InvalidE2ECase;
+        }
+    }
 }
 
 pub const Status = enum {
@@ -295,18 +301,22 @@ const report_versions = struct {
         if (values.len != 1) @compileError("the report decodes exactly one schema version");
     }
 };
+/// Whether the output the engine confirmed is what the harness found on disk.
+pub const PublicationCheck = enum { not_run, passed, failed };
+/// The build a run was made with, which every E2E report names.
+pub const Build = struct {
+    source: @import("../../../build/provenance.zig").Identity,
+    zig_version: []const u8,
+    target: []const u8,
+    optimize: []const u8,
+    inputs_file: ?[]const u8 = null,
+    reconstruction: enum { not_captured, captured, incomplete, redacted } = .not_captured,
+};
 pub const Report = struct {
     schema: ReportSchema = report_schema,
     origin: enum { live } = .live,
     started_at_utc: []const u8,
-    build: ?struct {
-        source: @import("../../../build/provenance.zig").Identity,
-        zig_version: []const u8,
-        target: []const u8,
-        optimize: []const u8,
-        inputs_file: ?[]const u8 = null,
-        reconstruction: enum { not_captured, captured, incomplete, redacted } = .not_captured,
-    } = null,
+    build: ?Build = null,
     execution_id: ?[]const u8 = null,
     /// The run directory of the first leg this run continues: its project, with the form answered, is this run's project.
     /// Null for every run that is not a case's second leg.
@@ -370,7 +380,7 @@ pub const Report = struct {
     last_model_output: ?[]const u8 = null,
     missing_artifact: ?Artifact = null,
     specification: ?[]const u8 = null,
-    publication_check: enum { not_run, passed, failed } = .not_run,
+    publication_check: PublicationCheck = .not_run,
     /// ADR 0041: the incomplete set a failed or blocked run published. Its step,
     /// diagnostic and outcome are `terminal_step`, `diagnostic` and `workflow_outcome`,
     /// and its bytes stay in the run's `project/`. Null until E0 writes it.

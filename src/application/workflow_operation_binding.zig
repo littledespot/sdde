@@ -100,7 +100,8 @@ pub fn inspect(comptime T: type, comptime ancestors: []const type) Inspection {
     if (T == @import("../ports/reference_state_identity.zig").Source) return .grants(.reference_identity);
     if (T == @import("../ports/reference_directory_inspector.zig").Inspector) return .grants(.reference_read);
     if (T == @import("../ports/feature_directory_inspector.zig").Inspector) return .grants(.feature_read);
-    if (T == @import("../ports/feature_input_source.zig").Capturer) return .grants(.feature_input_read);
+    const input_source = @import("../ports/feature_input_source.zig");
+    if (T == input_source.Capturer or T == input_source.SpecificationCapturer) return .grants(.feature_input_read);
     if (T == @import("../ports/workflow_output.zig").Port) return .grants(.feature_output_write);
     const clarification_parser = @import("../ports/clarification_input_parser.zig");
     if (T == clarification_parser.StateParser or T == clarification_parser.FormParser) return .{};

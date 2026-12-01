@@ -3,7 +3,7 @@
 const std = @import("std");
 const c = @import("clarification_inputs.zig");
 const artifacts = @import("workflow_artifact_registry.zig");
-pub const Target = union(enum) { artifact: enum { specification, clarification_state }, form: c.Id };
+pub const Target = union(enum) { artifact: enum { specification, plan, clarification_state }, form: c.Id };
 pub const File = struct { target: Target, bytes: []const u8 };
 /// How the run ends once its output is written: complete, awaiting the user, or cancelled by the user's own `cancel`
 /// (ADR 0025), which publishes the forms and the clarification state and nothing else.
@@ -13,6 +13,9 @@ pub const Prepared = struct {
     feature: @import("feature_directory.zig").Directory,
     paths: artifacts.FeaturePaths,
     prior: c.Captures,
+    /// The exact bytes of the feature's published specification that the output was made from. The writer rechecks them
+    /// beside `prior`. Null when the output depends on no published specification.
+    specification: ?[]const u8 = null,
     files: []const File,
 };
 pub const Error = std.mem.Allocator.Error || error{ InvalidWorkflowOutput, OutputChanged, OutputWriteFailed, Cancelled };
@@ -37,6 +40,8 @@ pub fn validateShape(output: Prepared) Error!void {
         !std.mem.eql(u8, output.feature.selector.project_relative_path, output.paths.feature.project_relative_path)) return error.InvalidWorkflowOutput;
     for (output.files, 0..) |file, index| {
         if (file.bytes.len == 0) return error.InvalidWorkflowOutput;
+        // A plan is made from a published specification, so its output names the bytes it was made from.
+        if (file.target == .artifact and file.target.artifact == .plan and output.specification == null) return error.InvalidWorkflowOutput;
         if (file.target == .form and (file.target.form.ordinal == 0 or file.target.form.ordinal > 99 or file.bytes.len > c.max_form_bytes)) return error.InvalidWorkflowOutput;
         for (output.files[0..index]) |other| if (std.meta.eql(file.target, other.target)) return error.InvalidWorkflowOutput;
     }

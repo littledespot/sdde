@@ -54,6 +54,7 @@ const packet_guidance = @import("../application/packet_guidance_workflow.zig");
 const incomplete = @import("../application/incomplete_specification_workflow.zig");
 const publication = @import("../application/specification_publication_workflow.zig");
 const authentication_workflow = @import("../application/clarification_authentication_workflow.zig");
+const plan_workflow = @import("../application/plan_workflow.zig");
 const actor_authentication = @import("../ports/actor_authentication.zig");
 
 /// The native operation implementations, one field each. A field is one registered operation, in the order the
@@ -177,6 +178,12 @@ pub const Operations = struct {
     accept_clarification_responses: authentication_workflow.Accept,
     check_clarification_cancellation: authentication_workflow.Cancellation,
     prepare_cancelled_clarification_output: authentication_workflow.PrepareCancelled,
+    plan_invocation: plan_workflow.Invocation,
+    prepare_plan_inputs: plan_workflow.PrepareInputs,
+    build_plan_input: plan_workflow.BuildInput,
+    admit_plan: plan_workflow.Admit,
+    render_plan: plan_workflow.Render,
+    prepare_plan_output: plan_workflow.PrepareOutput,
 };
 
 /// Composition of native implementations, not a workflow graph. No setup action
@@ -187,7 +194,7 @@ pub const Assembly = struct {
     entries: [core.entries.len + std.meta.fields(Operations).len + model_request.count]operations.Entry,
     registry: operations.Registry,
 
-    pub fn init(self: *Assembly, allocator: std.mem.Allocator, project_source: source.ProjectCapturer, preset_source: source.PresetEnumerator, preset_capture: source.PresetCapturer, document_parser: parser.Parser, policies: toolchain.PolicyRegistry, unicode: normalizer.Normalizer, directory_inspector: reference_source.Inspector, feature_inspector: feature_source.Inspector, input_capture: input_source.Capturer, state_parser: input_parser.StateParser, form_parser: input_parser.FormParser, reference_inventory: corpus_source.Enumerator, reference_capture: corpus_source.Capturer, reference_decoder: corpus_decoder.Decoder, case_folder: normalizer.CaseFolder, reference_identity: identity_source.Source, classifier: normalizer.LexicalClassifier, authenticator: actor_authentication.Port) void {
+    pub fn init(self: *Assembly, allocator: std.mem.Allocator, project_source: source.ProjectCapturer, preset_source: source.PresetEnumerator, preset_capture: source.PresetCapturer, document_parser: parser.Parser, policies: toolchain.PolicyRegistry, unicode: normalizer.Normalizer, directory_inspector: reference_source.Inspector, feature_inspector: feature_source.Inspector, input_capture: input_source.Capturer, specification_capture: input_source.SpecificationCapturer, state_parser: input_parser.StateParser, form_parser: input_parser.FormParser, reference_inventory: corpus_source.Enumerator, reference_capture: corpus_source.Capturer, reference_decoder: corpus_decoder.Decoder, case_folder: normalizer.CaseFolder, reference_identity: identity_source.Source, classifier: normalizer.LexicalClassifier, authenticator: actor_authentication.Port) void {
         self.ops = .{
             .capture_principle_registry = .{ .allocator = allocator, .action = .{} },
             .capture_packet_guidance = .{ .allocator = allocator },
@@ -273,6 +280,12 @@ pub const Assembly = struct {
             .accept_clarification_responses = .{ .allocator = allocator },
             .check_clarification_cancellation = .{},
             .prepare_cancelled_clarification_output = .{ .allocator = allocator },
+            .plan_invocation = .{ .allocator = allocator },
+            .prepare_plan_inputs = .{ .allocator = allocator, .action = .{ .normalizer = unicode, .feature_inspector = feature_inspector, .specification_source = specification_capture, .input_source = input_capture } },
+            .build_plan_input = .{ .allocator = allocator },
+            .admit_plan = .{ .allocator = allocator },
+            .render_plan = .{ .allocator = allocator },
+            .prepare_plan_output = .{ .allocator = allocator },
             .render_specification = .{ .allocator = allocator },
             .validate_specification_rendering = .{ .allocator = allocator },
             .validate_specification_coverage = .{ .allocator = allocator, .action = .{} },
@@ -365,38 +378,58 @@ pub const Assembly = struct {
         self.ops.prepare_inputs.action.feature_inspector.capability = registry.featureDirectoryRead();
         self.ops.prepare_inputs.action.artifact_roots = registry.featureArtifactRoots();
         self.ops.prepare_inputs.action.input_source.capability = registry.featureInputRead();
+        self.ops.prepare_plan_inputs.action.feature_roots = registry.featureDirectoryRoots();
+        self.ops.prepare_plan_inputs.action.feature_inspector.capability = registry.featureDirectoryRead();
+        self.ops.prepare_plan_inputs.action.artifact_roots = registry.featureArtifactRoots();
+        self.ops.prepare_plan_inputs.action.specification_source.capability = registry.featureInputRead();
+        self.ops.prepare_plan_inputs.action.input_source.capability = registry.featureInputRead();
         if (self.ops.publish_output.action.writer) |*writer| writer.capability = registry.featureOutputWrite();
         self.ops.prepare_reference_evidence.action.enumerator.capability = registry.referenceContentRead();
         self.ops.prepare_reference_evidence.action.capturer.capability = registry.referenceContentRead();
     }
 };
 
-pub const schemas = principles.schemas ++ packet_guidance.schemas ++ values.schemas ++ invocation_values.schemas ++ reference_values.schemas ++ feature.schemas ++ logging.schemas ++ clarification.schemas ++ evidence.schemas ++ extraction.schemas ++ path_tokens.schemas ++ passive_literals.schemas ++ structured_tokens.schemas ++ reconciliation_repair.schemas ++ text_repair.schemas ++ extraction_repair.schemas ++ reconciliation.schemas ++ authority.schemas ++ specification_support.schemas ++ support_repair.schemas ++ source_omission.schemas ++ reference_model.schemas ++ model_request.schemas ++ specification.schemas ++ scenario_generation.schemas ++ scenario_link.schemas ++ specification_repair.schemas ++ specification_rendering.schemas ++ clarification_refresh.schemas ++ output.schemas ++ publication.schemas ++ incomplete.schemas ++ authentication_workflow.schemas;
-const profiles = core.profiles ++ [_]@import("../domain/workflow_operation.zig").PolicyProfile{ .{
-    .id = "core.specification-output@1",
-    .allowed_capabilities = &.{ .principle_read, .reference_read, .feature_read, .feature_input_read, .reference_content_read, .reference_decode, .reference_identity, .toolchain_read, .toolchain_parser, .model_provider, .provider_authorization, .feature_output_write, .feature_logging, .actor_authentication },
-    .allowed_terminal_outcomes = &.{ .ok, .invalid, .needs_user, .blocked, .failed, .cancelled },
-}, .{
-    .id = "core.toolchain@1",
-    .allowed_capabilities = &.{ .toolchain_read, .toolchain_parser },
-    .allowed_terminal_outcomes = &.{ .ok, .failed, .cancelled },
-}, .{
-    .id = "core.reference-read@1",
-    .allowed_capabilities = &.{.reference_read},
-    .allowed_terminal_outcomes = &.{ .ok, .failed, .cancelled },
-}, .{
-    .id = "core.directory-read@1",
-    .allowed_capabilities = &.{ .reference_read, .feature_read },
-    .allowed_terminal_outcomes = &.{ .ok, .failed, .cancelled },
-}, .{
-    .id = "core.feature-input-read@1",
-    .allowed_capabilities = &.{ .reference_read, .feature_read, .feature_input_read },
-    .allowed_terminal_outcomes = &.{ .ok, .blocked, .failed, .cancelled },
-}, .{
-    .id = "core.reference-ingestion@1",
-    .allowed_capabilities = &.{ .reference_read, .feature_read, .feature_input_read, .reference_content_read, .reference_decode, .reference_identity, .toolchain_read, .toolchain_parser },
-    .allowed_terminal_outcomes = &.{ .ok, .invalid, .blocked, .failed, .cancelled },
-} };
+pub const schemas = principles.schemas ++ packet_guidance.schemas ++ values.schemas ++ invocation_values.schemas ++ reference_values.schemas ++ feature.schemas ++ logging.schemas ++ clarification.schemas ++ evidence.schemas ++ extraction.schemas ++ path_tokens.schemas ++ passive_literals.schemas ++ structured_tokens.schemas ++ reconciliation_repair.schemas ++ text_repair.schemas ++ extraction_repair.schemas ++ reconciliation.schemas ++ authority.schemas ++ specification_support.schemas ++ support_repair.schemas ++ source_omission.schemas ++ reference_model.schemas ++ model_request.schemas ++ specification.schemas ++ scenario_generation.schemas ++ scenario_link.schemas ++ specification_repair.schemas ++ specification_rendering.schemas ++ clarification_refresh.schemas ++ output.schemas ++ publication.schemas ++ incomplete.schemas ++ authentication_workflow.schemas ++ plan_workflow.schemas;
+const profiles = core.profiles ++ [_]@import("../domain/workflow_operation.zig").PolicyProfile{
+    .{
+        .id = "core.specification-output@1",
+        .allowed_capabilities = &.{ .principle_read, .reference_read, .feature_read, .feature_input_read, .reference_content_read, .reference_decode, .reference_identity, .toolchain_read, .toolchain_parser, .model_provider, .provider_authorization, .feature_output_write, .feature_logging, .actor_authentication },
+        .allowed_terminal_outcomes = &.{ .ok, .invalid, .needs_user, .blocked, .failed, .cancelled },
+    },
+    .{
+        // The plan reads the published specification, its forms and the principles, makes one model request and writes `plan.md`.
+        // It asks the user nothing, but the generic publisher declares a needs-user outcome that every definition using it
+        // routes, so the profile admits it; a plan's prepared output is `ok` and never produces it.
+        .id = "core.plan-output@1",
+        .allowed_capabilities = &.{ .principle_read, .feature_read, .feature_input_read, .model_provider, .provider_authorization, .feature_output_write, .feature_logging },
+        .allowed_terminal_outcomes = &.{ .ok, .invalid, .needs_user, .blocked, .failed, .cancelled },
+    },
+    .{
+        .id = "core.toolchain@1",
+        .allowed_capabilities = &.{ .toolchain_read, .toolchain_parser },
+        .allowed_terminal_outcomes = &.{ .ok, .failed, .cancelled },
+    },
+    .{
+        .id = "core.reference-read@1",
+        .allowed_capabilities = &.{.reference_read},
+        .allowed_terminal_outcomes = &.{ .ok, .failed, .cancelled },
+    },
+    .{
+        .id = "core.directory-read@1",
+        .allowed_capabilities = &.{ .reference_read, .feature_read },
+        .allowed_terminal_outcomes = &.{ .ok, .failed, .cancelled },
+    },
+    .{
+        .id = "core.feature-input-read@1",
+        .allowed_capabilities = &.{ .reference_read, .feature_read, .feature_input_read },
+        .allowed_terminal_outcomes = &.{ .ok, .blocked, .failed, .cancelled },
+    },
+    .{
+        .id = "core.reference-ingestion@1",
+        .allowed_capabilities = &.{ .reference_read, .feature_read, .feature_input_read, .reference_content_read, .reference_decode, .reference_identity, .toolchain_read, .toolchain_parser },
+        .allowed_terminal_outcomes = &.{ .ok, .invalid, .blocked, .failed, .cancelled },
+    },
+};
 
 /// How an operation type states its registered contract. An `Action` states it through the action's own
 /// contract (`entry`); a type with `contract` states it itself, as closed variants (`variantEntry`, which admits only a

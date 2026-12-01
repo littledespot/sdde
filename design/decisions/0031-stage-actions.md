@@ -51,6 +51,9 @@ A registered, YAML-selected action may own one stage. This is a **stage action**
 - **Where the code lives.** Pure internal steps live in `src/domain/`. Internal steps
   that use a port live in the stage action's own file, which still declares exactly one
   `Action` and one `contract` and imports only domain and port modules.
+  **Amended 2 December 2026** ([ADR 0049](0049-plan-first-slice.md) Decision 6): a step that
+  two stages share has one owner in `src/domain/` and takes only its own port. Each stage keeps a
+  pass-through wrapper for it in its own `steps`, so the stage's file still lists every step.
 
 ### Narrow ports inside a stage
 

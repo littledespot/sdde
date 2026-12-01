@@ -472,7 +472,7 @@ published-output defect class (a wrong failure code in the feature log); no requ
 state change. `acquire_feature_log_stream_lock.zig` fails with `LogLockTimeout` only for
 `LockUnavailable` and with `LogSinkFailure` for every other sink error (an exhaustive switch in
 `Action.execute`), and its `stop` gives each one's log code, `LOG_LOCK_TIMEOUT` or
-`LOG_SINK_FAILURE` (F0002:545, :556-557); the feature log runner and the retention runner call
+`LOG_SINK_FAILURE` (13-09-logging.md; codes in F0002 §6.4); the feature log runner and the retention runner call
 it. The cancellation half is the next entry.
 
 ## E6. Cancellation under the feature log is the run's cancellation (built 19 November 2026)
@@ -2563,7 +2563,7 @@ retained (`specification_coverage.zig:49-50`), so no admission or binding rule g
 record. The old rule blocks a run only when grouping happens to mix the retired claim in; when grouping omits it, the
 line is lost silently. A rule letting a `duplicate` share its target's group would turn the block into a publication
 without that claim's wording, and would amend ADR 0022:93-95 and :117-122, ADR 0020:141-146, 17-specify.md:188-189 and
-:198, and F0100:1389-1391. A prompt change to the dispositions call is a prose patch after one run, and a second
+:198, and F0100 §3.9. A prompt change to the dispositions call is a prose patch after one run, and a second
 assessment of a retirement is excluded without an accepted exception (AGENTS.md). `/evaluate-e2e` reports each wrong
 retirement as `lost_source_requirement`, origin `model_noncompliance`
 (`reconciliation-dispositions.prompt.md:1-2`). Reopen if a decision changes what a retirement means for a requirement

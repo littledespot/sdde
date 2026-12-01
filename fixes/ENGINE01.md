@@ -349,7 +349,7 @@ rejections, each followed by a correction: 9 `DISAGREEING_ITEMS`, 3 `STRING_LENG
   numbers and repeats its claim's text as `verbatim`, so a requirement is in the source text, its claim and its
   citation. The extraction review adds extractor IDs and byte ranges. ADR 0013:89-90 says projections publish
   "only fields needed to interpret and cite the evidence", and 17-specify.md:343-344 keeps "citation
-  coordinates, extractor metadata and redundant token IDs" native for authoring; F0100:764-766 gives review the
+  coordinates, extractor metadata and redundant token IDs" native for authoring; F0100 §3.10 (support findings) gives review the
   source coordinates.
 - **Engine rules are sent in engine vocabulary.** `evidence_rules` holds `"supported":"claim_required"`, the
   requirement holds `"positive_evidence":"bound_claims"`, and the instruction reads "A retained authority_gap
@@ -418,7 +418,7 @@ The practices are from Anthropic's guidance on
 | Count before sending | Not done | Ruled out: ADR 0011:52-53, :132-133; design.md:216-217; SPEC01:524 |
 | A limit that tracks the work | One fixed total per project | ADR 0011; "no larger token budget: a budget failure is fixed at its cause, such as review cost" (SPEC01:523-525) |
 | Don't re-send fixed context with every call | The principle files ride every record-generation call, and every schema is sent twice | D17.1 (ADR 0015); 12-model-boundary.md:194-197. **Decision** (§10 item 4 reverted; item 6 dropped) |
-| Keep instructions, evidence and the question apart, with the question last | Instructions sit in up to eight places and the review payload opens with the question (§7) | F0100:764-766; ADRs 0016 and 0023. **Decision** (§10 item 5) |
+| Keep instructions, evidence and the question apart, with the question last | Instructions sit in up to eight places and the review payload opens with the question (§7) | F0100 §3.10 (support findings); ADRs 0016 and 0023. **Decision** (§10 item 5) |
 | Half-price asynchronous batches | Not used; each step needs the previous step's result | ADR 0028:181-183. Cost only |
 
 Within the standing rules, two practices are open: asking each question once, and sending each call the
@@ -522,7 +522,7 @@ status line so the references above still hold; its build and review record was 
    - **Owners if reopened:** `packetForContext` (`src/domain/specification_support.zig:105-160`), the evidence
      projections (`src/domain/model_evidence.zig`), the generation packets (`src/domain/specification_session.zig`), the
      scenario packet (`src/domain/scenario_request.zig`) and the field presenter
-     (`src/domain/model_field_presentation.zig:78-113`). It would amend F0100:764-766, ADR 0023's packet evidence rule
+     (`src/domain/model_field_presentation.zig:78-113`). It would amend F0100 §3.10 (support findings), ADR 0023's packet evidence rule
      and ADR 0016's packet guidance, and a packet shape change advances each closed contract it touches (ADR 0030
      "Versions").
 6. **Change D: no principle files in Spec. Dropped** 26 November 2026 (user: "update the documentation as per
@@ -649,7 +649,7 @@ status line so the references above still hold; its build and review record was 
        the pass, :61-63) and add no policy. A likely reading: no clause states the checks in words.
      - **Recorded, not proposed.** One `InvalidRequiredAuthority` ends `blocked` at the ledger and gate steps (13-10:48-49,
        :78) and `invalid` at apply-specification-support
-       (`src/application/specification_support_workflow.zig:173-187`; 13-05:304 states no outcome), where F0100:732 says
+       (`src/application/specification_support_workflow.zig:173-187`; 13-05:304 states no outcome), where F0100 §3.10 says
        structural accounting errors block. It predates this work, and the new `admittedValidation` check inherits it.
        Separately, design.md §31 item 39 asks every validation boundary to rebuild "the complete reconciliation
        projection"; whether a conflict-only first pass meets it is unaddressed (ADR 0023, accepted, outranks §31).
@@ -676,11 +676,11 @@ status line so the references above still hold; its build and review record was 
     "accept recommendation 1, 2 and 3"). The rule, with its accepted code-span limit, is ADR 0017 and ADR 0036
     Decision 2. Closed. Untested: a reading with an unmatched backtick, a reading that starts with a span, and an
     escaped first backtick.
-12. **Stale status text. Fixed** 27 November 2026: F0100:28-30, :221-223, :975-976, :985-986, :1293-1294 and
-    :1559-1560 and design.md:1096 now say generation uses a reference conflict's answer and no other answer (ADR
-    0025:3-6); the sentence "Response acceptance and applicability remain open" at F0100:215 was deleted, since :221-223
-    states it. F0100:117-118 was still true and is unchanged. Closed. design.md:1096 does not name the response-owned
-    passive literals that ADR 0025:5 and F0100:29, :1560 name.
+12. **Stale status text. Fixed** 27 November 2026: F0100's status text (its header list, §3.2, §5.5, §6 and
+    Implementation status) and design.md §32's ADR 0025 row now say generation uses a reference conflict's answer and
+    no other answer (ADR 0025:3-6); the sentence "Response acceptance and applicability remain open" was deleted, since
+    the status text states it. F0100 §3.1 was still true and is unchanged. Closed. design.md §32's row does not name the
+    response-owned passive literals that ADR 0025:5 and F0100's header and Implementation status name.
 13. **Decided (a) 26 November 2026 (user: "item 13 accept a"): conflict groups that share a claim stop the first leg at
     `repair-source`, so no form is raised. Accepted as a valid model limitation and an unmet criterion; no engine
     change. Superseded 27 November 2026 for the repair route by decisions A and T1 below.** In 3 of 3 launches of 26
@@ -1235,7 +1235,7 @@ status line so the references above still hold; its build and review record was 
         alone does not admit a need, ADR 0023:50 removed the review that §12.8.1 relied on, and the code turns the
         variant into a form (`src/actions/clarification/build_specification_clarification_need.zig`).
       - A form that generation raises cannot be resolved. Only a conflict's option choice is applied
-        (`clarification_resolution.zig:3`; F0100:1559-1561), and a rerun that raises the same need ends `blocked`.
+        (`clarification_resolution.zig:3`; F0100 Implementation status), and a rerun that raises the same need ends `blocked`.
       - ADR 0025:252-256 accepts that a regrouped rerun asks again, and does not list design.md §3.3 item 31 (no
         duplicate question) under "Amends".
       - ADR 0036 Decision 7 rejected the first extraction answer in 18 of the 27 runs. Each time the model had filed

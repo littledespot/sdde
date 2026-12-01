@@ -1,5 +1,8 @@
 const std = @import("std");
 pub const specification_filename = "spec.md";
+pub const plan_filename = "plan.md";
+/// The most a later workflow reads of a published specification: 4 MiB, far above any specification the engine renders.
+pub const max_specification_bytes: usize = 4 * 1024 * 1024;
 pub const clarification_directory_name = "clarify";
 pub const clarification_state_filename = "clarifications.json";
 const bootstrap = @import("bootstrap_root_registry.zig");
@@ -15,7 +18,7 @@ pub const FeatureRoots = struct { specs: []const u8, archive: []const u8, workfl
 pub const event_logs_collection = "logs/events";
 /// A feature's prompt log collection, named as `event_logs_collection` is.
 pub const prompt_logs_collection = "logs/prompts";
-pub const Artifact = enum { specification, clarification_forms, clarification_state, event_logs, prompt_logs };
+pub const Artifact = enum { specification, clarification_forms, clarification_state, event_logs, prompt_logs, plan };
 pub const Root = enum { specs, workflows };
 pub const ArtifactPath = struct { root: Root, root_relative: []const u8, project_relative: []const u8 };
 /// A deterministic path projection, not an ownership registry or write grant.
@@ -49,6 +52,7 @@ pub fn resolveFeaturePaths(allocator: std.mem.Allocator, configured: FeatureRoot
         .{ Artifact.clarification_state, Root.workflows, "state/" ++ clarification_state_filename },
         .{ Artifact.event_logs, Root.specs, event_logs_collection },
         .{ Artifact.prompt_logs, Root.specs, prompt_logs_collection },
+        .{ Artifact.plan, Root.specs, plan_filename },
     }) |item| {
         const root = if (item[1] == .specs) configured.specs else configured.workflows;
         const prefix = if (item[1] == .specs) "" else "features/";

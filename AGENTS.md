@@ -39,7 +39,7 @@ through `build.zig` steps; `zig build --help` lists them.
 
 None of these makes a model call. These do, or run the engine, and each run needs
 explicit user approval naming the case or target project: `zig build run`,
-`e2e-spec`, `e2e-call`, `evaluate-spec`, `provider-compatibility`, `baseline`, the
+`e2e-spec`, `e2e-plan`, `e2e-call`, `evaluate-spec`, `provider-compatibility`, `baseline`, the
 matching `scripts/*.sh` launchers and any `zig-out/bin/` binary. Never read, print,
 source, copy or edit `.env.e2e`; the launchers load it.
 

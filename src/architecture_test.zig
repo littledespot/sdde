@@ -441,7 +441,7 @@ fn spellsDefinitionLiteral(source: []const u8) bool {
     return false;
 }
 
-test "production code selects result definitions only through the closed Spec enums" {
+test "production code selects result definitions only through the closed Spec and Plan enums" {
     try std.testing.expect(spellsDefinitionLiteral("const d: DefinitionId = .{ .bytes = \"finding\" };"));
     try std.testing.expect(spellsDefinitionLiteral("x(.{ .definition = .{ .bytes = \"claim\" }, .allowed = ids })"));
     try std.testing.expect(spellsDefinitionLiteral("packets.create(a, body, unit, .initial_generation, .{ .bytes = @tagName(input.purpose) });"));
@@ -464,7 +464,10 @@ test "production code selects result definitions only through the closed Spec en
         @embedFile("domain/model_request_handoff.zig"),
         @embedFile("ports/workflow_operation_registry.zig"),
         @embedFile("ports/model_result_schema_compiler.zig"),
-    }) |generic| try expectAbsent(generic, "specification_result_definitions");
+    }) |generic| {
+        try expectAbsent(generic, "specification_result_definitions");
+        try expectAbsent(generic, "plan_result_definitions");
+    }
 
     const io = std.testing.io;
     const allocator = std.testing.allocator;
@@ -475,8 +478,8 @@ test "production code selects result definitions only through the closed Spec en
         defer walker.deinit();
         while (try walker.next(io)) |entry| {
             if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig")) continue;
-            // The owner of the closed enums is the one place a definition is built from a tag.
-            if (std.mem.eql(u8, entry.basename, "specification_result_definitions.zig")) continue;
+            // The owner of each workflow's closed enums is the one place its definitions are built from a tag.
+            if (std.mem.eql(u8, entry.basename, "specification_result_definitions.zig") or std.mem.eql(u8, entry.basename, "plan_result_definitions.zig")) continue;
             const source = try entry.dir.readFileAlloc(io, entry.basename, allocator, .limited(4 * 1024 * 1024));
             defer allocator.free(source);
             try std.testing.expect(!spellsDefinitionLiteral(source));
@@ -2616,6 +2619,33 @@ test "the prepare-inputs stage action obeys ADR 0031's stage rules" {
     try std.testing.expectEqual(@as(usize, 6), contract.produces.len);
 }
 
+test "the prepare-plan-inputs stage action obeys ADR 0031's stage rules" {
+    const stage = @embedFile("actions/plan/prepare_plan_inputs.zig");
+    try std.testing.expectEqual(@as(?StageViolation, null), stageViolation(stage));
+    try expectAllowedActionImports(stage);
+    try expectSingleActionContract(stage);
+    const pipeline = @import("domain/pipeline.zig");
+    const contract = @import("actions/plan/prepare_plan_inputs.zig").Action.contract;
+    try std.testing.expectEqual(.filesystem_read, contract.side_effect);
+    try std.testing.expectEqual(pipeline.NodeKind.action, contract.kind);
+    try std.testing.expectEqual(@import("domain/workflow_retry.zig").Role.none, contract.repair_role);
+    try std.testing.expectEqual(pipeline.RunnerAccountingCapability.none, contract.runner_accounting);
+    // Its binding reads the feature and its inputs through the narrow ports, with no model, output or toolchain capability.
+    const inputs = comptime @import("application/workflow_operation_binding.zig").inspect(@import("application/plan_workflow.zig").PrepareInputs, &.{});
+    try std.testing.expect(inputs.valid and inputs.has(.feature_read) and inputs.has(.feature_input_read));
+    try std.testing.expect(!inputs.has(.model_provider) and !inputs.has(.feature_output_write) and !inputs.has(.toolchain_read) and !inputs.has(.reference_read));
+    try std.testing.expect(@FieldType(@import("ports/feature_input_source.zig").SpecificationCapturer, "capability") == ?*const @import("domain/bootstrap_root_registry.zig").FeatureInputReadCapability);
+    // The stage reads only the invocation, replaces and invalidates nothing, and produces only its own edge keys. It reads
+    // no reference and no clarification state as authority: neither a reference key nor a clarification-input key
+    // other than the raw capture the writer rechecks.
+    try std.testing.expectEqualSlices(pipeline.DataKey, &.{.plan_invocation}, contract.requires);
+    try std.testing.expectEqual(@as(usize, 0), contract.optional.len + contract.replaces.len + contract.invalidates.len);
+    try std.testing.expectEqualSlices(pipeline.DataKey, &.{ .feature_directory, .feature_artifact_paths, .raw_clarification_inputs, .plan_inputs }, contract.produces);
+    try expectAbsent(stage, "reference_selector");
+    try expectAbsent(stage, "reference_port");
+    try expectAbsent(stage, "clarification_input_parser");
+}
+
 test "a stage rejects a step that takes two ports under this stage's port aliases" {
     const clean_head = "pub const Action = struct {\n    pub fn execute(self: Action, runtime: pipeline.NodeRuntime) void {\n        step(self.source, runtime);\n    }\n};\npub const steps = struct {\n";
     try std.testing.expectEqual(@as(?StageViolation, .internal_step_takes_two_ports), stageViolation(clean_head ++ "    pub fn two(a: feature_port.Inspector, b: state_port.Capturer) void {}\n};\n"));
@@ -4065,7 +4095,46 @@ test "principle root access stays in its narrow source adapter and shares physic
     }
 }
 
-test "the principle context reaches a request only through the records request builder" {
+/// The two request builders that place the principle context into a request: Spec's records request and the plan's
+/// request (the plan reads the project's principles, fixes/PLAN01.md PD4).
+fn principleRequestBuilder(path: []const u8) bool {
+    return std.mem.eql(u8, path, "actions/specification/build_specification_model_input.zig") or std.mem.eql(u8, path, "domain/plan_request.zig");
+}
+
+test "the feature-selection steps two stages share are imported by those stages alone and each takes one port at most" {
+    const io = std.testing.io;
+    const owner = "domain/feature_selection_steps.zig";
+    var sources = try std.Io.Dir.cwd().openDir(io, "src", .{ .iterate = true });
+    defer sources.close(io);
+    var walker = try sources.walk(std.testing.allocator);
+    defer walker.deinit();
+    var importers: usize = 0;
+    while (try walker.next(io)) |entry| {
+        if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig") or
+            std.mem.endsWith(u8, entry.basename, "_test.zig") or std.mem.startsWith(u8, entry.path, "test_fixtures/") or
+            std.mem.eql(u8, entry.path, owner) or std.mem.eql(u8, entry.path, "architecture_test.zig")) continue;
+        const source = try entry.dir.readFileAlloc(io, entry.basename, std.testing.allocator, .limited(1024 * 1024));
+        defer std.testing.allocator.free(source);
+        if (std.mem.indexOf(u8, source, "feature_selection_steps.zig") == null) continue;
+        try std.testing.expect(std.mem.eql(u8, entry.path, "actions/specify/prepare_inputs.zig") or std.mem.eql(u8, entry.path, "actions/plan/prepare_plan_inputs.zig"));
+        importers += 1;
+    }
+    try std.testing.expectEqual(@as(usize, 2), importers);
+    // Each shared step is one typed function that takes only the port it reaches.
+    const steps = @embedFile("domain/feature_selection_steps.zig");
+    try expectAbsent(steps, "std.Io");
+    var lines = std.mem.splitScalar(u8, steps, '\n');
+    while (lines.next()) |line| {
+        if (!std.mem.startsWith(u8, line, "pub fn ")) continue;
+        // The parameters, not the error set that follows them, which may name a port module's errors.
+        const signature = line[0 .. std.mem.indexOf(u8, line, ") ") orelse line.len];
+        try std.testing.expect(std.mem.count(u8, signature, "_port.") <= 1);
+    }
+}
+
+test "the principle context reaches a request only through the records and plan request builders" {
+    try std.testing.expect(principleRequestBuilder("domain/plan_request.zig"));
+    try std.testing.expect(!principleRequestBuilder("domain/scenario_request.zig"));
     const io = std.testing.io;
     var sources = try std.Io.Dir.cwd().openDir(io, "src", .{ .iterate = true });
     defer sources.close(io);
@@ -4079,13 +4148,13 @@ test "the principle context reaches a request only through the records request b
         const source = try entry.dir.readFileAlloc(io, entry.basename, std.testing.allocator, .limited(1024 * 1024));
         defer std.testing.allocator.free(source);
         if (std.mem.indexOf(u8, source, "specification_principles.zig") != null) {
-            try std.testing.expectEqualStrings("actions/specification/build_specification_model_input.zig", entry.path);
+            try std.testing.expect(principleRequestBuilder(entry.path));
             importers += 1;
         }
         // No other producer places a `principles` part into a request.
         try expectAbsent(source, "\"principles\", ");
     }
-    try std.testing.expectEqual(@as(usize, 1), importers);
+    try std.testing.expectEqual(@as(usize, 2), importers);
 }
 
 test "every binding failure cause is closed, declared once in its owner area and returned by production code" {

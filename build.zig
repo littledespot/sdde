@@ -405,12 +405,18 @@ fn define(b: *std.Build) Graph {
     const launcher_tests = b.addSystemCommand(&.{"sh"});
     launcher_tests.addFileArg(b.path("test/harness/integration/launcher_test.sh"));
     launcher_tests.addFileArg(b.path("scripts/e2e-spec.sh"));
+    launcher_tests.addArg("e2e-spec");
+    const plan_launcher_tests = b.addSystemCommand(&.{"sh"});
+    plan_launcher_tests.addFileArg(b.path("test/harness/integration/launcher_test.sh"));
+    plan_launcher_tests.addFileArg(b.path("scripts/e2e-plan.sh"));
+    plan_launcher_tests.addArg("e2e-plan");
     const integration_script_tests = b.addSystemCommand(&.{"sh"});
     integration_script_tests.addFileArg(b.path("test/harness/integration/integration_script_test.sh"));
     integration_script_tests.addFileArg(b.path("scripts/test-integration.sh"));
     const integration_step = b.step("test-integration", "Run offline workflow, harness and launcher integration tests");
     integration_step.dependOn(&run_integration_tests.step);
     integration_step.dependOn(&launcher_tests.step);
+    integration_step.dependOn(&plan_launcher_tests.step);
     integration_step.dependOn(&integration_script_tests.step);
     const compatibility_launcher_tests = b.addSystemCommand(&.{"sh"});
     compatibility_launcher_tests.addFileArg(b.path("test/harness/integration/compatibility_launcher_test.sh"));
@@ -465,6 +471,45 @@ fn define(b: *std.Build) Graph {
     e2e_extra_case.expectStdErrEqual("Select exactly one E2E case with --case; use --help.\n");
     e2e_smoke.dependOn(&e2e_extra_case.step);
     test_step.dependOn(e2e_smoke);
+
+    // The Plan E2E command shares the Spec one's harness modules and is as manual: no automated step depends on it.
+    const e2e_plan_module = b.createModule(.{
+        .root_source_file = b.path("e2e_plan.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "bounded_yaml_syntax", .module = bounded_yaml_syntax_module },
+            .{ .name = "unicode_normalization", .module = unicode_module },
+        },
+    });
+    e2e_plan_module.addAnonymousImport("build_provenance", .{ .root_source_file = provenance_file });
+    const e2e_plan_executable = b.addExecutable(.{ .name = "sdde-e2e-plan", .root_module = e2e_plan_module });
+    const run_e2e_plan = b.addRunArtifact(e2e_plan_executable);
+    run_e2e_plan.has_side_effects = true;
+    if (b.args) |args| run_e2e_plan.addArgs(args);
+    b.step("e2e-plan", "Manually plan one selected case's published specification and capture the plan").dependOn(&run_e2e_plan.step);
+    b.step("build-e2e-plan-harness", "Build the live Plan E2E harness without an API call").dependOn(&e2e_plan_executable.step);
+    const e2e_plan_offline = offlineExecutable(b, e2e_plan_executable);
+    const e2e_plan_binary = e2e_directory.addCopyFile(e2e_plan_offline.getEmittedBin(), e2e_plan_offline.out_filename);
+    const e2e_plan_help = std.Build.Step.Run.create(b, "run standalone Plan E2E help without development assets or credentials");
+    e2e_plan_help.addFileArg(e2e_plan_binary);
+    e2e_plan_help.addArg("--help");
+    e2e_plan_help.setCwd(e2e_directory.getDirectory());
+    e2e_plan_help.clearEnvironment();
+    e2e_plan_help.expectExitCode(0);
+    e2e_plan_help.expectStdErrEqual("");
+    const e2e_plan_denied = std.Build.Step.Run.create(b, "reject standalone Plan E2E invocation without explicit case selection");
+    e2e_plan_denied.addFileArg(e2e_plan_binary);
+    e2e_plan_denied.setCwd(e2e_directory.getDirectory());
+    e2e_plan_denied.clearEnvironment();
+    e2e_plan_denied.expectExitCode(1);
+    e2e_plan_denied.expectStdOutEqual("");
+    e2e_plan_denied.expectStdErrEqual("Select exactly one E2E case with --case; use --help.\n");
+    const e2e_plan_smoke = b.step("smoke-e2e-plan-harness", "Test standalone Plan E2E startup without API calls");
+    e2e_plan_smoke.dependOn(&e2e_plan_executable.step);
+    e2e_plan_smoke.dependOn(&e2e_plan_help.step);
+    e2e_plan_smoke.dependOn(&e2e_plan_denied.step);
+    test_step.dependOn(e2e_plan_smoke);
     const compatibility_directory = b.addTempFiles();
     const compatibility_offline = offlineExecutable(b, compatibility_executable);
     const compatibility_binary = compatibility_directory.addCopyFile(compatibility_offline.getEmittedBin(), compatibility_offline.out_filename);
@@ -935,6 +980,7 @@ fn define(b: *std.Build) Graph {
     lint_command.addFileArg(b.path("adjudicate.zig"));
     lint_command.addFileArg(b.path("e2e_measures.zig"));
     lint_command.addFileArg(b.path("e2e.zig"));
+    lint_command.addFileArg(b.path("e2e_plan.zig"));
     lint_command.addFileArg(b.path("e2e_call.zig"));
     lint_command.addFileArg(b.path("exact_value_replay.zig"));
     lint_command.addFileArg(b.path("provider_compatibility.zig"));
@@ -964,7 +1010,7 @@ fn define(b: *std.Build) Graph {
             std.mem.eql(u8, name, "smoke") or std.mem.startsWith(u8, name, "test-") or
             std.mem.startsWith(u8, name, "smoke-"))
         {
-            @import("build/live_step_isolation.zig").check(b.allocator, &entry.step, &.{ &run_e2e.step, &run_evaluator.step, &run_call.step, &run_compatibility.step, &run_baseline.step }) catch |err|
+            @import("build/live_step_isolation.zig").check(b.allocator, &entry.step, &.{ &run_e2e.step, &run_e2e_plan.step, &run_evaluator.step, &run_call.step, &run_compatibility.step, &run_baseline.step }) catch |err|
                 std.debug.panic("automated step {s} violates manual-only model execution: {s}", .{ name, @errorName(err) });
         }
     }

@@ -741,6 +741,71 @@ pub const Trace = struct {
         report.repairs = try self.repairs.finish(a, report.repairs);
     }
 
+    /// What a finished invocation left, as far as the harness can see it.
+    pub const Ended = struct { outcome: workflow.OutcomeTag, publication: @import("oracle.zig").Publication };
+    pub const Concluded = union(enum) { stopped, ended: Ended };
+
+    /// Projects the finished invocation into `report`: its terminal step and rejection, the model calls, the runner's
+    /// observations and the evidence this trace captured, and the publication the engine confirmed. `stopped` means the
+    /// report already names why no outcome can be judged. A workflow that ends without a published output leaves
+    /// `publication` unobserved.
+    pub fn conclude(self: *Trace, allocator: std.mem.Allocator, report: *c.Report, result: @import("../../../src/domain/run_outcome.zig").Outcome, whole_workflow: bool) !Concluded {
+        if (self.failure != null or result.executionStatus() != .ok) {
+            if (self.last_step) |last| report.terminal_step = try allocator.dupe(u8, last.bytes);
+            if (result == .execution_rejected) report.terminal_rejection = c.TerminalRejection.fromNative(result.execution_rejected);
+        }
+        if (self.calls != 0) {
+            report.last_model_call = self.calls;
+            if (self.call_records.items.len == self.calls and self.call_records.items[self.calls - 1].output == .available)
+                report.last_model_output = try evidence.Store.path(allocator, .generation, self.calls, .model_output);
+        }
+        if (self.failure) |failure| {
+            report.status = .harness_error;
+            report.evidence_error = @errorName(failure);
+        }
+        report.workflow_outcome = result.executionStatus();
+        switch (result) {
+            .execution => |outcome| if (outcome == .failed) {
+                report.diagnostic = @tagName(outcome);
+            },
+            .execution_rejected => |reason| {
+                report.diagnostic = reason.diagnostic();
+                if (reason == .retry_limit) report.retry_error = try reason.retry_limit.describe(allocator);
+            },
+            .bootstrap_failed => |reason| {
+                report.status = .bootstrap_failed;
+                report.diagnostic = @tagName(reason);
+                return .stopped;
+            },
+            .invocation_invalid => {
+                report.status = .input_invalid;
+                report.diagnostic = "INVALID_WORKFLOW_INVOCATION";
+                return .stopped;
+            },
+        }
+        const outcome = report.workflow_outcome orelse {
+            report.status = .workflow_failed;
+            return .stopped;
+        };
+        var publication: @import("oracle.zig").Publication = .not_observed;
+        if (self.invocation.pipeline_runner) |*runner| {
+            if (outcome == .needs_user) report.clarifications = try @import("../../../src/application/workflow_clarification_report.zig").capture(allocator, &.{ .slots = runner.envelope.slots });
+            try @import("observation.zig").capture(allocator, runner, report);
+            // Right after the capture, so no later failure leaves a report with only each candidate's last merge.
+            try self.projectRepairs(allocator, report);
+            try self.last_rejection.project(allocator, self.calls, report);
+            try self.correlate(allocator, report);
+            try self.progress.project(allocator, report);
+            try self.projectAdmission(allocator, report);
+            if (whole_workflow and runner.envelope.slots[@intFromEnum(@import("../../../src/domain/pipeline.zig").DataKey.published_workflow_output)] != null) {
+                const published = try values.read(&.{ .slots = runner.envelope.slots }, @import("../../../src/application/workflow_output_binding.zig").published_schema, bool);
+                if (published.*) publication = .{ .confirmed = try values.read(&.{ .slots = runner.envelope.slots }, @import("../../../src/application/workflow_output_binding.zig").prepared_schema, @import("../../../src/domain/workflow_output.zig").Prepared) };
+            }
+        }
+        if (self.failure != null) return error.EvidenceCaptureFailed;
+        return .{ .ended = .{ .outcome = outcome, .publication = publication } };
+    }
+
     pub fn projectAdmission(self: *Trace, a: std.mem.Allocator, report: *c.Report) !void {
         if (self.physical_sends > self.call_records.items.len) return error.MissingRequestEvidence;
         const exchanges = try a.alloc(admission.Exchange, self.physical_sends);

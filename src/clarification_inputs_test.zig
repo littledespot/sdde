@@ -433,6 +433,74 @@ test "a directory entry's name is a form's, form-shaped, or another file's" {
     for ([_][]const u8{ "notes.txt", ".DS_Store", "S1.md", "S001.md", "S01.md.bak", "S01.txt", "S01.py", "X01.md", "S0a.md", "Sa1.md", "S01md", "" }) |name| try std.testing.expect(c.Id.classifyName(name) == .other);
 }
 
+test "a form is read as text with the one status it requests and the text after its front matter" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    const record = fixture.record("S01");
+    const binding: forms.Binding = .{ .state_ordinal = 2, .state_revision = 3, .record_revision = 4, .status = .open };
+    // Each status the engine renders is read as it is requested, and the text begins with the form's heading.
+    for ([_]c.RequestedStatus{ .open, .closed, .cancel }) |status| {
+        const reading = forms.read(try forms.render(allocator, record, binding, status, "Approved Café theme.")).?.form;
+        try std.testing.expectEqual(status, reading.status);
+        try std.testing.expect(std.mem.startsWith(u8, reading.text, "# "));
+        try std.testing.expect(std.mem.endsWith(u8, reading.text, "Approved Café theme.\n<!-- sdd:answer:end -->"));
+    }
+    // The audit view of a record the engine resolved is the other file the engine writes there: it requests no status.
+    var resolved = record;
+    resolved.status = .resolved_by_authority;
+    resolved.authority_resolution = "Dropped by an applied answer.";
+    const audit = try forms.renderAuthorityAudit(allocator, resolved, fixture.state(&.{resolved}));
+    try std.testing.expect(forms.read(audit).? == .authority_audit);
+    // It is read as an audit view only whole: with a requested status, with the form schema beside its own, or without its
+    // resolved status, it is none, and an audit schema swapped for the form's leaves a form with no status.
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, audit, "engineStatus: resolved_by_authority\n", "engineStatus: resolved_by_authority\nrequestedStatus: open\n")) == null);
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, audit, "schemaVersion: clarification-audit/v1\n", "schemaVersion: clarification-audit/v1\nschemaVersion: clarification-form/v1\n")) == null);
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, audit, "engineStatus: resolved_by_authority\n", "")) == null);
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, audit, "clarification-audit/v1", "clarification-form/v1")) == null);
+    // A file that is not read as one form is read as none: a second status, an unknown one, no form schema, front matter
+    // that never ends, and no front matter at all.
+    const closed = try forms.render(allocator, record, binding, .closed, "Approved.");
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, closed, "requestedStatus: closed\n", "requestedStatus: closed\nrequestedStatus: open\n")) == null);
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, closed, "requestedStatus: closed", "requestedStatus: finished")) == null);
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, closed, "clarification-form/v1", "clarification-form/v2")) == null);
+    try std.testing.expect(forms.read(try std.mem.replaceOwned(u8, allocator, closed, "\n---\n\n# ", "\n\n# ")) == null);
+    try std.testing.expect(forms.read("captured form") == null);
+}
+
+test "a rendered form's question, options and answer are read back without the engine's own text" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    const binding: forms.Binding = .{ .state_ordinal = 2, .state_revision = 3, .record_revision = 4, .status = .open };
+    var choosing = fixture.record("S01");
+    choosing.answer_schema = .{ .select_one = &.{ .{ .key = "a", .label = "First" }, .{ .key = "b", .label = "Second" } } };
+    const chosen = forms.answered(forms.read(try forms.render(allocator, choosing, binding, .closed, "b")).?.form.text).?;
+    try std.testing.expectEqualStrings(choosing.question, chosen.question);
+    try std.testing.expectEqualStrings("- a: First\n- b: Second", chosen.options);
+    try std.testing.expectEqualStrings("b", chosen.answer);
+    // A free-text answer offers no options, and the answer is read as the parser reads it, trimmed.
+    const free = forms.answered(forms.read(try forms.render(allocator, fixture.record("S01"), binding, .closed, "\nApproved Café theme.\n")).?.form.text).?;
+    try std.testing.expectEqualStrings("", free.options);
+    try std.testing.expectEqualStrings("Approved Café theme.", free.answer);
+    // A multi-paragraph question and a select_many answer are read whole.
+    var many = fixture.record("S01");
+    many.question = "First paragraph.\n\nSecond paragraph.";
+    many.answer_schema = .{ .select_many = .{ .minimum = 1, .maximum = 2, .options = &.{ .{ .key = "a", .label = "First" }, .{ .key = "b", .label = "Second" } } } };
+    const together = forms.answered(forms.read(try forms.render(allocator, many, binding, .closed, "a\nb")).?.form.text).?;
+    try std.testing.expectEqualStrings(many.question, together.question);
+    try std.testing.expectEqualStrings("a\nb", together.answer);
+    // An answer region that is not one marked region that ends the form, or that holds no answer, is read as none, as the
+    // parser would reject it.
+    const closed_text = forms.read(try forms.render(allocator, choosing, binding, .closed, "b")).?.form.text;
+    try std.testing.expect(forms.answered(try std.mem.replaceOwned(u8, allocator, closed_text, "b\n<!-- sdd:answer:end -->", "b\n<!-- sdd:answer:end -->\nsecond\n<!-- sdd:answer:end -->")) == null);
+    try std.testing.expect(forms.answered(try std.mem.concat(allocator, u8, &.{ closed_text, "\ntrailing text" })) == null);
+    try std.testing.expect(forms.answered(forms.read(try forms.render(allocator, choosing, binding, .closed, "")).?.form.text) == null);
+    // Without its answer region, or its question, a form is read as none.
+    try std.testing.expect(forms.answered("# S01\n\n## Question (engine-owned)\n\nWhich?") == null);
+    try std.testing.expect(forms.answered(try std.mem.replaceOwned(u8, allocator, forms.read(try forms.render(allocator, choosing, binding, .closed, "b")).?.form.text, "## Question (engine-owned)", "## Q")) == null);
+}
+
 test "a form holds no submission only when it is verifiably open with no deferral" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -449,6 +517,8 @@ test "a form holds no submission only when it is verifiably open with no deferra
     try std.testing.expectEqual(forms.Holding.submission, forms.holding("captured form"));
     try std.testing.expectEqual(forms.Holding.submission, forms.holding("\xff"));
     const open_empty = try forms.render(allocator, record, binding, .open, "");
+    // A status that names none of the statuses is no open request.
+    try std.testing.expectEqual(forms.Holding.submission, forms.holding(try std.mem.replaceOwned(u8, allocator, open_empty, "requestedStatus: open", "requestedStatus: finished")));
     const closed_after_open = try std.mem.replaceOwned(u8, allocator, open_empty, "engineStatus: open\n", "engineStatus: open\nrequestedStatus: closed\n");
     try std.testing.expectEqual(forms.Holding.submission, forms.holding(closed_after_open));
     // The parser reads the answer trimmed, so a deferral after blank lines is still a deferral; a form that is not

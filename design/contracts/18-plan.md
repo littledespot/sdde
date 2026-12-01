@@ -5,6 +5,14 @@ Part of the [proposed design](../design.md#18-plan-stage-design), as amended by 
 
 ### 18.1 Inputs and preconditions
 
+> **First slice ([ADR 0049](../decisions/0049-plan-first-slice.md)).** The built Plan workflow
+> takes `--feature` and nothing else. It reads the published `spec.md` and the Spec
+> clarification forms, and gates on a `spec.md` that parses with every record identified and no
+> open form. It reads no reference, no `reference-context.md` and no `clarifications.json` for any
+> decision, and it compares `spec.md` with no stored specification. The stage gate below, the
+> authority, edit and ledger clauses of this section and §18.2, and the review and state clauses
+> after them describe the full Plan and are not built.
+
 The selected `plan` workflow receives the explicit feature directory through
 its YAML-named invocation contract and validated run context (ADR 0010).
 `tasks` and `implement` use the same directory-based selection. No workflow

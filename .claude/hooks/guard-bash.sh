@@ -82,9 +82,9 @@ esac
 # Steps and launchers that can make billed model calls, and execution of the
 # engine or harness binaries against a project. A step counts wherever a
 # `zig build` invocation names it, quoted or not.
-live_step='(run|e2e-spec|e2e-call|evaluate-spec|provider-compatibility|baseline)'
+live_step='(run|e2e-spec|e2e-plan|e2e-call|evaluate-spec|provider-compatibility|baseline)'
 if matches "zig[[:space:]]+build([[:space:]]+[^[:space:];&|]+)*[[:space:]]+[\"']?${live_step}([^[:alnum:]_-]|\$)" ||
-    matches 'scripts/(e2e-spec|e2e-call|provider-compatibility|baseline)\.sh' ||
+    matches 'scripts/(e2e-spec|e2e-plan|e2e-call|provider-compatibility|baseline)\.sh' ||
     matches 'zig-out/bin/[^[:space:]/]+' ||
     matches '(^|[;&|(])[[:space:]]*sdde([[:space:]]|$)'; then
     decide ask "This command can make billed live model calls or execute the engine against a project. AGENTS.md requires explicit user approval for each such run, naming the case or target project and workflow."

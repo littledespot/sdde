@@ -820,12 +820,14 @@ What each engine-track item means for Plan; its status is its owner's.
       `:35`, `:91`). The Then now states loan-renewal's AC-001 result, and BR-001 the source's own
       plural (line 10), which AC-004 and the story already use.
 
-    **Residual defects.** The hello-world input still holds two defects that
+    **Accepted residuals, 1 December 2026** (user: "accept the hello-world residuals"). The
+    hello-world input keeps two minor defects that
     `evaluations/e2e/2026-11-29T22-56-54Z-7063de0125ba610de380c83c5c7fffd6/evaluation.json`
     filed on identical text, and the source run's own evaluation did not: AC-002's Then restates
     its When (`ambiguity`; source line 5 states no observable outcome, so a fix would invent
-    one), and each criterion joins as "**When** The application is started." (`rendering_artefact`).
-    Until the user rules on them, that input doesn't meet this decision's "no defect" bar.
+    one), and each criterion joins as "**When** The application is started."
+    (`rendering_artefact`). The user accepted both, so the input stands as stored; a Plan
+    evaluation doesn't count them as defects of Plan's input.
   - **Recommended bar:** Plan's rubrics carry R8's, an 80% aggregate and 3/4 on each critical
     criterion (acceptance.md:9-13), with the adjudication classes below as the critical
     criteria. The bar is the user's to approve, as R8's was, and a rubric without a threshold
@@ -1053,3 +1055,29 @@ each decision names what it amends.
 It keeps the entry gate, discovery, repository facts, typed paths, coverage, rendering, typed
 blocks for gaps and whole-workflow validation. Whether those decide output quality is Phase 9's
 to show.
+
+**Thin slice built ahead of the phases (offline only; no live run, ADR 0034's gate not declared).**
+The user directed it: `plan-generation --feature F` reads the published `spec.md` and the closed
+`clarify/SNN.md` forms, gates them, makes one `request-model` step, renders `plan.md` and publishes
+it through the generic output writer. It stands in for Phases 1, 4 and 6 only as far as that path
+needs; it has no Plan state document, no discovery or repository facts, no policy descriptors, no
+model review, no approval and no `plan_review_pending`, so nothing here is staleness-checked after
+publication (only the writer's recheck before it writes).
+
+- **Owners:** the invocation `plan_invocation.zig`; the inputs stage action
+  `actions/plan/prepare_plan_inputs.zig` (its feature-selection steps are shared with Spec's
+  through `feature_selection_steps.zig`) and its gate `plan_inputs.zig`; the request packet
+  `plan_request.zig`; admission and rendering `plan.zig`; the model-facing assets
+  `design/workflows/plan/`; the profile `core.plan-output@1`.
+- **Contract:** [ADR 0049](../design/decisions/0049-plan-first-slice.md) (Accepted) records the
+  slice's decisions: the form reading, what blocks and what fails, the coverage kinds, the
+  writer's recheck, shared steps and the principle carrier. Its actions are in §13.2 and §13.5
+  of the catalogue.
+- **Shown offline:** a request projection taken before the slice equals one taken after (the Spec
+  guard), and a scripted run through the production composition publishes `plan.md` for each
+  stored input. An invalid answer ends `invalid` with nothing written; an open form, a missing
+  `spec.md` and an unparsable one end `blocked` with no model call.
+- **Not written or built:** Plan rubrics, a Plan adjudication record, run measures and Plan
+  support in `/evaluate-e2e` (PD17, Phase 8). The Plan E2E case, report, oracle and launcher are
+  built ([e2e.md](../design/harness/e2e.md#live-plan-e2e-test)) and have run offline only; no
+  live Plan run has been made. Nothing here says anything about output quality.

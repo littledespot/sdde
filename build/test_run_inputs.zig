@@ -23,7 +23,7 @@ pub const ignored = [_][]const u8{
 /// Live harness output roots. Only the live launchers write them, and tests use
 /// the explicit locations above or their own temporary directories. They hold
 /// gigabytes of retained evidence, so they're not hashed.
-pub const live_output_roots = [_][]const u8{ "zig-out/e2e-spec", "zig-out/provider-compatibility", "zig-out/baseline", "zig-out/e2e-call" };
+pub const live_output_roots = [_][]const u8{ "zig-out/e2e-spec", "zig-out/e2e-plan", "zig-out/provider-compatibility", "zig-out/baseline", "zig-out/e2e-call" };
 
 /// Literals that name an ignored path without reading the repository's copy of it:
 /// path-classification and argument-parsing cases, and a write into a temporary

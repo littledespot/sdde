@@ -31,6 +31,10 @@ test {
     _ = @import("domain/ledger_revision.zig");
     _ = @import("domain/ledger_owner.zig");
     _ = @import("domain/clarification_form_rejection.zig");
+    _ = @import("domain/plan.zig");
+    _ = @import("domain/plan_invocation.zig");
+    _ = @import("domain/plan_inputs.zig");
+    _ = @import("domain/plan_request.zig");
     _ = @import("provider_conformance_test.zig");
     _ = @import("model_log_redaction_test.zig");
     _ = @import("model_exchange_capture_test.zig");
@@ -78,6 +82,8 @@ test {
     _ = @import("repair_routes_test.zig");
     _ = @import("binding_failure_cause_test.zig");
     _ = @import("specification_result_definitions_test.zig");
+    _ = @import("plan_inputs_stage_test.zig");
+    _ = @import("plan_result_definitions_test.zig");
     _ = @import("bootstrap_root_registry_test.zig");
     _ = @import("runtime_tests.zig");
 }

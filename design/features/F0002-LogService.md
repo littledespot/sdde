@@ -358,20 +358,13 @@ Logging's own routines are not recursively observed.
 
 ### 6.3 Fixed-header pipe-delimited format
 
-- `feature-log/v2` uses a deterministic fixed-header pipe-delimited format to avoid
-  repeating field names in every record.
-- The initial F0002 implementation embeds exactly two schemas as compiler constants:
-  `event-columns/v3` and `prompt-columns/v3`.
-- It does not generate columns from the event registry or read headings/schema IDs from
-  configuration, workflow files, persisted data, or plugins.
-- The first row of each segment is exactly one matching stream-specific column heading.
-- The second row is one `segment_header` control row under that heading.
-- It binds the schema, stream, policy/binding, column-schema, segment, and creation
-  facts.
-- Zero or more event or prompt rows follow; a normally closed segment ends with one
-  `segment_trailer` control row, and an active tail has none.
-- Control rows are storage metadata, not logs: their event-only cells, including
-  `workflow_shortcode` and `level`, are `\N`.
+`feature-log/v2` uses a fixed-header pipe-delimited format so records do not repeat field
+names. [§26.5](../contracts/26-security.md#265-secrets-and-logging) owns its rules: the
+column-heading row, the `segment_header` and `segment_trailer` control rows, the closed
+`record_kind` variants, the two compiler-constant schemas, the reserved `\N` absence cell, the
+cell-count rule, the canonical dialect and escaping, and pre-release heading rejection. This
+section holds the schemas' exact headings, the prompt-column values and each prompt fragment's
+row.
 
 The hard-coded headings are:
 
@@ -409,8 +402,8 @@ record_kind|schema_version|stream|column_schema_id|log_policy_id|feature_log_bin
   directions and every body class. A typed body variant and fragment identity distinguish
   complete `provider_body` bytes, incomplete `partial_provider_body` prefixes and
   engine-authored `transport_outcome` diagnostics.
-- `content` is a bounded fragment of the complete sanitized body and uses the escaping
-  below. Valid UTF-8 retains its exact redacted text; invalid UTF-8 uses complete base64
+- `content` is a bounded fragment of the complete sanitized body and uses §26.5's
+  escaping. Valid UTF-8 retains its exact redacted text; invalid UTF-8 uses complete base64
   with encoding identified in the fragment ID. Complete-body records have `truncated=false`.
 - Request/response metadata is represented by event-stream model events and is not
   duplicated.
@@ -419,29 +412,7 @@ record_kind|schema_version|stream|column_schema_id|log_policy_id|feature_log_bin
 - Metadata/evidence vectors have no JSON, list delimiter, nested row or other composite-cell
   grammar. Sanitized body text may itself contain JSON without becoming a new cell type.
 
-`record_kind` is one of `segment_header`, `event`, `prompt`, or
-`segment_trailer`. Adding or reordering a column is an implementation contract
-change. During this pre-release proof of concept that contract is edited in
-place and old headings are rejected rather than migrated.
-
-- Every control/event/prompt row has exactly the same cell count and order as its
-  segment heading.
-- Required cells cannot be absent; an absent optional value uses the reserved `\N` cell,
-  while an empty string remains empty.
-- The canonical dialect is UTF-8 without BOM, uses ASCII `|` as its delimiter, is
-  unquoted, and has one LF per physical row.
-- Within a value, encode backslash first as `\\`, pipe as `\|`, CR as `\r`, and LF as
-  `\n`, so one logical record is always one physical row.
-- Because literal backslashes are escaped first, literal content cannot alias the
-  reserved absent value.
-- A decoder scans left to right, treats only an unescaped `|` as a cell boundary, checks
-  the complete encoded cell for the reserved `\N`, and then decodes only `\\`, `\|`,
-  `\r`, and `\n`.
-- An unknown or dangling escape fails closed.
-- For example, the value `plan|audit` is written as `plan\|audit` in one cell.
-- Repeated, missing, reordered, duplicate, or unknown headings and extra or missing row
-  cells fail closed, as do locale-dependent formatting, optional whitespace, an alternate
-  delimiter, comments and multiline rows.
+Under §26.5's escaping, the value `plan|audit` is written as `plan\|audit` in one cell.
 
 For example, the registered `task.started` event at `info` can produce this
 segment:

@@ -32,7 +32,7 @@ catalogue. To run one live case from the repository root:
 
 ### Launcher behavior
 
-These rules apply to every live harness command below (`e2e-spec`, `e2e-call` and
+These rules apply to every live harness command (`e2e-spec`, `e2e-plan`, `e2e-call` and
 `provider-compatibility`) and to its `scripts/*.sh` launcher.
 
 - A live invocation makes billed API calls; there is no mock mode. Each needs its own
@@ -797,3 +797,33 @@ request-projection freezes, not by a live run.
   diagnostic, not a verification dependency, workflow publication test or rubric-quality
   measurement; `evaluate-spec --live` grades a supplied file and does not establish
   engine generation.
+
+## Live Plan E2E test
+
+`./scripts/e2e-plan.sh --case <plan.case.json>` (or `zig build e2e-plan -- --case <path>`) runs
+the Plan workflow ([ADR 0049](../decisions/0049-plan-first-slice.md)) once, live, over a project
+that holds a published specification. It is a live step under the
+[launcher rules](#launcher-behavior): each run needs its own explicit user approval, and the
+`/live-e2e` skill, which runs Spec cases, doesn't cover it.
+
+- **Case.** A [`plan-e2e-case/v1`](../../test/harness/e2e/plan_case.zig) names the feature, the
+  configuration, the directories to create and the files to copy, as a Spec case does. The files
+  install the Plan definition and its resources, the principles, and the feature's `spec.md` and
+  any `clarify/` forms under the specs root. The stored cases
+  ([greeting](../../test/e2e/wf-001-hello-world/node-vitest/plan.case.json),
+  [loan renewal](../../test/e2e/wf-002-loan-renewal/plan.case.json) and
+  [conflict](../../test/e2e/wf-003-loan-renewal-conflict/plan.case.json)) start from the corrected
+  specifications stored beside each Spec case. A case names no reference, rubric or answer, and
+  its project may not seed `plan.md` or the workflow state.
+- **Run.** The harness shares the Spec harness's run directory, evidence store, trace, cost policy
+  and key handling. The engine runs through the production composition with
+  `plan-generation --feature <feature>`. One UTC-dated run is retained under `zig-out/e2e-plan`.
+- **Oracle.** A run that ends `ok` is `generated` only when `plan.md` is on disk exactly as the
+  engine confirmed it published. A run that ends another way has its own status for `invalid`,
+  `blocked` and `cancelled`, and `workflow_failed` for the rest.
+- **Report.** `plan-e2e-report/v1` keeps the Spec report's outcome, call, token, rejection and
+  diagnostic members under the same types, and names the published plan. It has no specification,
+  source or rubric member.
+- **Acceptance.** None exists. No judgment of a plan is built, so the report says the plan is not
+  assessed and the command always exits nonzero. Plan rubrics, an adjudication record and Plan
+  support in `/evaluate-e2e` are not built.

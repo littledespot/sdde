@@ -1105,6 +1105,7 @@ status.
 | [0046](decisions/0046-complete-dispositions-at-admission.md) | Reconciliation dispositions are complete at response admission | Accepted |
 | [0047](decisions/0047-engine-composed-primary-story.md) | Engine-composed primary user story | Accepted |
 | [0048](decisions/0048-engine-derived-specification-title.md) | Engine-derived specification title | Accepted |
+| [0049](decisions/0049-plan-first-slice.md) | The first Plan slice | Accepted |
 
 Additional accepted feature boundaries:
 

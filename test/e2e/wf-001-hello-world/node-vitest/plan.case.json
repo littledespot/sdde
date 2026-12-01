@@ -1,0 +1,24 @@
+{
+  "schema": "plan-e2e-case/v1",
+  "id": "wf-001-hello-world-node-vitest-plan",
+  "workflow_id": "plan-generation",
+  "feature": "hello-world",
+  "config": "test/e2e/wf-001-hello-world/.sddtoolkit.json",
+  "directories": [".sddtoolkit/toolchainPreset", ".sddtoolkit/templates"],
+  "files": [
+    { "source": "test/e2e/config/.sddproviders.json", "destination": ".sddtoolkit/providers/.sddproviders.json" },
+    { "source": "design/workflows/plan.workflow.yaml", "destination": ".sddtoolkit/workflows/plan.workflow.yaml" },
+    { "source": "design/workflows/plan/protocol.prompt.md", "destination": ".sddtoolkit/workflows/plan/protocol.prompt.md" },
+    { "source": "design/workflows/plan/plan.prompt.md", "destination": ".sddtoolkit/workflows/plan/plan.prompt.md" },
+    { "source": "design/workflows/plan/plan.schema.json", "destination": ".sddtoolkit/workflows/plan/plan.schema.json" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/architecture.md", "destination": ".sddtoolkit/principles/architecture.md" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/core.md", "destination": ".sddtoolkit/principles/core.md" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/observability.md", "destination": ".sddtoolkit/principles/observability.md" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/project-structure.md", "destination": ".sddtoolkit/principles/project-structure.md" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/security.md", "destination": ".sddtoolkit/principles/security.md" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/user-interface.md", "destination": ".sddtoolkit/principles/user-interface.md" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/validation.md", "destination": ".sddtoolkit/principles/validation.md" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/principles/toolchain.yaml", "destination": ".sddtoolkit/principles/toolchain.yaml" },
+    { "source": "test/e2e/wf-001-hello-world/node-vitest/plan/spec.md", "destination": "specs/hello-world/spec.md" }
+  ]
+}

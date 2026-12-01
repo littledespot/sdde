@@ -5,7 +5,11 @@ const std = @import("std");
 const fixture = @import("../e2e/fixture.zig");
 
 pub fn materialize(io: std.Io, project: std.Io.Dir, captured: fixture.Capture) !void {
-    try fixture.materialize(io, project, captured);
+    try materializeProject(io, project, .{ .config_source = captured.config_source, .config = captured.config, .directories = captured.directories, .files = captured.files });
+}
+
+pub fn materializeProject(io: std.Io, project: std.Io.Dir, captured: fixture.Project) !void {
+    try fixture.materializeProject(io, project, captured);
     const quiet = try std.mem.replaceOwned(u8, std.testing.allocator, captured.config, "\"console\": true", "\"console\": false");
     defer std.testing.allocator.free(quiet);
     try project.writeFile(io, .{ .sub_path = ".sddtoolkit.json", .data = quiet });

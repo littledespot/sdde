@@ -344,6 +344,30 @@ pub fn add(b: *std.Build, executable: *std.Build.Step.Compile) *std.Build.Step.R
         check.expectStdErrEqual("InvalidToolchain\n");
         missing_config_command.step.dependOn(&check.step);
     }
+    {
+        const directory = b.addTempFiles();
+        const packaged = directory.addCopyFile(executable.getEmittedBin(), executable.out_filename);
+        const configured = std.mem.replaceOwned(u8, b.allocator, configuration, "\"slots\": {}", "\"slots\": {\"design_section_generation\": {\"provider\":\"aws-bedrock\",\"model\":\"openai.gpt-oss-20b-1:0\"},\"repair\": {\"provider\":\"aws-bedrock\",\"model\":\"openai.gpt-oss-20b-1:0\"}}") catch @panic("allocate plan smoke config");
+        _ = directory.add(".sddtoolkit.json", configured);
+        _ = directory.add(".sddproviders.json", @embedFile("../../design/examples/.sddproviders.json"));
+        _ = directory.addCopyFile(b.path("design/workflows/plan.workflow.yaml"), ".sddtoolkit/workflows/plan.workflow.yaml");
+        inline for (comptime workflow_resources.paths(@embedFile("../../design/workflows/plan.workflow.yaml"))) |path| {
+            _ = directory.addCopyFile(b.path("design/workflows/" ++ path), ".sddtoolkit/workflows/" ++ path);
+        }
+        _ = directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v1\npresets: []\npolicies: [project.zig@1]\n");
+        _ = directory.addCopyFile(b.path("test/e2e/wf-002-loan-renewal/plan/spec.md"), "requirements/current/chosen/spec.md");
+        const check = std.Build.Step.Run.create(b, "load the packaged Plan YAML and resources, and read a published specification, without source assets or credentials");
+        check.addFileArg(packaged);
+        check.addArgs(&.{ "plan-generation", "--feature", "chosen" });
+        check.setCwd(directory.getDirectory());
+        check.clearEnvironment();
+        // No live call: the definition compiles, the entry stage accepts the specification, the principles are captured and
+        // the request is built, and the run stops where the cleared environment holds no credential, with nothing sent.
+        check.expectExitCode(1);
+        check.expectStdOutEqual("");
+        check.expectStdErrEqual("failed\nprovider_failure: authentication_failed; delivery=not_sent; retry=never; credential=missing\n");
+        missing_config_command.step.dependOn(&check.step);
+    }
     // A catalogue entry captured before ADR 0030 records no deadline and is
     // rejected before any request, like an invalid deployment.
     for ([_]enum { valid, malformed_credential, invalid_region, missing_deadline }{ .valid, .malformed_credential, .invalid_region, .missing_deadline }) |variant| {
