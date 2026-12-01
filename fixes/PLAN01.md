@@ -5,8 +5,8 @@ decisions it needs and the phases that would deliver it ([convention](README.md)
 [ADR 0034](../design/decisions/0034-spec-quality-gate.md) "What waits" governs when Plan work
 starts; [SPEC01](SPEC01.md) §1 records the gate's status. This record is research: it amends no
 contract, and no **Recommended** item below is a decision, except PD3, PD4 and PD5, which the
-user decided on 29 November 2026 (each below). None amends a contract until the Plan ADR
-(§9 Phase 0) records it.
+user decided on 29 November 2026, and PD17's input, decided on 30 November 2026 (each below).
+None amends a contract until the Plan ADR (§9 Phase 0) records it.
 
 ## 1. Intent
 
@@ -624,7 +624,7 @@ change, not a Plan-local one:
     whole-answer correction where 12-model-boundary.md:333 bars a full-document retry, and adds
     the rendering rule.
 
-**Settle before the first live Plan run:** PD17 (§8).
+**Settle before the first live Plan run:** PD17's acceptance bar (§8); its input is decided.
 
 ## 6. Recommended split between engine and model (not decided; PD18)
 
@@ -727,34 +727,105 @@ What each engine-track item means for Plan; its status is its owner's.
     change: it shares a build if the Spec guard (§9) shows its requests unchanged, and is kept
     or reverted like any other if not (SPEC01 §2). Likely unchanged, though not checked:
     neither reference names a file, a tool or an extension (`stories.md` in each case), so new
-    extension and manifest rules likely add no token. As Plan test input it waits for the gate
-    (ADR 0034 "What waits").
+    extension and manifest rules likely add no token. As Plan test input the policy selection
+    waits for the gate (ADR 0034 "What waits"); the project's files were scaffolded without it
+    (PD17).
 - **PD17. Plan's input and acceptance bar.** A Plan run needs a published specification, and no
   state version migrates (PD6).
-  - **Recommended:** a Plan run names a retained Spec run of the same build and case inputs
-    whose adjudication passed, and copies its published feature directory and state; Plan's
-    measurements then vary only with Plan. The copied input is a live production run's
-    published output, so nothing scripted substitutes (AGENTS.md:354-355). The alternative,
-    running Spec inside each Plan case, adds Spec's variance and cost to every Plan measurement.
-  - Retention is manual: no harness code prunes `zig-out/e2e-spec/` (no retention limit under
-    `test/harness`), so runs leave it only when removed outside the harness, as the
-    22 November runs were (SPEC01 §1). So the Plan
-    case copies its input when it launches, and its report records the input run's ID, source
-    hash and adjudication, which then outlive the run directory.
-  - That is pre-seeded feature output, which the Spec case contract rejects
-    (design/harness/e2e.md:342-343); the Plan case contract admits exactly this input.
-  - E7 stage 7's two-leg launch already runs a second leg from a copy of the first leg's
-    project and names it in `continued_from` (`spec-e2e-report/v28`; Z_SPEC01 "E7 stage 7"), so
-    the harness has a copy-forward precedent. Its conflict case adjudicates leg 2 only, and its
-    project holds both legs' logs (Z_SPEC01 "E7 stage 7"); PD17 takes its input runs from the two
-    development cases.
-  - State lies outside the feature directory, under
-    `<paths.workflows>/features/<featureId>/state/` (`workflow_artifact_registry.zig:53-54`, `:60`),
-    so the copy takes both roots, and the Spec run's logs with them, as a real project holds
-    them (§4).
-  - Of the copy, Plan reads `spec.md` and the clarification forms only (PD4), so the case
-    needs no Spec definition installed. The input run is of the same build so its `spec.md`
-    parses under the build's codec (PD13's renderer version).
+  - **Input decided 30 November 2026** (user: "the plan can copy from the 3 spec e2e tests, but
+    it must be fixed so that there are not defects in the spec.md"): each of the three Spec E2E
+    cases (hello-world, loan-renewal, loan-renewal-conflict) gives one Plan case its input, a
+    published run's `spec.md` and clarification forms, and the copied `spec.md` is corrected
+    until it holds no defect before Plan reads it. Plan's measurements then vary only with
+    Plan; running Spec inside each Plan case would add Spec's variance and cost to every one.
+  - **What follows (recommended):**
+    - **Corrections are edits to the published file.** They change semantic fields and add,
+      remove or reorder records, as 23-rendering.md:121-123 allows; engine-owned headings,
+      labels, order and ID syntax stay, and the corrected file passes Plan's gate (PD4;
+      Phase 1). Engine-owned text can't be corrected in `spec.md`: whether the heading
+      annotations count as `placeholder` is an evaluator ruling (R1 of
+      `evaluations/e2e/2026-11-29T22-54-49Z-59f5df7ad950d536609033f9b79a7c13/evaluation.md`,
+      open), and the engine's constants stay.
+    - **Scripted input?** AGENTS.md "Testing expectations" says nothing scripted substitutes
+      for the real model. The reading proposed for the Plan case contract: a corrected copy is
+      the user's input to Plan, as PD4 makes the `spec.md` on disk, and stands in for no model
+      output of Plan's own. It isn't decided.
+    - **"No defect"** means no defect of any class, minor ones included, under the case rubric
+      and the evaluate-e2e rulings, read over the whole document. One clean evaluation doesn't
+      show it: evaluations filed the same or near-identical Given differently across runs
+      (SPEC01 Q26, set of 29 November 2026).
+    - **A stored case input, not a launch-time copy.** A corrected file can't be re-copied when
+      a case launches, so it is a declared input of the Plan case, as a reference is of a Spec
+      case, with its provenance: the source run's ID, source hash and adjudication, and the
+      corrections. The Spec case contract rejects pre-seeded feature output
+      (design/harness/e2e.md:342-343); the Plan case contract admits exactly this input.
+    - **Drift.** A later `spec.md` codec change (PD13's renderer version) can stop a stored input
+      parsing, so an offline test parses each with the build's codec and fails before any live
+      run; the input is then copied from a new run of its Spec case and corrected again.
+    - **What is stored.** Plan reads `spec.md` and the clarification forms only (PD4), so the
+      input is those files, with no Spec state, logs or definition. The conflict case's input
+      is its second leg's, whose closed form carries the answer.
+  - **Scaffolded 30 November 2026** (user: "i need an e2e test scafolding for plan workflow
+    testing"; "don't run any e2e tests, just setup the scafolding"). The user asked for this
+    Plan work after ADR 0034's hold was reported to them twice; the gate is not declared
+    passed, and no Plan workflow, case contract, rubric or run exists.
+    - **Layout.** Each Plan case lives in its feature's `wf-*` directory, beside the Spec case
+      whose principles and configuration both workflows read (Plan reads no reference, PD4):
+      its stored input under `plan/`, with the Plan case file and rubric to join it there with
+      the Plan case contract (Phase 8). That case file needs a name other than
+      `workflow.case.json`, which the live-e2e approval hook and the code-heuristics inventory
+      read as a Spec case wherever it sits under `test/e2e`. A Spec case copies only the files it
+      maps, so Spec's case inputs and requests are unaffected; but every file under `test/` is a
+      build-identity input (`build/provenance.zig:21`), so these files change the
+      `source_sha256` a Spec run records, and are edited only between Spec sets.
+    - **Placeholder projects,** one per development case as §8 recommends, beside the
+      principles: `test/e2e/wf-001-hello-world/node-vitest/project/` and
+      `test/e2e/wf-002-loan-renewal/project/`; the conflict case would map loan-renewal's, as it
+      maps its principles. Nothing reads them until a Plan case maps them. Their `build` and
+      `test` scripts and TypeScript and Vitest dev dependencies are §8's minimum; the version
+      ranges were chosen at scaffolding, and the empty `src/` is for the case's `directories`
+      list to create (design/harness/e2e.md:301-302). No registered policy until PD7.
+    - **The test.** `src/plan_e2e_input_test.zig` parses each stored `spec.md` with the codec
+      and requires a byte-equal render, which the codec's renderer refuses for a record without
+      an ID, and requires the stored form to be closed.
+
+    All three sources ran on build source `47a3d4e2…` (revision `b1ed3678`, modified) and passed
+    adjudication at 100%, with no defect filed:
+
+    | Input | Source run | Adjudication | Corrections |
+    | --- | --- | --- | --- |
+    | `test/e2e/wf-001-hello-world/node-vitest/plan/` | `2026-11-29T22-06-14Z-f811b709…` | `adjudication-10d2091ae4488693de4c6397b45dc2f1` | none |
+    | `test/e2e/wf-002-loan-renewal/plan/` | `2026-11-29T22-08-12Z-30334111…` | `adjudication-23eabe5fbfb959d67824f2bd0c9c278e` | AC-004's Given loses "with an existing due date" |
+    | `test/e2e/wf-003-loan-renewal-conflict/plan/` (leg 2) | `2026-11-29T22-09-53Z-78e0bada…` | `adjudication-863d2221ddcd26533548d23b7ca220da` | AC-001's When no longer repeats its Given, and its Then "The borrower is able to renew the loan." becomes "The loan is renewed."; AC-002's Given loses "and an existing due date"; AC-003's Given, which repeated its When, becomes line 5's starting situation; AC-005's Given loses "so it has used its renewals and is not eligible for another renewal"; BR-001's "used its renewal" becomes "used its renewals" |
+
+    The agent wrote these corrections at the user's direction; the user hasn't reviewed them and
+    no evaluation has scored the stored bytes. **Basis,** per correction:
+    - AC-004 (loan-renewal) and AC-002 (conflict): the ruling that a Given stating a
+      precondition the source doesn't is a minor `unsupported_addition`
+      (`.claude/skills/evaluate-e2e/SKILL.md:130-132`), although those runs' scorers filed
+      neither.
+    - AC-003 (conflict): a Given repeating its When, filed as `ambiguity` in
+      `evaluations/e2e/2026-11-29T22-02-11Z-ff524588bca089192bffb7384212889b/evaluation.json`
+      (D2) and a Q26 target event.
+    - AC-005 (conflict): the packet guidance that a Given is stated "without assuming the
+      result being tested" (`design/workflows/spec/packet-guidance.json:21`); no evaluation
+      filed it.
+    - AC-001's When (conflict): no ruling or filing; a judgment edit, because its When repeated
+      its own Given.
+    - AC-001's Then and BR-001 (conflict): consistency edits, not defect fixes. The source run's
+      evaluation scored both replaced texts as non-defects: AC-001's "The borrower is able to
+      renew the loan." as a checkable, supported criterion, and BR-001's singular as matching the
+      chosen limit
+      (`evaluations/e2e/2026-11-29T22-09-53Z-78e0bada27cdb880773fd89feb50b109/evaluation.json:22`,
+      `:35`, `:91`). The Then now states loan-renewal's AC-001 result, and BR-001 the source's own
+      plural (line 10), which AC-004 and the story already use.
+
+    **Residual defects.** The hello-world input still holds two defects that
+    `evaluations/e2e/2026-11-29T22-56-54Z-7063de0125ba610de380c83c5c7fffd6/evaluation.json`
+    filed on identical text, and the source run's own evaluation did not: AC-002's Then restates
+    its When (`ambiguity`; source line 5 states no observable outcome, so a fix would invent
+    one), and each criterion joins as "**When** The application is started." (`rendering_artefact`).
+    Until the user rules on them, that input doesn't meet this decision's "no defect" bar.
   - **Recommended bar:** Plan's rubrics carry R8's, an 80% aggregate and 3/4 on each critical
     criterion (acceptance.md:9-13), with the adjudication classes below as the critical
     criteria. The bar is the user's to approve, as R8's was, and a rubric without a threshold
@@ -808,8 +879,8 @@ which PD2 moves to Increment 4.
 - The user settles the blocking decisions still open: PD1, PD2, PD6, PD7, PD14 and PD15.
   PD4 is decided (Plan's inputs and what it never reads) and so is PD5 (no `PNN` forms in
   the first slice). The others are settled as the design reaches them: PD9, PD11 to PD13, PD16
-  and PD18 with Phases 1 to 5; the rest of PD8 with Phase 6; PD17 with Phase 8; PD10 with
-  approval. PD3 is decided and built with the first `PNN` form.
+  and PD18 with Phases 1 to 5; the rest of PD8 with Phase 6; PD17's bar with Phase 8 (its
+  input is decided); PD10 with approval. PD3 is decided and built with the first `PNN` form.
 - One ADR records them with the clauses each amends. The design rewrites Plan's §13 entries
   (design.md:392-394) and writes a Plan feature contract, as F0100 is Spec's.
 - **Proof:** none of its own. Each clause is proven by the phase that builds it.
@@ -935,23 +1006,24 @@ Phase 3.
 
 **Phase 8. Evaluation harness.** Needs PD17. Its offline run needs Phase 7.
 
-- **Delivers:** the project and policy selection in both development cases; a Plan case,
-  report, measures and adjudication record with their build steps; Plan rubrics; Plan support in
-  the evaluate-e2e skill; the live-step lists (§8).
+- **Delivers:** the policy selection in both development cases; a Plan case, report, measures
+  and adjudication record with their build steps; Plan rubrics; Plan support in the evaluate-e2e
+  skill; the live-step lists (§8). The stored inputs and placeholder projects in the `wf-*`
+  directories, and their codec test, are scaffolded (PD17).
 - **Proof:**
   - the contracts' accepted, rejected, unknown-field and version-mismatch fixtures;
-  - an offline harness run of each Plan case, fed by an offline Spec publication copied as PD17
-    describes, reaches publication through the production composition and the oracle;
-  - an input run of another build or another case, or one without a passed adjudication, is
-    rejected;
+  - an offline harness run of each Plan case, fed by its stored input, reaches publication
+    through the production composition and the oracle;
+  - Plan's gate accepts each stored input (the scaffolded codec test already requires each to
+    parse and render back);
   - `zig build test-build-isolation` rejects an automated step that reaches the Plan live step;
   - the Spec guard, which decides whether the case-input change is a measured Spec change (§8).
 
 **Phase 9. First live Plan set.** Each run needs its own approval (AGENTS.md).
 
-- A Spec set on the Plan build supplies the input runs (PD17) and is the live evidence for the
-  case-input change. Three Plan runs of each development case follow (SPEC01 §2 rule 4), each
-  adjudicated. Nothing is decided on the reserved qualification features (ADR 0034).
+- A Spec set on the Plan build is the live evidence for the case-input change; it replaces a
+  stored input (PD17) only where the codec changed. Three Plan runs of each Plan case follow
+  (SPEC01 §2 rule 4), each adjudicated. Nothing is decided on the reserved qualification features (ADR 0034).
 - **Result:** the baseline that later Plan changes are measured against: the publication rate,
   the engine-rejected attempts, §8's defect counts, and the tokens and requests of each run.
 

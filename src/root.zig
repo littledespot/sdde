@@ -39,6 +39,7 @@ test {
     _ = @import("feature_log_layout_test.zig");
     _ = @import("required_authority_test.zig");
     _ = @import("specification_contract_test.zig");
+    _ = @import("plan_e2e_input_test.zig");
     _ = @import("reference_model_input_test.zig");
     _ = @import("packet_guidance_test.zig");
     _ = @import("specification_generation_test.zig");
