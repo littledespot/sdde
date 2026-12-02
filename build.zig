@@ -191,6 +191,36 @@ fn define(b: *std.Build) Graph {
     adjudicator_smoke.dependOn(&adjudicator_help.step);
     adjudicator_smoke.dependOn(&adjudicator_denied.step);
     test_step.dependOn(adjudicator_smoke);
+    // The Plan adjudication command is the same offline tool over Plan's report kind.
+    const plan_adjudicator = b.addExecutable(.{ .name = "sdde-adjudicate-plan", .root_module = b.createModule(.{
+        .root_source_file = b.path("adjudicate_plan.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "unicode_normalization", .module = unicode_module }},
+    }) });
+    const run_plan_adjudicator = b.addRunArtifact(plan_adjudicator);
+    if (b.args) |args| run_plan_adjudicator.addArgs(args);
+    b.step("adjudicate-plan", "Apply a Plan adjudication record's rubric judgment offline, without model calls").dependOn(&run_plan_adjudicator.step);
+    b.step("build-plan-adjudicator", "Build the offline Plan adjudication tool").dependOn(&plan_adjudicator.step);
+    const plan_adjudicator_binary = adjudicator_directory.addCopyFile(plan_adjudicator.getEmittedBin(), plan_adjudicator.out_filename);
+    const plan_adjudicator_help = std.Build.Step.Run.create(b, "run standalone offline Plan adjudicator help");
+    plan_adjudicator_help.addFileArg(plan_adjudicator_binary);
+    plan_adjudicator_help.addArg("--help");
+    plan_adjudicator_help.setCwd(adjudicator_directory.getDirectory());
+    plan_adjudicator_help.clearEnvironment();
+    plan_adjudicator_help.expectExitCode(0);
+    plan_adjudicator_help.expectStdErrEqual("");
+    const plan_adjudicator_denied = std.Build.Step.Run.create(b, "reject missing standalone Plan adjudicator inputs");
+    plan_adjudicator_denied.addFileArg(plan_adjudicator_binary);
+    plan_adjudicator_denied.setCwd(adjudicator_directory.getDirectory());
+    plan_adjudicator_denied.clearEnvironment();
+    plan_adjudicator_denied.expectExitCode(1);
+    plan_adjudicator_denied.expectStdOutEqual("");
+    plan_adjudicator_denied.expectStdErrEqual("Invalid arguments; use --help. No API call is possible.\n");
+    const plan_adjudicator_smoke = b.step("smoke-plan-adjudicator", "Test isolated Plan adjudication startup without model calls");
+    plan_adjudicator_smoke.dependOn(&plan_adjudicator_help.step);
+    plan_adjudicator_smoke.dependOn(&plan_adjudicator_denied.step);
+    test_step.dependOn(plan_adjudicator_smoke);
     const measures_executable = b.addExecutable(.{ .name = "sdde-e2e-measures", .root_module = b.createModule(.{
         .root_source_file = b.path("e2e_measures.zig"),
         .target = target,
@@ -978,6 +1008,7 @@ fn define(b: *std.Build) Graph {
     lint_command.addFileArg(b.path("code_heuristics.zig"));
     lint_command.addFileArg(b.path("harness.zig"));
     lint_command.addFileArg(b.path("adjudicate.zig"));
+    lint_command.addFileArg(b.path("adjudicate_plan.zig"));
     lint_command.addFileArg(b.path("e2e_measures.zig"));
     lint_command.addFileArg(b.path("e2e.zig"));
     lint_command.addFileArg(b.path("e2e_plan.zig"));

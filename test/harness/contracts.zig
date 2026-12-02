@@ -28,7 +28,9 @@ pub const Case = struct {
     id: []const u8,
     sources: []const Source,
     rubric: []const u8,
-    grading_qualification: GradingQualificationPaths,
+    /// The proof that the judge discriminates on this case. Only the commands that call a judge read it, so a case that is
+    /// adjudicated offline from a record, as a plan is, declares none.
+    grading_qualification: ?GradingQualificationPaths = null,
 };
 pub const Anchor = struct { score: u16, description: []const u8 };
 pub const Criterion = struct {
@@ -73,7 +75,7 @@ pub fn parseCase(allocator: std.mem.Allocator, bytes: []const u8) Error!Case {
     const value = try decode(Case, allocator, bytes);
     if (!std.mem.eql(u8, value.schema, "evaluation-case/v2") or !id(value.id) or value.sources.len == 0) return error.InvalidEvaluationContract;
     try path(value.rubric);
-    inline for (std.meta.fields(GradingQualificationPaths)) |field| try path(@field(value.grading_qualification, field.name));
+    if (value.grading_qualification) |declared| inline for (std.meta.fields(GradingQualificationPaths)) |field| try path(@field(declared, field.name));
     for (value.sources, 0..) |source, index| {
         if (!id(source.id) or std.mem.eql(u8, source.id, "specification")) return error.InvalidEvaluationContract;
         try path(source.path);

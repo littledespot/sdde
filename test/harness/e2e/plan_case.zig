@@ -1,11 +1,13 @@
 //! The Plan E2E case: a project built from a published specification, and the one workflow that plans it. The project is
 //! built as a Spec case's is (the configuration, directories and copied files), and the feature directory it holds is
-//! the specification and forms a Spec run published. A Plan case names no reference, no rubric and no answer.
+//! the specification and forms a Spec run published. A Plan case names no reference and no answer. It names the evaluation
+//! case its plan is judged under, whose sources are files the project is built from.
 const std = @import("std");
 const evaluator = @import("../contracts.zig");
 const c = @import("contracts.zig");
+const fixture = @import("fixture.zig");
 
-pub const schema = "plan-e2e-case/v1";
+pub const schema = "plan-e2e-case/v2";
 /// The workflow a Plan case runs, which a case names so that its project installs exactly that definition.
 pub const workflow_id = "plan-generation";
 
@@ -15,6 +17,7 @@ pub const Case = struct {
     workflow_id: []const u8,
     feature: []const u8,
     config: []const u8,
+    evaluation_case: []const u8,
     directories: []const []const u8,
     files: []const c.Copy,
 };
@@ -25,8 +28,33 @@ pub fn parse(allocator: std.mem.Allocator, bytes: []const u8) !Case {
         !std.mem.eql(u8, value.workflow_id, workflow_id) or
         value.files.len == 0 or value.files.len > 128 or value.directories.len > 32) return error.InvalidE2ECase;
     try evaluator.path(value.feature);
+    try evaluator.path(value.evaluation_case);
     try c.validateFixture(value.config, value.directories, value.files);
     return value;
+}
+
+/// The feature's own inputs, which the engine reads from its directory: its published specification and its answered questions.
+fn isFeatureInput(feature: []const u8, destination: []const u8) bool {
+    const parent = std.fs.path.dirname(destination) orelse return false;
+    if (std.mem.eql(u8, std.fs.path.basename(destination), "spec.md")) return std.mem.eql(u8, std.fs.path.basename(parent), feature);
+    const grandparent = std.fs.path.dirname(parent) orelse return false;
+    return std.mem.eql(u8, std.fs.path.basename(parent), "clarify") and std.mem.eql(u8, std.fs.path.basename(grandparent), feature);
+}
+
+/// The judge reads what the engine read: every file of the feature's own inputs that the project is built from is one of the
+/// evaluation case's sources, and the project holds the feature's specification. A source the project doesn't hold is
+/// already rejected when the evaluation is captured.
+pub fn validateEvaluation(selected: Case, evaluation: fixture.Evaluation) error{EvaluationSourceMismatch}!void {
+    var specification = false;
+    for (selected.files) |file| {
+        if (!isFeatureInput(selected.feature, file.destination)) continue;
+        specification = specification or std.mem.eql(u8, std.fs.path.basename(file.destination), "spec.md");
+        const named = for (evaluation.case.sources) |source| {
+            if (std.mem.eql(u8, source.path, file.source)) break true;
+        } else false;
+        if (!named) return error.EvaluationSourceMismatch;
+    }
+    if (!specification) return error.EvaluationSourceMismatch;
 }
 
 const testing = std.testing;
@@ -54,6 +82,34 @@ test "every stored Plan case parses, installs its own workflow and starts from a
             _ = try std.Io.Dir.cwd().readFileAlloc(testing.io, file.source, a, .limited(1024 * 1024));
         }
         try testing.expect(installs_workflow and holds_specification);
+        // The case is judged under an evaluation case that carries a threshold, and every source it names is a file the
+        // project is built from, so the judge reads what the engine read.
+        const project = try fixture.captureProject(testing.io, a, .cwd(), parsed.config, parsed.directories, parsed.files);
+        const evaluation = try fixture.captureEvaluation(testing.io, a, .cwd(), parsed.evaluation_case, project.files);
+        try testing.expectEqualStrings(parsed.id, evaluation.case.id);
+        try testing.expect(evaluation.rubric.pass_threshold_percent != null);
+        try testing.expect(evaluation.case.grading_qualification == null);
+        try validateEvaluation(parsed, evaluation);
+    }
+}
+
+test "an evaluation case that leaves out a feature input the engine reads is rejected" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // The conflict case has a specification and an answered question, each of which the judge must read.
+    const selected = try parse(a, try std.Io.Dir.cwd().readFileAlloc(testing.io, stored[2], a, .limited(64 * 1024)));
+    const project = try fixture.captureProject(testing.io, a, .cwd(), selected.config, selected.directories, selected.files);
+    const evaluation = try fixture.captureEvaluation(testing.io, a, .cwd(), selected.evaluation_case, project.files);
+    try validateEvaluation(selected, evaluation);
+    for (0..2) |dropped| {
+        var narrowed = evaluation;
+        const kept = try a.alloc(evaluator.Source, evaluation.case.sources.len - 1);
+        for (evaluation.case.sources, 0..) |source, index| {
+            if (index != dropped) kept[index - @intFromBool(index > dropped)] = source;
+        }
+        narrowed.case.sources = kept;
+        try testing.expectError(error.EvaluationSourceMismatch, validateEvaluation(selected, narrowed));
     }
 }
 
@@ -64,7 +120,8 @@ test "a Plan case that names another schema or workflow, an unknown field or an 
     const base = try std.Io.Dir.cwd().readFileAlloc(testing.io, stored[1], a, .limited(64 * 1024));
     _ = try parse(a, base);
     for ([_][2][]const u8{
-        .{ "plan-e2e-case/v1", "spec-e2e-case/v6" },
+        .{ "plan-e2e-case/v2", "spec-e2e-case/v6" },
+        .{ "\"evaluation_case\": ", "\"evaluation_case_x\": " },
         .{ "\"workflow_id\": \"plan-generation\"", "\"workflow_id\": \"spec-generation\"" },
         .{ "\"feature\": ", "\"reference\": \"x\", \"feature\": " },
         // A copied file may not shadow the configuration, nor land inside another copied file.

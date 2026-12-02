@@ -7,6 +7,8 @@
       "Edit(/evaluations/**)",
       "Skill(evaluate-e2e)",
       "Skill(evaluate-e2e *)",
+      "Skill(evaluate-plan-e2e)",
+      "Skill(evaluate-plan-e2e *)",
       "Bash(zig *)",
       "Bash(SDDE_REQUEST_PROJECTION=* zig build *)",
       "Bash(./scripts/test-integration.sh *)",

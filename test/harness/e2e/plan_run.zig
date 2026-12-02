@@ -16,8 +16,8 @@ pub const Options = struct {
 };
 
 /// Runs the case's workflow once and records what happened in `report`, which the caller has opened with the case. Returns
-/// the project-relative path of the plan the oracle confirmed, or null when the run published none.
-pub fn run(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, selected: plan_case.Case, captured: fixture.Project, generation_keys: @import("../environment.zig").GenerationKeys, store: @import("../evidence.zig").Store, report: *c.Report, options: Options) !?[]const u8 {
+/// the plan the oracle confirmed, or null when the run published none.
+pub fn run(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, selected: plan_case.Case, captured: fixture.Project, generation_keys: @import("../environment.zig").GenerationKeys, store: @import("../evidence.zig").Store, report: *c.Report, options: Options) !?Published {
     if (!@import("builtin").is_test and options.transport != null) return error.TestTransportForbidden;
     var interrupt = root.Interrupt.install();
     defer interrupt.restore();
@@ -66,5 +66,15 @@ pub fn run(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, select
     report.publication_check = if (ended.outcome != .ok) .not_run else if (observed.status == .generated) .passed else .failed;
     if (observed.status == .publication_missing) report.diagnostic = "WORKFLOW_OUTPUT_NOT_PUBLISHED";
     if (observed.status == .artifact_changed) report.diagnostic = "PUBLISHED_ARTIFACT_CHANGED";
-    return observed.plan;
+    return .{ .path = observed.plan orelse return null, .bytes = observed.bytes orelse return null };
+}
+
+/// The plan a run published: its path relative to the project, and the bytes the oracle found there.
+pub const Published = struct { path: []const u8, bytes: []const u8 };
+
+/// What a judge is given: the plan the engine published and the oracle confirmed, with the sources it was made from. A run
+/// that published none has nothing to judge.
+pub fn attachEvaluation(allocator: std.mem.Allocator, report: *c.Report, evaluation: fixture.Evaluation, published: ?Published) !void {
+    const found = published orelse return;
+    report.evaluation_inputs = try @import("evaluation.zig").planInputs(allocator, report.*, evaluation, found.bytes, report.execution_id orelse return error.GenerationNotCompleted);
 }

@@ -115,8 +115,9 @@ loan-renewal specimens. Each includes two faithful paraphrases, omissions,
 contradictions, unsupported scope and embedded instructions.
 These are assistant-prepared diagnostic specimens, not golden workflow outputs.
 
-Each evaluation case names a `grading_qualification` panel, human-review record
-and qualification record. The panel binds source IDs/bytes, rubric bytes, specimen
+An evaluation case that a judge model grades names a `grading_qualification` panel,
+human-review record and qualification record; one that is adjudicated offline from a
+record, as a Plan case is, declares `null`. The panel binds source IDs/bytes, rubric bytes, specimen
 bytes and proposed verdicts by SHA-256. Human review must approve that exact panel,
 including its labels, with reviewer identity and UTC date. Both real review records
 remain `pending`. Assistant or agent review is not human approval.

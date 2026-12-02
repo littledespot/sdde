@@ -6,8 +6,9 @@ const directories = @import("../../../src/adapters/filesystem/directory_access.z
 const files = @import("../../../src/adapters/filesystem/file_access.zig");
 pub const Publication = union(enum) { not_observed, confirmed: *const @import("../../../src/domain/workflow_output.zig").Prepared };
 pub const Result = struct { status: c.Status, missing_artifact: ?c.Artifact = null, specification: ?[]const u8 = null, specification_bytes: ?[]const u8 = null };
-/// What a Plan run left: the harness status and the project-relative path of the plan it published.
-pub const PlanResult = struct { status: c.Status, plan: ?[]const u8 = null };
+/// What a Plan run left: the harness status, and the project-relative path and the bytes of the plan it published. The
+/// caller owns the bytes.
+pub const PlanResult = struct { status: c.Status, plan: ?[]const u8 = null, bytes: ?[]const u8 = null };
 
 /// The status a native outcome ends the run with before any file is looked at, or null when the run published.
 fn unpublished(outcome: @import("../../../src/domain/workflow.zig").OutcomeTag) ?c.Status {
@@ -89,11 +90,11 @@ pub fn inspectPlan(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir
     if (publication != .confirmed) return .{ .status = .publication_missing };
     const path = resolved.get(.plan).project_relative;
     const confirmed = confirmedBytes(publication.confirmed, "plan") orelse return .{ .status = .publication_missing };
-    switch (try observe(io, allocator, project, path, confirmed)) {
+    const bytes = switch (try observe(io, allocator, project, path, confirmed)) {
         .missing => return .{ .status = .artifact_missing },
         .unreadable => return .{ .status = .artifact_unreadable },
         .changed => return .{ .status = .artifact_changed },
-        .bytes => |bytes| allocator.free(bytes),
-    }
-    return .{ .status = .generated, .plan = path };
+        .bytes => |observed| observed,
+    };
+    return .{ .status = .generated, .plan = path, .bytes = bytes };
 }

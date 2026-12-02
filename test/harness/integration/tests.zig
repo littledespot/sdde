@@ -650,7 +650,7 @@ test "the Plan command never succeeds, however completely its run published, and
         try std.testing.expectEqual(@as(usize, 0), (try dir.dir.readFileAlloc(io, "MOCK-stderr.txt", a, .limited(1024))).len);
         // The retained report is the Plan report, which names no specification.
         const retained = try dir.dir.readFileAlloc(io, "report.json", a, .limited(1024 * 1024));
-        try std.testing.expect(std.mem.indexOf(u8, retained, "\"schema\": \"plan-e2e-report/v1\"") != null);
+        try std.testing.expect(std.mem.indexOf(u8, retained, "\"schema\": \"plan-e2e-report/v2\"") != null);
         try std.testing.expect(std.mem.indexOf(u8, retained, "\"specification\"") == null);
     }
 }
@@ -3582,6 +3582,7 @@ const OfflinePlan = struct {
     evidence: std.testing.TmpDir,
     selected: @import("../e2e/plan_case.zig").Case,
     captured: fixture.Project,
+    evaluation: fixture.Evaluation,
     report: c.Report,
     plan: ?[]const u8,
     covered: usize,
@@ -3595,11 +3596,12 @@ const OfflinePlan = struct {
         const plan_case = @import("../e2e/plan_case.zig");
         self.selected = try plan_case.parse(a, try std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(64 * 1024)));
         self.captured = try fixture.captureProject(io, a, .cwd(), self.selected.config, self.selected.directories, self.selected.files);
+        self.evaluation = try fixture.captureEvaluation(io, a, .cwd(), self.selected.evaluation_case, self.captured.files);
         self.project = std.testing.tmpDir(.{});
         errdefer self.project.cleanup();
         try @import("quiet_project.zig").materializeProject(io, self.project.dir, self.captured);
         self.evidence = std.testing.tmpDir(.{});
-        self.report = .{ .started_at_utc = "2026-12-02T00:00:00Z", .status = .input_invalid };
+        self.report = .{ .started_at_utc = "2026-12-02T00:00:00Z", .status = .input_invalid, .execution_id = "MOCK-plan-run", .evaluation_case_id = self.evaluation.case.id };
         self.plan = null;
         // What the project's specification covers, as the engine counts it.
         const specification = for (self.captured.files) |file| {
@@ -3619,7 +3621,11 @@ const OfflinePlan = struct {
         var keys: @import("../environment.zig").GenerationKeys = .initFill(null);
         keys.set(.anthropic, credential);
         const store: @import("../evidence.zig").Store = .{ .io = io, .allocator = a, .run = self.evidence.dir, .secrets = &.{credential} };
-        self.plan = try @import("../e2e/plan_run.zig").run(io, a, self.project.dir, self.selected, self.captured, keys, store, &self.report, .{ .transport = wire.port() });
+        const plan_run = @import("../e2e/plan_run.zig");
+        const published = try plan_run.run(io, a, self.project.dir, self.selected, self.captured, keys, store, &self.report, .{ .transport = wire.port() });
+        self.plan = if (published) |found| found.path else null;
+        // As the command does, once the run is back: what a judge is given.
+        try plan_run.attachEvaluation(a, &self.report, self.evaluation, published);
         try std.testing.expectEqual(@as(usize, 0), wire.foreign_targets);
     }
 };
@@ -3647,7 +3653,42 @@ test "an offline Plan run of each stored case publishes plan.md through the harn
         try std.testing.expectEqual(@as(usize, 1), projected.model_calls);
         const text = try @import("../e2e/plan_report.zig").terminal(a, projected, "zig-out/e2e-plan", "run");
         try std.testing.expect(std.mem.indexOf(u8, text, "Plan acceptance: not assessed") != null);
+        // The judge is given the published plan and every source the case names, and adjudication of the retained report
+        // accepts a judgment that scores every criterion and rejects a plan that fails a critical one.
+        const inputs = projected.evaluation_inputs.?;
+        try std.testing.expectEqualStrings(published, inputs.specification);
+        try std.testing.expectEqual(offline.evaluation.sources.len, inputs.sources.len);
+        const adjudication = @import("../plan_adjudication.zig");
+        const retained = try std.json.Stringify.valueAlloc(a, projected, .{});
+        const passing = try rubricJudgment(a, inputs.rubric, 4);
+        const accepted = try adjudication.evaluate(a, try planRecord(a, passing), retained);
+        try std.testing.expectEqual(.passed, accepted.acceptance);
+        const critical = try adjudication.evaluate(a, try planRecord(a, try rubricJudgment(a, inputs.rubric, 2)), retained);
+        try std.testing.expectEqual(.critical_failed, critical.acceptance.failed);
     }
+}
+
+/// A judgment that gives every criterion of `rubric` the same score, citing the first line of the plan and of the first source.
+fn rubricJudgment(a: std.mem.Allocator, rubric: @import("../contracts.zig").Rubric, score: u16) ![]const @import("../judgment.zig").CriterionResult {
+    const results = try a.alloc(@import("../judgment.zig").CriterionResult, rubric.criteria.len);
+    for (rubric.criteria, results) |criterion, *result| result.* = .{
+        .criterion_id = criterion.id,
+        .disposition = .scored,
+        .score = score,
+        .explanation = "Offline fixture judgment.",
+        .evidence = &.{ .{ .document_id = "input-specification", .first_line = 1, .last_line = 1 }, .{ .document_id = "specification", .first_line = 1, .last_line = 1 } },
+        .missing_from_specification = false,
+    };
+    return results;
+}
+
+fn planRecord(a: std.mem.Allocator, results: []const @import("../judgment.zig").CriterionResult) ![]const u8 {
+    return std.json.Stringify.valueAlloc(a, @import("../plan_adjudication.zig").Record{
+        .schema = .@"plan-adjudication-record/v1",
+        .reviewer = "offline-fixture-reviewer",
+        .reviewed_at_utc = "2026-12-02T01:00:00Z",
+        .proposal = .{ .results = results },
+    }, .{});
 }
 
 test "an offline Plan run whose project holds no specification ends blocked before any request and publishes no plan" {

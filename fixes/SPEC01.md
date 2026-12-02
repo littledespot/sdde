@@ -429,7 +429,7 @@ lands with its stage's code, in ADR 0025 and the contracts it names:
   has its consumer: whether the occurrences are persisted (a passive occurrence's `Origin` is in the reference snapshot,
   `reference_snapshot.zig:16-17`, validated at `specification_state.zig:131`, so persisting them changes the state
   shape), how an origin resolves to trusted bytes, the order of their IDs, and who owns the scan. Stage 6 also amends
-  07-domain-representations.md:44-45 (the closed minting list) and F0100 §3.9 (answers out of scope).
+  07-domain-representations.md:44-45 (the closed minting list) and F0100 §3.7 (answers out of scope).
 - **Proof regime and defect class.** Rule 10 for stage 6 (development-case runs have no responses, so their requests stay
   byte-identical; stage 4's projection is identical, Z_SPEC01) and a rule 6 set for stage 5. The measure is the
   clarification-expected case's complete-publication rate, zero without E7; guards: the chosen bullet kept

@@ -1,9 +1,10 @@
 {
-  "schema": "plan-e2e-case/v1",
+  "schema": "plan-e2e-case/v2",
   "id": "wf-002-loan-renewal-plan",
   "workflow_id": "plan-generation",
   "feature": "loan-renewal",
   "config": "test/e2e/wf-001-hello-world/.sddtoolkit.json",
+  "evaluation_case": "test/e2e/wf-002-loan-renewal/plan.evaluation.json",
   "directories": [".sddtoolkit/toolchainPreset", ".sddtoolkit/templates"],
   "files": [
     { "source": "test/e2e/config/.sddproviders.json", "destination": ".sddtoolkit/providers/.sddproviders.json" },

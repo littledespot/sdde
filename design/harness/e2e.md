@@ -806,24 +806,33 @@ that holds a published specification. It is a live step under the
 [launcher rules](#launcher-behavior): each run needs its own explicit user approval, and the
 `/live-e2e` skill, which runs Spec cases, doesn't cover it.
 
-- **Case.** A [`plan-e2e-case/v1`](../../test/harness/e2e/plan_case.zig) names the feature, the
-  configuration, the directories to create and the files to copy, as a Spec case does. The files
-  install the Plan definition and its resources, the principles, and the feature's `spec.md` and
-  any `clarify/` forms under the specs root. The stored cases
-  ([greeting](../../test/e2e/wf-001-hello-world/node-vitest/plan.case.json),
+- **Case.** A [`plan-e2e-case/v2`](../../test/harness/e2e/plan_case.zig) names the feature, the
+  configuration, the directories to create, the files to copy and the evaluation case its plan is
+  judged under, as a Spec case does. The files install the Plan definition and its resources, the
+  principles, and the feature's `spec.md` and any `clarify/` forms under the specs root. The stored
+  cases ([greeting](../../test/e2e/wf-001-hello-world/node-vitest/plan.case.json),
   [loan renewal](../../test/e2e/wf-002-loan-renewal/plan.case.json) and
   [conflict](../../test/e2e/wf-003-loan-renewal-conflict/plan.case.json)) start from the corrected
-  specifications stored beside each Spec case. A case names no reference, rubric or answer, and
-  its project may not seed `plan.md` or the workflow state.
+  specifications stored beside each Spec case. A case names no reference or answer, and its project
+  may not seed `plan.md` or the workflow state.
 - **Run.** The harness shares the Spec harness's run directory, evidence store, trace, cost policy
   and key handling. The engine runs through the production composition with
   `plan-generation --feature <feature>`. One UTC-dated run is retained under `zig-out/e2e-plan`.
 - **Oracle.** A run that ends `ok` is `generated` only when `plan.md` is on disk exactly as the
   engine confirmed it published. A run that ends another way has its own status for `invalid`,
   `blocked` and `cancelled`, and `workflow_failed` for the rest.
-- **Report.** `plan-e2e-report/v1` keeps the Spec report's outcome, call, token, rejection and
-  diagnostic members under the same types, and names the published plan. It has no specification,
-  source or rubric member.
-- **Acceptance.** None exists. No judgment of a plan is built, so the report says the plan is not
-  assessed and the command always exits nonzero. Plan rubrics, an adjudication record and Plan
-  support in `/evaluate-e2e` are not built.
+- **Report.** `plan-e2e-report/v2` keeps the Spec report's outcome, call, token, rejection and
+  diagnostic members under the same types, names the published plan, and holds the exact inputs a
+  judge is given: the evaluation case, its [rubric](../../test/e2e/plan/rubric.json), its sources
+  (the specification the plan was made from, any answered question and the principles) and the plan.
+  The judgment contract names the document it judges `specification`: here it is the plan.
+- **Acceptance.** The command never accepts a plan and always exits nonzero. Acceptance comes only
+  from a `plan-adjudication-record/v1` that `/evaluate-plan-e2e` writes and `zig build adjudicate-plan`
+  applies offline to the retained report, as R8 requires for Spec
+  ([acceptance.md](acceptance.md)). It accepts a run that completed, published a plan the oracle
+  confirmed, was judged on exactly that plan under the models it used, and whose judgment passes the
+  rubric's threshold and critical minimums. The adjudication is the shared adjudicator over Plan's
+  report kind, and its result goes to a new directory under `evaluations/`; the run directory is
+  never changed.
+- **Not built.** Run measures for Plan, and a calibration panel for the judge: a Plan evaluation
+  case declares no `grading_qualification`.

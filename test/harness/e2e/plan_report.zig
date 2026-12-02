@@ -6,23 +6,28 @@ const std = @import("std");
 const c = @import("contracts.zig");
 const reports = @import("report.zig");
 
-pub const Schema = enum { @"plan-e2e-report/v1" };
+pub const Schema = enum { @"plan-e2e-report/v2" };
 
 pub const Report = struct {
-    schema: Schema = .@"plan-e2e-report/v1",
+    schema: Schema = .@"plan-e2e-report/v2",
     origin: enum { live } = .live,
     started_at_utc: []const u8,
     build: ?c.Build = null,
     execution_id: ?[]const u8 = null,
     case_source: ?[]const u8 = null,
     case_id: ?[]const u8 = null,
+    evaluation_case_id: ?[]const u8 = null,
     workflow_id: ?[]const u8 = null,
     status: c.Status,
     workflow_outcome: ?@import("../../../src/domain/workflow.zig").OutcomeTag = null,
     /// The published plan, relative to the run's `project/`. Null unless the run published one that the oracle confirmed.
     plan: ?[]const u8 = null,
-    /// Whether a published plan is any good is judged outside the harness, and no judgment of a plan exists to apply.
+    /// Whether a published plan is any good is judged outside the harness, from `evaluation_inputs` and a
+    /// `plan-adjudication-record/v1`, which this report never holds.
     semantic: enum { not_assessed } = .not_assessed,
+    /// The exact case, rubric, sources and plan a judge is given. Null unless the run published a plan the oracle confirmed.
+    /// The judgment contract names the document it judges `specification`: here it is the plan.
+    evaluation_inputs: ?@import("../contracts.zig").Capture = null,
     terminal_step: ?[]const u8 = null,
     terminal_rejection: ?c.TerminalRejection = null,
     first_cause: ?c.FirstCause = null,
@@ -102,7 +107,7 @@ pub fn terminal(allocator: std.mem.Allocator, report: Report, root: []const u8, 
     const writer = &out.writer;
     try writer.print("E2E result: {s}\n", .{@tagName(report.status)});
     try writer.print("Plan publication: {s}\n", .{@tagName(report.publication_check)});
-    try writer.writeAll("Plan acceptance: not assessed; no judgment of a plan exists\n");
+    try writer.writeAll("Plan acceptance: not assessed; judge the plan offline with /evaluate-plan-e2e\n");
     if (report.plan) |path| try writer.print("Plan: {s}/{s}/project/{s}\n", .{ root, run, path });
     try writer.print("Model calls: {d}; tokens: {d}\n", .{ report.model_calls, report.total_tokens });
     const fields = [_]struct { label: []const u8, value: ?[]const u8 }{
@@ -157,7 +162,8 @@ test "a report keeps the members of the shared evidence under the Spec report's 
     try std.testing.expectEqual(@as(u128, 900), kept.total_tokens);
     try std.testing.expectEqualStrings("Example", kept.diagnostic.?);
     try std.testing.expectEqualStrings("specs/x/plan.md", kept.plan.?);
-    try std.testing.expect(!@hasField(Report, "specification") and !@hasField(Report, "evaluation_inputs") and !@hasField(Report, "acceptance"));
+    // The judge's inputs are kept, and the Spec members that name a specification or hold an acceptance are not.
+    try std.testing.expect(@hasField(Report, "evaluation_inputs") and !@hasField(Report, "specification") and !@hasField(Report, "acceptance"));
     // Terminal and file text never depend on model text unescaped, and name the plan only through the run's project.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -165,5 +171,5 @@ test "a report keeps the members of the shared evidence under the Spec report's 
     try std.testing.expect(std.mem.indexOf(u8, text, "Plan: zig-out/e2e-plan/run/project/specs/x/plan.md\n") != null);
     try std.testing.expect(std.mem.indexOf(u8, text, "Plan acceptance: not assessed") != null);
     const json = try std.json.Stringify.valueAlloc(arena.allocator(), kept, .{});
-    try std.testing.expect(std.mem.indexOf(u8, json, "\"schema\":\"plan-e2e-report/v1\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"schema\":\"plan-e2e-report/v2\"") != null);
 }

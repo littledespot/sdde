@@ -96,7 +96,7 @@ whether a plan built this way is any good. The slice is the path, not Plan.
 - **Not built.** Plan state and staleness after publication, discovery and repository facts,
   policy descriptors, `PNN` forms and their pause, model review, approval and
   `plan_review_pending`, the Tasks gate (the first-slice table in PLAN01 §9 lists them with
-  their decisions), and Plan rubrics, an adjudication record and Plan support in `/evaluate-e2e`.
-  The [Plan E2E harness](../harness/e2e.md#live-plan-e2e-test) is built and has run offline only.
+  their decisions), and Plan run measures and a calibration panel for the judge. The
+  [Plan E2E harness](../harness/e2e.md#live-plan-e2e-test), its rubric and its adjudication are built.
 - **Revisited on evidence.** Whether a form's reason for asking should reach the model, and
   whether the audit view's resolution text should, are for a live Plan set to argue.

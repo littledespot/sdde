@@ -67,7 +67,8 @@ pub fn main(init: std.process.Init) !void {
         .execution_id = null,
         .models = &.{},
     }) catch return fail(io, "Invalid or unavailable case, rubric, source or specification. No API call made.");
-    const grader = try qualification.inspect(io, a, .cwd(), inputs.case.grading_qualification, inputs.case, inputs.rubric_bytes, inputs.sources, config);
+    const declared = inputs.case.grading_qualification orelse return fail(io, "The case declares no grader qualification. No API call made.");
+    const grader = try qualification.inspect(io, a, .cwd(), declared, inputs.case, inputs.rubric_bytes, inputs.sources, config);
     const output = directories.open(io, .cwd(), options.output) catch return fail(io, "Output must be an existing safe directory. No API call made.");
     defer output.close(io);
     // Exclusive new reports cannot overwrite source/spec/clarification files.
@@ -110,7 +111,7 @@ fn unchanged(io: std.Io, a: std.mem.Allocator, options: Options, inputs: c.Captu
         error.OutOfMemory, error.Cancelled => err,
         else => false,
     };
-    const current_grader = qualification.inspect(io, a, .cwd(), current.case.grading_qualification, current.case, current.rubric_bytes, current.sources, config) catch |err| return switch (err) {
+    const current_grader = qualification.inspect(io, a, .cwd(), current.case.grading_qualification orelse return false, current.case, current.rubric_bytes, current.sources, config) catch |err| return switch (err) {
         error.OutOfMemory, error.Cancelled => err,
         else => false,
     };

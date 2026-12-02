@@ -22,7 +22,17 @@ pub fn parse(args: []const []const u8) error{InvalidArguments}!Options {
     return .{ .report = report orelse return error.InvalidArguments, .review = review orelse return error.InvalidArguments, .output = destination orelse return error.InvalidArguments };
 }
 
+/// What one workflow's adjudication command is: the adjudicator over its report kind, its build step and the noun its
+/// retained document goes by.
+pub const Command = struct { Adjudicator: type, step: []const u8, report_name: []const u8, document: []const u8 };
+
+pub const spec_command: Command = .{ .Adjudicator = adjudication, .step = "adjudicate-spec", .report_name = "relative-e2e-report.json", .document = "specification" };
+
 pub fn main(init: std.process.Init) !void {
+    return run(init, spec_command);
+}
+
+pub fn run(init: std.process.Init, comptime command: Command) !void {
     const a = init.arena.allocator();
     const io = init.io;
     var it = try std.process.Args.Iterator.initAllocator(init.minimal.args, a);
@@ -31,14 +41,14 @@ pub fn main(init: std.process.Init) !void {
     var args: std.ArrayList([]const u8) = .empty;
     while (it.next()) |arg| try args.append(a, arg);
     if (args.items.len == 1 and std.mem.eql(u8, args.items[0], "--help")) {
-        try std.Io.File.stdout().writeStreamingAll(io, "Usage: zig build adjudicate-spec -- --report <relative-e2e-report.json> --review <relative-adjudication-record.json> --output <existing-relative-directory>\nOffline only. Validates a rubric judgment record against the retained report --report names. Creates a new adjudication directory holding copies of both and the decision; never changes the workflow or original report. Exit 0 accepted, 1 rejected/error, 2 unresolved.\n");
+        try std.Io.File.stdout().writeStreamingAll(io, "Usage: zig build " ++ command.step ++ " -- --report <" ++ command.report_name ++ "> --review <relative-adjudication-record.json> --output <existing-relative-directory>\nOffline only. Validates a rubric judgment record against the retained report --report names. Creates a new adjudication directory holding copies of both and the decision; never changes the workflow or original report. Exit 0 accepted, 1 rejected/error, 2 unresolved.\n");
         return;
     }
     const options = parse(args.items) catch return fail(io, "Invalid arguments; use --help. No API call is possible.");
     const original = files.read(io, a, .cwd(), options.report) catch return fail(io, "Original report unavailable.");
     const review = files.read(io, a, .cwd(), options.review) catch return fail(io, "Adjudication record unavailable.");
     var rejection: ?adjudication.Rejection = null;
-    const result = adjudication.evaluateReporting(a, review, original, &rejection) catch |err| return fail(io, try std.fmt.allocPrint(a, "Adjudication rejected: {s}{s}.", .{ @errorName(err), try rejectionDetail(a, rejection) }));
+    const result = command.Adjudicator.evaluateReporting(a, review, original, &rejection) catch |err| return fail(io, try std.fmt.allocPrint(a, "Adjudication rejected: {s}{s}.", .{ @errorName(err), try rejectionDetail(a, rejection) }));
     const parent = directories.open(io, .cwd(), options.output) catch return fail(io, "Output must be an existing safe directory.");
     defer parent.close(io);
     var random: [16]u8 = undefined;
@@ -51,7 +61,7 @@ pub fn main(init: std.process.Init) !void {
     try output.write(io, dir, "original-report.json", original);
     try output.write(io, dir, "adjudication-record.json", review);
     try output.write(io, dir, "report.json", try std.json.Stringify.valueAlloc(a, result, .{ .whitespace = .indent_2 }));
-    try output.write(io, dir, "report.md", try markdown(a, result));
+    try output.write(io, dir, "report.md", try markdown(@TypeOf(result), a, result, command.document));
     try std.Io.File.stdout().writeStreamingAll(io, try std.fmt.allocPrint(a, "Acceptance: {s}\nAdjudication: {s}/{s}/report.md\n", .{ @tagName(result.acceptance), options.output, name }));
     switch (result.acceptance) {
         .passed => {},
@@ -73,10 +83,10 @@ fn rejectionDetail(a: std.mem.Allocator, rejection: ?adjudication.Rejection) ![]
     return out.toOwnedSlice();
 }
 
-fn markdown(a: std.mem.Allocator, result: adjudication.Adjudication) ![]const u8 {
+fn markdown(comptime Result: type, a: std.mem.Allocator, result: Result, document: []const u8) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(a);
     defer out.deinit();
-    try out.writer.print("# Specification adjudication\n\nAcceptance: **{s}**", .{@tagName(result.acceptance)});
+    try out.writer.print("# {c}{s} adjudication\n\nAcceptance: **{s}**", .{ std.ascii.toUpper(document[0]), document[1..], @tagName(result.acceptance) });
     switch (result.acceptance) {
         .passed => {},
         .failed => |reason| try out.writer.print(" ({s})", .{@tagName(reason)}),
