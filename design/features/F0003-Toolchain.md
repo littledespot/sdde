@@ -7,6 +7,12 @@ validation are connected through [registered workflow bindings](../../src/applic
 The closed project/preset contracts and bounds are defined below. Full target
 repository discovery and file/command authorization remain separate work.
 
+**Amended by [ADR 0051](../decisions/0051-stack-agnostic-engine.md)** (4 December 2026; not
+built): the engine is tech-stack agnostic and the toolchain is its facade to a stack. A stack's
+rules therefore belong in the toolchain documents, and no engine-registered policy may carry
+one. This document still describes the implemented form; §1, §3.2, §3.4, §3.5 and §5 mark
+where that form is superseded.
+
 **Classification:** Core, read-only mechanical toolchain provider
 
 **Execution:** Selected-workflow setup under ADR 0003, not fixed startup.
@@ -46,6 +52,8 @@ consumers, `compile-naming-policy` and `prepare-reference-tokens`.
   `compile-naming-policy` operation normalizes ([§3.5](#35-registered-lexical-naming-rules);
   [F0100 §3.6](F0100-SpecWorkflow.md#36-shared-naming-policy-and-path-token-grammar)). Full
   environment/file-kind authorization and repository discovery remain separate work.
+  Superseded by ADR 0051 for a stack's rules: they come from toolchain data, and only the
+  rules for the engine's own files stay registered (not built).
 
 ### Workflow bindings
 
@@ -127,6 +135,9 @@ policies: [project.zig@1]
   `environment`.
 - Policy references are exact registered `<policy-id>@<positive-integer>` IDs.
 - Lists contain no duplicates.
+- Superseded by ADR 0051 (not built): `project.zig@1` in these examples is a stack policy
+  registered in the engine, which leaves the registry, and these documents gain the stack's
+  rules as fields under a contract that is not written.
 
 ### 3.3 Inheritance and merge
 
@@ -152,7 +163,10 @@ policies: [project.zig@1]
 - The safety gate also injects every compiler-locked required policy and rejects a
   missing/duplicate registry definition.
 - Package documents cannot define a command, path, capability, executable
-  implementation, or safety exception.
+  implementation, or safety exception. Superseded in part by ADR 0051 (not built): a
+  preset declares its stack's commands, paths and file kinds as closed data inside the
+  engine's locked limits. It still defines no executable implementation and no safety
+  exception.
 
 Only the safety gate constructs `ValidToolchain`. It owns the immutable compiled
 policy descriptors; it contains no raw YAML, source path, mutable map,
@@ -201,7 +215,8 @@ hide these responsibilities behind an accessor.
   or invalidates `valid_toolchain` after it is produced.
 
 - The project/preset YAML documents select registered policy IDs; they never supply raw
-  rules.
+  rules. Superseded by ADR 0051 (not built): the documents supply the stack's rules, naming
+  rules included, and no registered policy carries a stack fact.
 - Engine filenames reuse their owning artifact and configuration constants.
 - No second policy registry, runtime fallback, filesystem grant or persisted naming
   state is introduced.
@@ -242,7 +257,8 @@ of `_structure.yaml` and its sibling examples: they are non-normative source mat
 never reads them as a default, silently upgrades them, or falls back to them. Package documents
 admit no command, path or capability (§3.4); command, path-pattern and file-kind policy would
 need their own contracts ([§10.3–§10.4](../contracts/10-toolchain-presets.md#103-file-kind-policies))
-before becoming runtime authority.
+before becoming runtime authority. ADR 0051 decides where those contracts put the rules: in
+the package and project documents, as closed data.
 
 ## 6. Acceptance criteria
 

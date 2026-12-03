@@ -224,11 +224,11 @@ The engine, not model instructions, fixes these operational choices:
     against one total-token budget per execution, shared by all inference.
     No call starts at or above it, and budget rejection is fatal
     for every inference purpose. Retries remain explicitly local.
-33. A workflow never modifies or overwrites an existing semantic-principles file.
-    Principles are read-only input to a workflow, and path validation rejects every
-    project operation against their root
-    ([ADR 0015](decisions/0015-specification-principle-review.md),
-    [Section 11](contracts/11-path-validation.md)).
+33. A workflow never modifies or overwrites an existing semantic-principles file. Principles are read-only input to a workflow, and path validation rejects every project operation against their root
+    ([ADR 0015](decisions/0015-specification-principle-review.md), [Section 11](contracts/11-path-validation.md)).
+34. The engine is tech-stack agnostic. No engine code, registry, schema, engine-owned guidance or shipped workflow definition names or assumes a target project's language, runtime, framework, package manager, test runner or other tool.
+    The toolchain, the project's `toolchain.yaml` and the presets it selects, is the facade between the engine and a stack, one generic mechanism through which the engine works with any stack and executes commands on it: every stack fact the engine uses is closed declarative toolchain data that has passed the safety gate,
+    the engine reaches a stack only through it, and supporting another stack never changes the engine ([ADR 0051](decisions/0051-stack-agnostic-engine.md)).
 
 ---
 
@@ -1106,6 +1106,8 @@ status.
 | [0047](decisions/0047-engine-composed-primary-story.md) | Engine-composed primary user story | Accepted |
 | [0048](decisions/0048-engine-derived-specification-title.md) | Engine-derived specification title | Accepted |
 | [0049](decisions/0049-plan-first-slice.md) | The first Plan slice | Accepted |
+| [0050](decisions/0050-plan-design-decisions.md) | Plan design decisions: no model review, approval with Tasks, one Plan state, preset-declared file kinds and commands, no process, the typed file registry | Accepted |
+| [0051](decisions/0051-stack-agnostic-engine.md) | The engine is tech-stack agnostic; the toolchain is the facade | Accepted |
 
 Additional accepted feature boundaries:
 

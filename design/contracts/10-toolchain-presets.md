@@ -18,11 +18,11 @@ Part of the [proposed design](../design.md#10-development-environment-presets), 
   implemented contract instead rejects the whole registry
   ([F0003 §3.1](../features/F0003-Toolchain.md#31-package-layout-and-limits)).
 
-**Current authoring boundary:** [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract)
-documents the implemented
-closed package/project shapes and stable union of registered policy IDs. The richer
-policy concepts below are proposed design, not additional currently accepted YAML
-fields.
+**Current authoring boundary:** [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract) documents the implemented closed package/project shapes and stable union of registered policy IDs.
+The richer policy concepts below are proposed design, not additional currently accepted YAML fields.
+[ADR 0051](../decisions/0051-stack-agnostic-engine.md) rules that, once built, they live in the preset and project documents as closed data, and the engine holds no stack's rules.
+It supersedes every clause below that has the engine register or name a stack's own reader, adapter, extractor, check, build model or tool (§10.2, §10.4, §10.5, §10.7, §10.8);
+in their place the engine reaches a stack only through the data and commands the toolchain declares, in one shape for every stack, package management included (none of this is built).
 
 React, Node, Java, and .NET should not be four flat, monolithic alternatives. React is a framework, Node is a runtime, Java is a language/ecosystem, and .NET is a runtime/toolchain. Presets must therefore be composable.
 

@@ -3228,6 +3228,9 @@ fn verifyPublication(io: std.Io, allocator: std.mem.Allocator, project: std.Io.D
         shown += 1;
     }
     try std.testing.expect(shown != 0);
+    check = "published spec.md re-renders to its own bytes and passes Plan's gate";
+    try std.testing.expectEqualStrings(specification, try @import("../../src/domain/specification_markdown.zig").render(a, parsed));
+    try std.testing.expect(try @import("../../src/domain/plan_inputs.zig").gate(a, specification, .{ .state = null, .forms = &.{} }) == .ready);
     check = "no manufactured persisted clarification";
     const clarifications = @import("../../src/domain/clarification_inputs.zig");
     const clarification_bytes = try project.readFileAlloc(io, "engine/workflows/features/chosen/state/clarifications.json", a, .limited(8_388_608));

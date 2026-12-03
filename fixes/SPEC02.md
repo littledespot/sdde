@@ -13,7 +13,8 @@ measurements and earlier references are in git history (`fixes/FIX06.md` before 
 **Gate (ADR 0034): the user's to declare.** The HEAD set of 9 November 2026, the first set on a committed, unmodified build
 (`a3d083e`, source `5fb59f67…`, 3 runs per case, none retried), published 6 of 6, and `adjudicate-spec` accepted every run with
 no lost or weakened requirement ([Z_SPEC01](Z_SPEC01.md) Next 6). The user judged it enough stability evidence for now (9
-November 2026: "three per case is enough for now"). ADR 0034 leaves actioning Plan to the user, so none is started. The gate is
+November 2026: "three per case is enough for now"). ADR 0034 leaves actioning Plan to the user, who actioned it on 3 December
+2026 without declaring the gate passed ([ADR 0050](../design/decisions/0050-plan-design-decisions.md)). The gate is
 re-run on the build after E1–E4 land, as one closing set after the output-track changes (§3) are each kept or reverted (decided
 14 November 2026: "the above recommendations are approved"), so the evidence comes from the build Plan work would start from
 (ADR 0034 "The gate"). The closing set and the paragraph set ran on 16 November 2026, each 6 of 6 published and passed with no

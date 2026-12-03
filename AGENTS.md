@@ -10,9 +10,9 @@ closed declarative workflows from the configured `paths.workflows` root.
 
 - The initial suite, `specify -> plan -> tasks -> implement`, is four workflow
   definitions, not a fixed registry. Projects never supply code or capabilities.
-- Every LLM response is untrusted candidate data. Deterministic code, closed
-  schemas, validators, validated publication, evidence and explicit human approvals
-  own workflow authority.
+- The engine is tech-stack agnostic, always. The toolchain is the generic facade through which it works with, and runs commands on, a project's stack ([ADR 0051](design/decisions/0051-stack-agnostic-engine.md)).
+- Every LLM response is untrusted candidate data. Deterministic code, closed schemas, validators, validated
+  publication, evidence and explicit human approvals own workflow authority.
 
 ## Repository role
 
@@ -65,7 +65,7 @@ source, copy or edit `.env.e2e`; the launchers load it.
   [0009](design/decisions/0009-atomic-workflow-execution.md) atomic execution,
   [0010](design/decisions/0010-explicit-feature-directory.md) feature directory,
   [0011](design/decisions/0011-provider-owned-request-limits.md) provider-owned
-  limits.
+  limits, [0051](design/decisions/0051-stack-agnostic-engine.md) stack-agnostic engine.
 - [ADR 0034](design/decisions/0034-spec-quality-gate.md): no Plan, Tasks or
   Implement work until the user declares the Spec quality gate passed. If asked to
   start it, report the gate.

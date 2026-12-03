@@ -188,3 +188,43 @@ test "the gate rejects what a plan can't be made from, each with its cause" {
         try testing.expectEqual(Rejection.too_many_records, (try gate(a, many.written(), none)).rejected);
     }
 }
+
+test "a user's edit of the specification is planned from while it still parses with every record identified" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const none: clarification.Captures = .{ .state = null, .forms = &.{} };
+    const base = (try gate(a, specification_text, none)).ready;
+    // A changed record, a removed record and an added record with a new ID: each is planned from as it now reads.
+    for ([_]struct { []const u8, []const u8, usize }{
+        .{ "The app must start.", "The app must start within a second.", 2 },
+        .{ "- **AC-001**: **When** The app starts. **Then** It works.\n\n", "", 1 },
+        .{ "- **FR-001**: The app must start.", "- **FR-001**: The app must start.\n\n- **FR-002**: The app must stop.", 3 },
+    }) |edit| {
+        const edited = try std.mem.replaceOwned(u8, a, specification_text, edit[0], edit[1]);
+        try testing.expect(!std.mem.eql(u8, edited, specification_text));
+        const ready = (try gate(a, edited, none)).ready;
+        try testing.expectEqual(edit[2], plan.count(ready.specification));
+        // The plan is made from the edited bytes, so it is not the plan of the specification as it was.
+        try testing.expectEqualStrings(edited, ready.specification_bytes);
+        try testing.expect(!std.mem.eql(u8, &base.state, &ready.state));
+    }
+}
+
+test "an edit that repeats an ID, or a deferred question, blocks the plan" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const none: clarification.Captures = .{ .state = null, .forms = &.{} };
+    // Each record parses on its own; the specification names one record twice. The codec's own tests cover a record that
+    // doesn't parse.
+    const repeated = try std.mem.replaceOwned(u8, a, specification_text, "- **FR-001**: The app must start.", "- **FR-001**: The app must start.\n\n- **FR-001**: The app must stop.");
+    try testing.expect(!std.mem.eql(u8, repeated, specification_text));
+    try testing.expectEqual(Rejection.specification_invalid, (try gate(a, repeated, none)).rejected);
+    // A deferral is a request to leave the question open, with a reason in place of an answer: the question is unanswered.
+    const open = try std.mem.replaceOwned(u8, a, closed_form, "requestedStatus: closed", "requestedStatus: open");
+    const deferred = try std.mem.replaceOwned(u8, a, open, "<!-- sdd:answer:start -->\na\n", "<!-- sdd:answer:start -->\ndefer: later\n");
+    try testing.expect(!std.mem.eql(u8, open, closed_form) and !std.mem.eql(u8, deferred, open));
+    const forms = [_]clarification.FormCapture{form("S01", deferred)};
+    try testing.expectEqual(Rejection.clarification_open, (try gate(a, specification_text, .{ .state = null, .forms = &forms })).rejected);
+}

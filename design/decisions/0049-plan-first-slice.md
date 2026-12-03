@@ -198,7 +198,7 @@ whether a plan built this way is any good. The slice is the path, not Plan.
 - **Spec guard.** A request-projection freeze taken before the slice equals one taken after: the
   slice doesn't change Spec's model input.
 - **Not built.** Plan state and staleness after publication, discovery and repository facts,
-  policy descriptors, `PNN` forms and their pause, model review, approval and
+  preset-declared stack rules, `PNN` forms and their pause, model review, approval and
   `plan_review_pending`, the Tasks gate (the first-slice table in PLAN01 §9 lists them with
   their decisions), Plan run measures, and §18.3's principle-consideration unit
   (18-plan.md:174; 09-configuration.md:346). The
