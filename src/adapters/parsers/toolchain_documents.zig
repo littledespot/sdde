@@ -48,22 +48,106 @@ test "parses the closed project and preset YAML shapes" {
     defer arena.deinit();
     var adapter: Adapter = .{};
     const captures = [_]toolchain.Capture{
-        .{ .name = toolchain.project_filename, .bytes = "schema: project-toolchain/v1\npresets: [app@1.0.0]\npolicies: []\n" },
-        .{ .name = "app.toolchain-preset.yaml", .bytes = "schema: toolchain-preset/v1\npackage: app@1.0.0\nlayer: framework\nextends: []\npolicies: []\n" },
+        .{ .name = toolchain.project_filename, .bytes = "schema: project-toolchain/v2\npresets: [app@1.0.0]\n" },
+        .{ .name = "app.toolchain-preset.yaml", .bytes = "schema: toolchain-preset/v2\npackage: app@1.0.0\nlayer: framework\nextends: []\nnaming: []\n" },
     };
     const documents = try adapter.parser().parse(arena.allocator(), &captures);
     const project = try toolchain_schema.parseProject(arena.allocator(), documents[0]);
     const registry = try toolchain_schema.parseRegistry(arena.allocator(), documents[1..]);
     try std.testing.expectEqualStrings("app@1.0.0", project.presets[0]);
     try std.testing.expectEqualStrings("app@1.0.0", registry.presets[0].package);
+    try std.testing.expectEqual(@as(usize, 0), registry.presets[0].naming.len);
+}
+
+/// A preset document with the given naming list, as YAML.
+fn presetWith(allocator: std.mem.Allocator, naming: []const u8) ![]const u8 {
+    return std.fmt.allocPrint(allocator, "schema: toolchain-preset/v2\npackage: stack@1.0.0\nlayer: language\nextends: []\nnaming:\n{s}", .{naming});
+}
+
+test "a preset declares its stack's naming rules, so two unrelated stacks need no engine change" {
+    // Two stacks the engine knows nothing of, each described by its preset alone.
+    for ([_]struct { []const u8, []const u8, toolchain_naming_kind }{
+        .{ "  - {id: py.source, kind: extension, value: .py, case: sensitive}\n  - {id: py.manifest, kind: manifest, value: pyproject.toml, case: sensitive}\n", "pyproject.toml", .manifest },
+        .{ "  - id: go.source\n    kind: extension\n    value: .go\n    case: sensitive\n  - id: go.manifest\n    kind: manifest\n    value: go.mod\n    case: insensitive\n", "go.mod", .manifest },
+    }) |stack| {
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var adapter: Adapter = .{};
+        const captures = [_]toolchain.Capture{.{ .name = "stack.toolchain-preset.yaml", .bytes = try presetWith(a, stack[0]) }};
+        const registry = try toolchain_schema.parseRegistry(a, try adapter.parser().parse(a, &captures));
+        const rules = registry.presets[0].naming;
+        try std.testing.expectEqual(@as(usize, 2), rules.len);
+        try std.testing.expectEqual(@import("../../domain/naming_rule.zig").Kind.extension, rules[0].kind);
+        try std.testing.expectEqual(stack[2], rules[1].kind);
+        try std.testing.expectEqualStrings(stack[1], rules[1].value);
+        try std.testing.expect(rules[0].case_sensitive);
+        // `case: insensitive` is the Go manifest's.
+        try std.testing.expectEqual(!std.mem.eql(u8, stack[1], "go.mod"), rules[1].case_sensitive);
+    }
+}
+
+const toolchain_naming_kind = @import("../../domain/naming_rule.zig").Kind;
+
+test "a preset's naming list is closed: no reserved name, unknown field, missing field or loose flag" {
+    for ([_][]const u8{
+        // `reserved` names the engine's own files; a preset may not declare one.
+        "  - {id: x.reserved, kind: reserved, value: toolchain.yaml, case: sensitive}\n",
+        // An unknown field, a missing field, an unknown kind and a case that is neither choice.
+        "  - {id: x.source, kind: extension, value: .x, case: sensitive, extra: x}\n",
+        "  - {id: x.source, kind: extension, value: .x}\n",
+        "  - {id: x.source, kind: module, value: .x, case: sensitive}\n",
+        "  - {id: x.source, kind: extension, value: .x, case: maybe}\n",
+        // A well-shaped rule the lexical contract refuses: an extension without its dot.
+        "  - {id: x.source, kind: extension, value: x, case: sensitive}\n",
+        // A rule that is not a mapping, and a naming value that is not a list.
+        "  - x.source\n",
+    }) |naming| {
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var adapter: Adapter = .{};
+        const captures = [_]toolchain.Capture{.{ .name = "stack.toolchain-preset.yaml", .bytes = try presetWith(a, naming) }};
+        try std.testing.expectError(error.InvalidToolchain, toolchain_schema.parseRegistry(a, try adapter.parser().parse(a, &captures)));
+    }
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var adapter: Adapter = .{};
+    const scalar_naming = [_]toolchain.Capture{.{ .name = "stack.toolchain-preset.yaml", .bytes = "schema: toolchain-preset/v2\npackage: stack@1.0.0\nlayer: language\nextends: []\nnaming: .x\n" }};
+    try std.testing.expectError(error.InvalidToolchain, toolchain_schema.parseRegistry(arena.allocator(), try adapter.parser().parse(arena.allocator(), &scalar_naming)));
+}
+
+test "the first versions and the policy selector they carried are rejected" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var adapter: Adapter = .{};
+    for ([_][]const u8{
+        // The version alone differs from a valid document.
+        "schema: project-toolchain/v1\npresets: []\n",
+        "schema: project-toolchain/v1\npresets: []\npolicies: []\n",
+        "schema: project-toolchain/v2\npresets: []\npolicies: []\n",
+    }) |bytes| {
+        const captures = [_]toolchain.Capture{.{ .name = toolchain.project_filename, .bytes = bytes }};
+        try std.testing.expectError(error.InvalidToolchain, toolchain_schema.parseProject(a, (try adapter.parser().parse(a, &captures))[0]));
+    }
+    for ([_][]const u8{
+        // The version alone differs from a valid document.
+        "schema: toolchain-preset/v1\npackage: app@1.0.0\nlayer: framework\nextends: []\nnaming: []\n",
+        "schema: toolchain-preset/v1\npackage: app@1.0.0\nlayer: framework\nextends: []\npolicies: []\n",
+        "schema: toolchain-preset/v2\npackage: app@1.0.0\nlayer: framework\nextends: []\npolicies: []\n",
+    }) |bytes| {
+        const captures = [_]toolchain.Capture{.{ .name = "app.toolchain-preset.yaml", .bytes = bytes }};
+        try std.testing.expectError(error.InvalidToolchain, toolchain_schema.parseRegistry(a, try adapter.parser().parse(a, &captures)));
+    }
 }
 
 test "rejects unsafe YAML and closed-schema violations" {
     const syntax_invalid = [_][]const u8{
-        "schema: project-toolchain/v1\nschema: duplicate\npresets: []\npolicies: []\n",
+        "schema: project-toolchain/v2\nschema: duplicate\npresets: []\n",
         "base: &base value\ncopy: *base\n",
         "value: !custom tagged\n",
-        "---\nschema: project-toolchain/v1\n---\nschema: project-toolchain/v1\n",
+        "---\nschema: project-toolchain/v2\n---\nschema: project-toolchain/v2\n",
     };
     for (syntax_invalid) |bytes| {
         var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -77,8 +161,8 @@ test "rejects unsafe YAML and closed-schema violations" {
     }
 
     const schema_invalid = [_][]const u8{
-        "schema: project-toolchain/v1\npresets: []\npolicies: []\nunknown: rejected\n",
-        "schema: project-toolchain/v1\npresets: latest\npolicies: []\n",
+        "schema: project-toolchain/v2\npresets: []\nunknown: rejected\n",
+        "schema: project-toolchain/v2\npresets: latest\n",
         "version: \"1.0\"\nframework: placeholder\n",
     };
     for (schema_invalid) |bytes| {

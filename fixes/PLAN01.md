@@ -115,7 +115,7 @@ path end to end, offline and live, with no change to Spec's model input.
 | Required-authority ledger, reconcile, routing, gate | Generic; Plan owns `design_decision` and `policy_predicate`; no Plan seed producer | `src/domain/required_authority.zig:16`, `:94-96`, `:410-413`; seeds only `specification_authority.zig`, `source_preservation.zig` |
 | Clarification registry, `PNN` IDs, forms, refresh | Generic for S/P/T; a rejected form of any stage blocks before any model call (E7 stage 1); a valid closed form or `cancel` is authenticated and accepted before refresh, by code that reads no stage (E7 stage 4; PD3); refresh rejects an unauthenticated answer and allocates IDs per stage; the views re-render every stage's forms; progress ignores the stage (§4) | `src/domain/clarification_inputs.zig:27`; `src/domain/clarification_acceptance.zig:11-21`; `src/domain/clarification_refresh.zig:54-61`, `:66-72`, `:100-119`; `src/domain/clarification_views.zig:7-41`; SPEC01 §5 E7 |
 | Authentication chain | Built for Spec clarification answers: the invoking OS account, a runner-issued single-use lease, evidence on each response in `state/clarifications.json`; ADR 0025 scopes it to Specify | 13-05:381-497, :422-425; `src/actions/clarification/authenticate_actor.zig`; ADR 0025:6-7, :337-342 (Decisions 1 to 4) |
-| Toolchain capture and registered policies | Generic; two policies, naming rules only, one of them a stack policy (PD7) | `src/composition/toolchain_policy_registry.zig:6-20`; `src/domain/toolchain.zig:40-46` |
+| Toolchain capture and registered policies | Generic; one engine policy naming only the engine's own files, and each selected preset's declared naming rules (ADR 0051) | `src/composition/toolchain_policy_registry.zig`; `src/domain/toolchain.zig`; `src/domain/toolchain_safety.zig` |
 | Workspace filesystem policy | Resolved at startup | `runInProjectWithRegistry` in `src/composition/root.zig`; `src/adapters/filesystem/workspace_path_policy.zig:1` |
 | Principle capture | Generic, persisted, read by the Spec records request and Plan's request (Z_SPEC01 Q17; ADR 0049 Decision 7); bounded by engine constants | `spec.workflow.yaml` and `plan.workflow.yaml`, step `principles`; `src/domain/specification_principles.zig`; 09-configuration.md:346; 13-01:430-432 |
 | `spec.md` codec | Renders and parses. Spec publication checks a document projected from run values; Plan's gate parses the file on disk and prints each record through the same record renderer (PD4) | `src/domain/specification_markdown.zig`, `parse` and `recordBlock`; `validate_specification_rendering.zig:13-20`; `src/domain/plan_inputs.zig`, `gate` |
@@ -371,9 +371,9 @@ in ADR 0050).
     `toolchain.yaml` selects declare its typed file kinds, roots, placement and commands as
     closed data; one environment, the project root (ADR 0050 Decision 4). The engine registers
     no stack, and a new stack is new preset data (ADR 0051).
-  - **Not built.** The toolchain documents hold only package references and policy IDs (F0003
-    §3.2), and the engine registry still holds the stack policy `project.zig@1`
-    (`toolchain_policy_registry.zig:16-19`), which leaves it with Phase 2.
+  - **Built in part** (4 December 2026; ADR 0051): a preset declares its stack's naming rules,
+    and the engine registry no longer holds a stack. **Not built:** a preset's file kinds,
+    roots, placement and commands (Phase 2).
 - **PD14. Whether Plan runs commands.**
   - **Decided** 3 December 2026: Plan runs no process; a command is available when a selected
     preset declares it and the manifest facts back it (ADR 0050 Decision 5).
@@ -967,8 +967,8 @@ What each engine-track item means for Plan; its status is its owner's.
   policy files, changed only when the user asks (CLAUDE.md "Claude Code setup").
 - **No project to plan against.** Hello-world's case sits under
   `test/e2e/wf-001-hello-world/node-vitest/`, with its rubric at `rubric/spec.json`;
-  loan-renewal's is flat. Both select no preset and no policy (`principles/toolchain.yaml`:
-  `presets: []`, `policies: []`) and install no project files, yet both cases' principles are
+  loan-renewal's is flat. Both select no preset (`principles/toolchain.yaml`: `presets: []`)
+  and install no project files, yet both cases' principles are
   written for a Node, TypeScript and Vitest project (`architecture.md:6`,
   `project-structure.md:36`). `design/toolchainPresets/node-vitest.yaml` is matching source
   material, never runtime configuration (10-toolchain-presets.md:10-11), and no preset for
@@ -1210,15 +1210,14 @@ the gate. Owed:
 manifest facts settled, under ADR 0051: the engine stays tech-stack agnostic, and every stack
 fact is preset data.
 
+- **Built** (4 December 2026; ADR 0051 "Consequences"): presets declare their stack's naming
+  rules in version 2 documents, `project.zig@1` is out of the engine registry, and the tests
+  that selected it use a preset fixture (`src/test_fixtures/stack_preset.zig`).
 - **Delivers:**
-  - the closed contract by which a preset declares typed file kinds, roots, naming rules,
-    manifests, placement options and commands, in one shape for every stack, package
-    management included, with the engine's validation of it through the safety gate, and the
-    engine's versioned, stack-neutral name transforms;
-  - `project.zig@1` removed from the engine registry, so no registered policy carries a stack
-    fact, and the tests and smoke that select it given a preset fixture
-    (`test/packaging/smoke.zig`, `test/integration/workflow_tests.zig`,
-    `src/reference_preparation_test.zig`);
+  - the closed contract by which a preset declares typed file kinds, roots, manifests,
+    placement options and commands, in the same version-2 preset document, one shape for
+    every stack, package management included, with the engine's validation of it through the
+    safety gate, and the engine's versioned, stack-neutral name transforms;
   - a Node, TypeScript and Vitest preset as development-case data (§8), never engine code.
 - **Proof:**
   - accepted and rejected presets, with unknown fields and a version mismatch, and fixed test

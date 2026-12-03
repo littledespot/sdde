@@ -54,11 +54,11 @@ pub const Action = struct {
         try checkpoint(diagnostic, runtime, .validate_project);
         const project = steps.validateProject(scratch, documents) catch |err| return stopped(diagnostic, .validate_project, err);
         try checkpoint(diagnostic, runtime, .validate_registry);
-        const registry = steps.validateRegistry(scratch, documents) catch |err| return stopped(diagnostic, .validate_registry, err);
+        const registry = steps.validateRegistry(scratch, documents, self.policies) catch |err| return stopped(diagnostic, .validate_registry, err);
         try checkpoint(diagnostic, runtime, .resolve_inheritance);
         const resolved = steps.resolveInheritance(scratch, project, registry) catch |err| return stopped(diagnostic, .resolve_inheritance, err);
         try checkpoint(diagnostic, runtime, .compose);
-        const selected = steps.compose(scratch, project, resolved) catch |err| return stopped(diagnostic, .compose, err);
+        const selected = steps.compose(scratch, resolved) catch |err| return stopped(diagnostic, .compose, err);
         try checkpoint(diagnostic, runtime, .validate_safety);
         return steps.validateSafety(retained, selected, self.policies) catch |err| return stopped(diagnostic, .validate_safety, err);
     }
@@ -121,10 +121,13 @@ pub const steps = struct {
         return schema.parseProject(allocator, documents[0]);
     }
 
-    pub fn validateRegistry(allocator: std.mem.Allocator, documents: []const toolchain.RawDocument) toolchain.Error!toolchain.Registry {
+    /// Every installed preset validates, selected or not: its schema and rules, its inheritance on its own, and no rule ID
+    /// an engine policy holds.
+    pub fn validateRegistry(allocator: std.mem.Allocator, documents: []const toolchain.RawDocument, policies: toolchain.PolicyRegistry) toolchain.Error!toolchain.Registry {
         if (documents.len == 0) return error.InvalidToolchain;
         const registry = try schema.parseRegistry(allocator, documents[1..]);
         try inheritance.validateCompleteRegistry(allocator, registry);
+        try safety.validateAgainstEngine(registry, policies);
         return registry;
     }
 
@@ -132,12 +135,12 @@ pub const steps = struct {
         return inheritance.resolve(allocator, project, registry);
     }
 
-    pub fn compose(allocator: std.mem.Allocator, project: toolchain.Project, resolved: toolchain.Resolved) toolchain.Error![]const []const u8 {
-        return composition.compose(allocator, project, resolved);
+    pub fn compose(allocator: std.mem.Allocator, resolved: toolchain.Resolved) toolchain.Error![]const toolchain.PolicyContract {
+        return composition.compose(allocator, resolved);
     }
 
     /// Only this step constructs the safety-valid owner.
-    pub fn validateSafety(allocator: std.mem.Allocator, selected: []const []const u8, policies: toolchain.PolicyRegistry) toolchain.Error!*safety.Owner {
+    pub fn validateSafety(allocator: std.mem.Allocator, selected: []const toolchain.PolicyContract, policies: toolchain.PolicyRegistry) toolchain.Error!*safety.Owner {
         return safety.validate(allocator, selected, policies);
     }
 };

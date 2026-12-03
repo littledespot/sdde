@@ -244,7 +244,7 @@ Deterministic checks should be used wherever the answer can be computed from con
 | Reference understanding | Source span validity, exact token preservation for structured formats, coverage ledger | Extract requirements, classify signals, recognize semantic conflicts | The engine can prove a citation exists; it cannot prove every semantic implication was found. |
 | Business/technical split | None; explicit references and exact values keep their typed rules ([§21.2](contracts/21-validation.md) records the removed lint) | Keep technical content out of the business spec ([§17.5](contracts/17-specify.md)) | The human who reviews and edits the published `spec.md` judges placement; no native check or post-generation review does (ADR 0023). |
 | Spec structure | Required fields, IDs, uniqueness, status, citation schema; the primary story joined from quoted business claims and any `open_question` claim an applied user answer kept ([ADR 0047](decisions/0047-engine-composed-primary-story.md)); typed rendering emits no placeholder and readback accepts only its closed grammar | Acceptance criteria, business rules, assumptions, non-goals | Testability and ambiguity are semantic reviews unless reducible to a schema rule. |
-| Repository facts | File inventory, manifests, installed dependencies, scripts, source/test roots, AST parse, tool availability | Interpret which existing areas are relevant to the feature | A model may select among real facts but may not invent facts. |
+| Repository facts | File inventory, manifests, installed dependencies, scripts, source/test roots, AST parse, tool availability, each read only through the toolchain (ADR 0051) | Interpret which existing areas are relevant to the feature | A model may select among real facts but may not invent facts. |
 | Plan structure | Artifact manifest, canonical paths, applicability, required sections, requirement coverage, allowed commands | Architecture, trade-offs, research rationale, minimal change choice, verification strategy, principle interpretation | Principle conflicts requiring judgment remain LLM/human decisions. |
 | Planned filenames | Authorize the exact project/kind/role option; derive locations and filename shape; enumerate, validate, and identify candidates; validate the selected candidate | Select an allowed semantic name source and then one engine-enumerated `pathCandidateId` | Raw filename/path proposal is disabled by default; fallback-only invalid paths receive preset-specific atomic repair guidance. |
 | Task graph | IDs, phase enum, references, coverage, DAG, dependency existence, write-set collisions, safe `[P]` calculation | Decompose work, descriptions, non-obvious dependencies, read/write intent | Engine may remove unsafe parallelism; it never invents missing semantic dependencies silently. |
@@ -851,7 +851,7 @@ The new engine is ready for production evaluation when all of the following are 
     - Every actionable project-file reference in tasks/implementation is only a `fileId`,
       renderers alone display validated paths. Inert prose never supplies operational authority.
 
-11. React, Node, Maven/Gradle Java, and multi-project .NET fixtures have accepted and rejected
+11. React, Node, Maven/Gradle Java, and multi-project .NET fixtures, each a preset supplied as toolchain data with no engine change (ADR 0051), have accepted and rejected
     option-binding, registered name-transform, zero/over-limit candidate, filename, placement,
     project-ownership, test-mapping, and content-coupled naming tests; overlapping kinds cannot
     be used to obtain a broader capability.
@@ -1125,7 +1125,7 @@ The following choices remain deferred. Resolve them under the project's
 explicit decision/approval rules before dependent implementation:
 
 - release build modes, remaining linking decisions beyond ADR 0007, and the supported platform matrix;
-- concrete JSON Schema, Markdown AST, tree-sitter/compiler, PDF, office, image/OCR, and overlay libraries;
+- concrete JSON Schema, Markdown AST, tree-sitter/compiler, PDF, office, image/OCR, and overlay libraries; no target-project language may be built in (ADR 0051);
 - the UI/API used to record manual verification evidence;
 - which binary reference readers ship in the first release versus plugins;
 - when concurrency above one becomes enabled by default;

@@ -233,8 +233,8 @@ pub fn add(b: *std.Build, executable: *std.Build.Step.Compile) *std.Build.Step.R
     const toolchain_executable = toolchain_directory.addCopyFile(executable.getEmittedBin(), executable.out_filename);
     _ = toolchain_directory.add(".sddtoolkit.json", configuration);
     _ = toolchain_directory.add(".sddtoolkit/workflows/toolchain.workflow.yaml", @embedFile("../../src/test_fixtures/toolchain.workflow.yaml"));
-    _ = toolchain_directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v1\npresets: [core@1.0.0]\npolicies: []\n");
-    _ = toolchain_directory.add(".sddtoolkit/toolchainPreset/core.toolchain-preset.yaml", "schema: toolchain-preset/v1\npackage: core@1.0.0\nlayer: environment\nextends: []\npolicies: []\n");
+    _ = toolchain_directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v2\npresets: [core@1.0.0]\n");
+    _ = toolchain_directory.add(".sddtoolkit/toolchainPreset/core.toolchain-preset.yaml", "schema: toolchain-preset/v2\npackage: core@1.0.0\nlayer: environment\nextends: []\nnaming: []\n");
     const toolchain_command = std.Build.Step.Run.create(b, "run packaged YAML-selected toolchain operations");
     toolchain_command.addFileArg(toolchain_executable);
     toolchain_command.addArg("toolchain-check");
@@ -330,7 +330,8 @@ pub fn add(b: *std.Build, executable: *std.Build.Step.Compile) *std.Build.Step.R
         inline for (comptime workflow_resources.paths(@embedFile("../../design/workflows/spec.workflow.yaml"))) |path| {
             _ = directory.addCopyFile(b.path("design/workflows/" ++ path), ".sddtoolkit/workflows/" ++ path);
         }
-        _ = directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v1\npresets: []\npolicies: [project.zig@1]\n");
+        // The project has no preset root, so its toolchain is invalid.
+        _ = directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v2\npresets: []\n");
         _ = directory.addCopyFile(b.path("test/e2e/wf-001-hello-world/reference/stories.md"), "references/Hello/stories.md");
         const check = std.Build.Step.Run.create(b, "load packaged generation YAML and resources without source assets or credentials");
         check.addFileArg(packaged);
@@ -354,7 +355,7 @@ pub fn add(b: *std.Build, executable: *std.Build.Step.Compile) *std.Build.Step.R
         inline for (comptime workflow_resources.paths(@embedFile("../../design/workflows/plan.workflow.yaml"))) |path| {
             _ = directory.addCopyFile(b.path("design/workflows/" ++ path), ".sddtoolkit/workflows/" ++ path);
         }
-        _ = directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v1\npresets: []\npolicies: [project.zig@1]\n");
+        _ = directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v2\npresets: []\n");
         _ = directory.addCopyFile(b.path("test/e2e/wf-002-loan-renewal/plan/spec.md"), "requirements/current/chosen/spec.md");
         const check = std.Build.Step.Run.create(b, "load the packaged Plan YAML and resources, and read a published specification, without source assets or credentials");
         check.addFileArg(packaged);

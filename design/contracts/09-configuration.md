@@ -168,7 +168,7 @@ placed into that sequence.
 
 - Bootstrap compiles an immutable reserved-location registry with explicit access classes.
 - Engine config, provider config, workflow-definition/state, reference,
-  principles/preset/template, VCS, and dependency-cache locations are
+  principles/preset/template and VCS locations, and the dependency-cache locations the selected presets declare (ADR 0051), are
   `engine_only`/`inaccessible` to project-file operations.
 - A workflow may activate a resource beneath an authorized workflow-resource root only by
   declaring its bounded typed reference in YAML; the compiler captures it into immutable
@@ -252,8 +252,8 @@ Configuration and content authority are separate systems.
 
 The root `.sddtoolkit.json` remains one closed document with no override or fallback
 merge layer. [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract)
-owns the implemented toolchain format: exact package references and stable union of
-registered policy IDs. The broader field-level composition below remains proposed
+owns the implemented toolchain format: exact package references, and each preset's declared
+naming rules (ADR 0051). The broader field-level composition below remains proposed
 policy design; it adds no fields to the implemented configuration or toolchain schemas.
 
 The broader policy-composition proposal orders layers, from least to most specific:

@@ -13,14 +13,14 @@ Part of the [proposed design](../design.md#10-development-environment-presets), 
   registry for any entry outside [F0003 §3.1](../features/F0003-Toolchain.md#31-package-layout-and-limits)'s
   layout; it ignores no entry. Selection resolves only exact preset ID/version references after
   every candidate validates. No filename alone creates preset identity.
-- Proposed (not built): a YAML/JSON candidate that is not a closed v1 preset produces a stable
+- Proposed (not built): a YAML/JSON candidate that is not a closed preset produces a stable
   inventory diagnostic; platform metadata is ignored only through a locked engine rule. The
   implemented contract instead rejects the whole registry
   ([F0003 §3.1](../features/F0003-Toolchain.md#31-package-layout-and-limits)).
 
-**Current authoring boundary:** [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract) documents the implemented closed package/project shapes and stable union of registered policy IDs.
+**Current authoring boundary:** [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract) documents the implemented closed package/project shapes: a preset declares its stack's naming rules, and the engine's policies name only its own files.
 The richer policy concepts below are proposed design, not additional currently accepted YAML fields.
-[ADR 0051](../decisions/0051-stack-agnostic-engine.md) rules that, once built, they live in the preset and project documents as closed data, and the engine holds no stack's rules.
+[ADR 0051](../decisions/0051-stack-agnostic-engine.md) rules that, once built, they too live in the preset documents as closed data, and the engine holds no stack's rules.
 It supersedes every clause below that has the engine register or name a stack's own reader, adapter, extractor, check, build model or tool (§10.2, §10.4, §10.5, §10.7, §10.8);
 in their place the engine reaches a stack only through the data and commands the toolchain declares, in one shape for every stack, package management included (none of this is built).
 
@@ -32,8 +32,8 @@ React, Node, Java, and .NET should not be four flat, monolithic alternatives. Re
 
 - [F0003 §3.2–§3.3](../features/F0003-Toolchain.md#32-exact-schemas) owns the preset and project
   YAML 1.2 contracts (documented by
-  [toolchain-preset-v1.schema.json](../schemas/toolchain-preset-v1.schema.json) and
-  [project-toolchain-v1.schema.json](../schemas/project-toolchain-v1.schema.json), which runtime
+  [toolchain-preset-v2.schema.json](../schemas/toolchain-preset-v2.schema.json) and
+  [project-toolchain-v2.schema.json](../schemas/project-toolchain-v2.schema.json), which runtime
   code does not load): exact `MAJOR.MINOR.PATCH` package references with no range or implicit
   `latest`, the closed `layer` enum, and an acyclic closure holding each identity once with no
   conflicting versions.
@@ -255,14 +255,14 @@ The sample's extension-to-string AST maps do not identify parser versions, query
 
 ### 10.6 Generated and forbidden paths
 
-Every compiled preset includes immutable deny rules for dependency caches, build output, source-control internals, engine internals, and any declared generated source:
+Every compiled environment policy includes immutable deny rules for source-control and engine internals, and the deny rules its presets declare for their stack's dependency caches, build output and generated source; the engine names no stack's directories (ADR 0051):
 
 [View the Generated and forbidden paths sample](../code.md#generated-and-forbidden-paths).
 
 - A generated path can be a read-only input only when repository discovery and the preset
   produce an engine-issued `generated_existing` file ID.
 - It is never accepted from a model path string.
-- Regeneration requires a specific task, registered generator command adapter, and declared
+- Regeneration requires a specific task, a preset-declared generator command, and declared
   ephemeral/generated effect policy; those command bytes are diff-gated and are not hand-edited
   or promoted as arbitrary model source.
 - Hand-editing compiled output is rejected.

@@ -1,13 +1,12 @@
 const std = @import("std");
 const toolchain = @import("toolchain.zig");
+const naming = @import("naming_rule.zig");
 
+/// The project layer: exactly `schema` and `presets`. It names no rule of its own (ADR 0051).
 pub fn parseProject(allocator: std.mem.Allocator, document: toolchain.RawDocument) toolchain.Error!toolchain.Project {
     const map = mapping(document.root) orelse return error.InvalidToolchain;
-    if (map.len != 3 or !scalarEquals(field(map, "schema"), toolchain.project_schema)) return error.InvalidToolchain;
-    return .{
-        .presets = try refList(allocator, field(map, "presets"), toolchain.max_refs, packageRefValid),
-        .policies = try refList(allocator, field(map, "policies"), toolchain.max_policies, policyRefValid),
-    };
+    if (map.len != 2 or !scalarEquals(field(map, "schema"), toolchain.project_schema)) return error.InvalidToolchain;
+    return .{ .presets = try refList(allocator, field(map, "presets"), toolchain.max_refs, packageRefValid) };
 }
 
 pub fn parseRegistry(allocator: std.mem.Allocator, documents: []const toolchain.RawDocument) toolchain.Error!toolchain.Registry {
@@ -24,7 +23,7 @@ pub fn parseRegistry(allocator: std.mem.Allocator, documents: []const toolchain.
             .package_id = package[0..split],
             .layer = std.meta.stringToEnum(toolchain.Layer, scalar(field(map, "layer")) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain,
             .extends = try refList(allocator, field(map, "extends"), toolchain.max_refs, packageRefValid),
-            .policies = try refList(allocator, field(map, "policies"), toolchain.max_policies, policyRefValid),
+            .naming = try namingList(allocator, field(map, "naming")),
         };
     }
     std.mem.sort(toolchain.Preset, presets, {}, lessPreset);
@@ -87,18 +86,44 @@ fn refList(
     return result;
 }
 
+/// A preset's naming rules: a sequence of exactly `{id, kind, value, case}` mappings, where `case` is `sensitive` or
+/// `insensitive`. A preset names its stack's files only, so `reserved`, which names the engine's own, is not a kind a
+/// preset may declare. Each preset's rules are validated here, selected or not, so whether the installed registry is
+/// valid never depends on what a project selects; the safety gate checks the selected set as a whole.
+fn namingList(allocator: std.mem.Allocator, node: ?*const toolchain.RawNode) toolchain.Error![]const naming.Rule {
+    const present = node orelse return error.InvalidToolchain;
+    const items = switch (present.*) {
+        .sequence => |values| values,
+        else => return error.InvalidToolchain,
+    };
+    if (items.len > naming.max_rules) return error.InvalidToolchain;
+    const rules = allocator.alloc(naming.Rule, items.len) catch return error.InvalidToolchain;
+    for (items, rules) |item, *rule| {
+        const map = mapping(item) orelse return error.InvalidToolchain;
+        if (map.len != 4) return error.InvalidToolchain;
+        const kind = std.meta.stringToEnum(PresetKind, scalar(field(map, "kind")) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain;
+        const case = std.meta.stringToEnum(Case, scalar(field(map, "case")) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain;
+        rule.* = .{
+            .id = .{ .bytes = scalar(field(map, "id")) orelse return error.InvalidToolchain },
+            .kind = switch (kind) {
+                inline else => |tag| @field(naming.Kind, @tagName(tag)),
+            },
+            .value = scalar(field(map, "value")) orelse return error.InvalidToolchain,
+            .case_sensitive = case == .sensitive,
+        };
+    }
+    naming.validate(rules) catch return error.InvalidToolchain;
+    return rules;
+}
+
+/// The naming kinds a preset may declare: every kind but `reserved`.
+const PresetKind = enum { extension, exact, glob, manifest };
+/// Whether a rule's value matches with or without case folding.
+const Case = enum { sensitive, insensitive };
+
 fn packageRefValid(reference: []const u8) bool {
     const split = std.mem.lastIndexOfScalar(u8, reference, '@') orelse return false;
     return idValid(reference[0..split]) and semverValid(reference[split + 1 ..]);
-}
-
-fn policyRefValid(reference: []const u8) bool {
-    const split = std.mem.lastIndexOfScalar(u8, reference, '@') orelse return false;
-    if (!idValid(reference[0..split])) return false;
-    const version = reference[split + 1 ..];
-    if (version.len == 0 or version[0] == '0') return false;
-    for (version) |byte| if (!std.ascii.isDigit(byte)) return false;
-    return true;
 }
 
 fn idValid(id: []const u8) bool {

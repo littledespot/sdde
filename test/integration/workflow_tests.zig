@@ -8,6 +8,7 @@ const workflow_compilation = @import("../../src/domain/workflow_compilation.zig"
 const workflow_execution = @import("../../src/domain/workflow_execution.zig");
 const telemetry = @import("../../src/domain/telemetry.zig");
 const request_projection = @import("../../src/test_fixtures/request_projection.zig");
+const stack_preset = @import("../../src/test_fixtures/stack_preset.zig");
 const workflow_resources = @import("../../src/test_fixtures/workflow_resources.zig");
 const llm_provider_identity = @import("../../src/domain/llm_provider_identity.zig");
 const bootstrap_services = @import("../../src/application/bootstrap_services.zig");
@@ -381,10 +382,13 @@ test "loads exact preset inheritance and publishes the safety-valid toolchain" {
     try project_root.dir.createDirPath(io, ".sdd/workflows");
     try project_root.dir.createDirPath(io, ".sdd/principles");
     try project_root.dir.createDirPath(io, ".sdd/presets");
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v1\npresets: [app@1.0.0]\npolicies: []\n" });
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/base.toolchain-preset.yaml", .data = "schema: toolchain-preset/v1\npackage: base@1.0.0\nlayer: language\nextends: []\npolicies: [project.zig@1]\n" });
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/app.toolchain-preset.yaml", .data = "schema: toolchain-preset/v1\npackage: app@1.0.0\nlayer: framework\nextends: [base@1.0.0]\npolicies: []\n" });
-    try expectToolchainRun(io, project_root.dir, .ok, 2);
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v2\npresets: [app@1.0.0]\n" });
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/base.toolchain-preset.yaml", .data = "schema: toolchain-preset/v2\npackage: base@1.0.0\nlayer: language\nextends: []\nnaming:\n  - {id: base.source, kind: extension, value: .base, case: sensitive}\n" });
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/app.toolchain-preset.yaml", .data = "schema: toolchain-preset/v2\npackage: app@1.0.0\nlayer: framework\nextends: [base@1.0.0]\nnaming: []\n" });
+    // A valid installed preset the project does not select contributes no rule.
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/spare.toolchain-preset.yaml", .data = "schema: toolchain-preset/v2\npackage: spare@1.0.0\nlayer: runtime\nextends: []\nnaming:\n  - {id: spare.source, kind: extension, value: .spare, case: sensitive}\n" });
+    // The engine's own policy, then each resolved preset, dependency first, and nothing of the unselected one.
+    try expectToolchainRun(io, project_root.dir, .ok, 3);
 }
 
 test "unrelated workflows do not load toolchain documents even with a toolchain workflow installed" {
@@ -444,9 +448,30 @@ test "one invalid unselected preset blocks complete toolchain publication" {
     try writeValidToolchain(io, project_root.dir);
     try project_root.dir.writeFile(io, .{
         .sub_path = ".sdd/presets/invalid.toolchain-preset.yaml",
-        .data = "schema: toolchain-preset/v1\npackage: unused@1.0.0\nlayer: runtime\nextends: []\npolicies: []\nunknown: rejected\n",
+        .data = "schema: toolchain-preset/v2\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nnaming: []\nunknown: rejected\n",
     });
     try expectToolchainRun(io, project_root.dir, .failed, 0);
+}
+
+test "an unselected preset whose naming rule is invalid, or takes an engine rule's ID, blocks the complete registry" {
+    const io = std.testing.io;
+    inline for (.{
+        // An extension without its dot.
+        "  - {id: unused.source, kind: extension, value: unused, case: sensitive}\n",
+        // The ID of an engine rule, which applies to every toolchain.
+        "  - {id: core.toolchain, kind: exact, value: unused.yaml, case: sensitive}\n",
+    }) |rule| {
+        var project_root = std.testing.tmpDir(.{});
+        defer project_root.cleanup();
+        try project_root.dir.writeFile(io, .{ .sub_path = ".sddtoolkit.json", .data = valid_config });
+        try project_root.dir.createDirPath(io, ".sdd/workflows");
+        try writeValidToolchain(io, project_root.dir);
+        try project_root.dir.writeFile(io, .{
+            .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
+            .data = "schema: toolchain-preset/v2\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nnaming:\n" ++ rule,
+        });
+        try expectToolchainRun(io, project_root.dir, .failed, 0);
+    }
 }
 
 test "one unselected preset with an unresolved dependency blocks the complete registry" {
@@ -458,7 +483,7 @@ test "one unselected preset with an unresolved dependency blocks the complete re
     try writeValidToolchain(io, project_root.dir);
     try project_root.dir.writeFile(io, .{
         .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
-        .data = "schema: toolchain-preset/v1\npackage: unused@1.0.0\nlayer: runtime\nextends: [missing@1.0.0]\npolicies: []\n",
+        .data = "schema: toolchain-preset/v2\npackage: unused@1.0.0\nlayer: runtime\nextends: [missing@1.0.0]\nnaming: []\n",
     });
     try expectToolchainRun(io, project_root.dir, .failed, 0);
 }
@@ -475,7 +500,7 @@ test "toolchain loading rejects alternate project filenames and unsupported pres
         if (unsupported_preset_sibling) {
             try project_root.dir.writeFile(io, .{
                 .sub_path = ".sdd/principles/toolchain.yaml",
-                .data = "schema: project-toolchain/v1\npresets: []\npolicies: []\n",
+                .data = "schema: project-toolchain/v2\npresets: []\n",
             });
             try project_root.dir.writeFile(io, .{
                 .sub_path = ".sdd/presets/README.md",
@@ -484,7 +509,7 @@ test "toolchain loading rejects alternate project filenames and unsupported pres
         } else {
             try project_root.dir.writeFile(io, .{
                 .sub_path = ".sdd/principles/toolchain.yml",
-                .data = "schema: project-toolchain/v1\npresets: []\npolicies: []\n",
+                .data = "schema: project-toolchain/v2\npresets: []\n",
             });
         }
         try expectToolchainRun(io, project_root.dir, .failed, 0);
@@ -501,7 +526,7 @@ test "toolchain loading rejects a linked exact project document" {
     try project_root.dir.createDirPath(io, ".sdd/presets");
     try project_root.dir.writeFile(io, .{
         .sub_path = ".sdd/principles/source.yaml",
-        .data = "schema: project-toolchain/v1\npresets: []\npolicies: []\n",
+        .data = "schema: project-toolchain/v2\npresets: []\n",
     });
     try project_root.dir.symLink(
         io,
@@ -722,7 +747,8 @@ test "native YAML compiles selected naming rules and prepares reference tokens w
     try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/preflight.workflow.yaml", .data = renamed });
     try project.dir.createDirPath(io, ".sdd/principles");
     try project.dir.createDirPath(io, ".sdd/presets");
-    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v1\npresets: []\npolicies: [project.zig@1]\n" });
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = stack_preset.zig_project_yaml });
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/presets/" ++ stack_preset.zig_preset_filename, .data = stack_preset.zig_preset_yaml });
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const closed = try @import("../../src/test_fixtures/clarification_inputs.zig").closed(arena.allocator(), "S01", true);
@@ -1091,7 +1117,8 @@ test "native YAML validates extraction and reconciliation before continuation" {
         try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/preflight.workflow.yaml", .data = complete_yaml });
         try project.dir.createDirPath(io, ".sdd/principles");
         try project.dir.createDirPath(io, ".sdd/presets");
-        try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v1\npresets: []\npolicies: [project.zig@1]\n" });
+        try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = stack_preset.zig_project_yaml });
+        try project.dir.writeFile(io, .{ .sub_path = ".sdd/presets/" ++ stack_preset.zig_preset_filename, .data = stack_preset.zig_preset_yaml });
         if (mode == .duplicate) try project.dir.writeFile(io, .{ .sub_path = "source-material/first/second.md", .data = "Another independent requirement.\n" });
         var extraction_producer: ReferenceExtractionTestProducer = .{ .mode = mode };
         var reconciliation_producer: ReferenceReconciliationTestProducer = .{ .mode = mode };
@@ -1752,7 +1779,8 @@ fn runSpecificationWorkflows(allocator: std.mem.Allocator, workflow_cases: Speci
         try project.dir.createDirPath(io, ".sdd/principles");
         try project.dir.createDirPath(io, ".sdd/presets");
         try project.dir.createDirPath(io, "engine/workflows/spec");
-        try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v1\npresets: []\npolicies: [project.zig@1]\n" });
+        try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = stack_preset.zig_project_yaml });
+        try project.dir.writeFile(io, .{ .sub_path = ".sdd/presets/" ++ stack_preset.zig_preset_filename, .data = stack_preset.zig_preset_yaml });
         if (scenario <= 1 or scenario == 3) try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/core.md", .data = if (scenario == 1) "Delete loan receipts after thirty days.\n" else "Display time in UTC.\n" });
         // Every source set below opens with a level-1 title heading (ADR 0048).
         if (scenario == 1 or (scenario >= 8 and scenario != 12)) try project.dir.writeFile(io, .{ .sub_path = "source-material/first/stories.md", .data = "# Loan renewal\n" ++ "A librarian renews a loan.\n" ** 70 ++ "Display `Loan renewed!`.\n" });
@@ -4191,7 +4219,7 @@ fn writeValidToolchain(io: std.Io, project_root: std.Io.Dir) !void {
     try project_root.createDirPath(io, ".sdd/presets");
     try project_root.writeFile(io, .{
         .sub_path = ".sdd/principles/toolchain.yaml",
-        .data = "schema: project-toolchain/v1\npresets: []\npolicies: []\n",
+        .data = "schema: project-toolchain/v2\npresets: []\n",
     });
 }
 
@@ -4838,7 +4866,7 @@ fn planRunWith(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, for
     try writeFeatureInputFixture(io, project.dir);
     try project.dir.createDirPath(io, ".sdd/principles");
     if (principle_file) try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/core.md", .data = "Keep the design small.\n" });
-    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v1\npresets: []\npolicies: []\n" });
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v2\npresets: []\n" });
     // The shipped Plan definition and its resources, installed as a project installs them.
     try project.dir.createDirPath(io, "engine/workflows/plan");
     try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/plan.workflow.yaml", .data = @embedFile("../../design/workflows/plan.workflow.yaml") });

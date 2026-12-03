@@ -7,11 +7,10 @@ validation are connected through [registered workflow bindings](../../src/applic
 The closed project/preset contracts and bounds are defined below. Full target
 repository discovery and file/command authorization remain separate work.
 
-**Amended by [ADR 0051](../decisions/0051-stack-agnostic-engine.md)** (4 December 2026; not
-built): the engine is tech-stack agnostic and the toolchain is its facade to a stack. A stack's
-rules therefore belong in the toolchain documents, and no engine-registered policy may carry
-one. This document still describes the implemented form; §1, §3.2, §3.4, §3.5 and §5 mark
-where that form is superseded.
+**Amended by [ADR 0051](../decisions/0051-stack-agnostic-engine.md)** (4 December 2026): the
+engine is tech-stack agnostic and the toolchain is its facade to a stack. Built for naming: a
+preset declares its stack's naming rules, and the engine's policies name only its own files.
+Not built: a preset's file kinds, roots, placement and commands (ADR 0051 "Consequences").
 
 **Classification:** Core, read-only mechanical toolchain provider
 
@@ -48,12 +47,11 @@ consumers, `compile-naming-policy` and `prepare-reference-tokens`.
   post-inheritance, post-composition, safety-valid result, not a wrapper around raw YAML or
   another projection of the same authority. [§3.4](#34-safety-and-publication) owns its
   construction, ownership and borrowing.
-- Registered policy descriptors carry explicit naming rules, which the separate
-  `compile-naming-policy` operation normalizes ([§3.5](#35-registered-lexical-naming-rules);
+- The engine's registered policies carry the naming rules for its own files, and each
+  selected preset carries its stack's; the separate `compile-naming-policy` operation
+  normalizes both ([§3.5](#35-registered-lexical-naming-rules);
   [F0100 §3.6](F0100-SpecWorkflow.md#36-shared-naming-policy-and-path-token-grammar)). Full
   environment/file-kind authorization and repository discovery remain separate work.
-  Superseded by ADR 0051 for a stack's rules: they come from toolchain data, and only the
-  rules for the engine's own files stay registered (not built).
 
 ### Workflow bindings
 
@@ -96,34 +94,35 @@ substitute, source-tree example, or packaged fallback.
   more than 256 entries reject the complete registry.
 - Each document is at most 1 MiB, the captured total is at most 16 MiB, nesting is at
   most 16, a document parses into at most 4,096 YAML events and 4,096 tokens with scalars of
-  at most 4,096 bytes, and a document contains at most 32 package references and 64 policy
-  references.
+  at most 4,096 bytes, and a document contains at most 32 package references and 256 naming
+  rules.
 
 All files are YAML 1.2, one document, without aliases or custom tags. Duplicate
-keys, unknown fields, placeholders, nulls, implicit objects, and wrong node
+keys, unknown fields, placeholders, nulls, booleans, numbers, implicit objects, and wrong node
 kinds fail closed. Runtime validation implements the same closed contracts that
-[`project-toolchain-v1.schema.json`](../schemas/project-toolchain-v1.schema.json) and
-[`toolchain-preset-v1.schema.json`](../schemas/toolchain-preset-v1.schema.json)
-document; runtime code does not load those schema files.
+[`project-toolchain-v2.schema.json`](../schemas/project-toolchain-v2.schema.json) and
+[`toolchain-preset-v2.schema.json`](../schemas/toolchain-preset-v2.schema.json)
+document; runtime code does not load those schema files. A `/v1` document is rejected.
 
 ### 3.2 Exact schemas
 
-The project document has exactly three required fields:
+The project document has exactly two required fields, and names no rule of its own:
 
 ```yaml
-schema: project-toolchain/v1
+schema: project-toolchain/v2
 presets: [zig@0.16.0]
-policies: [project.zig@1]
 ```
 
 A preset package has exactly five required fields:
 
 ```yaml
-schema: toolchain-preset/v1
+schema: toolchain-preset/v2
 package: zig@0.16.0
 layer: language
 extends: []
-policies: [project.zig@1]
+naming:
+  - {id: zig.source, kind: extension, value: .zig, case: sensitive}
+  - {id: zig.manifest, kind: manifest, value: build.zig.zon, case: sensitive}
 ```
 
 - `package` and every `presets`/`extends` item is an exact
@@ -133,11 +132,11 @@ policies: [project.zig@1]
   `latest`.
 - `layer` is one of `language`, `runtime`, `framework`, `build`, `test`, or
   `environment`.
-- Policy references are exact registered `<policy-id>@<positive-integer>` IDs.
-- Lists contain no duplicates.
-- Superseded by ADR 0051 (not built): `project.zig@1` in these examples is a stack policy
-  registered in the engine, which leaves the registry, and these documents gain the stack's
-  rules as fields under a contract that is not written.
+- `naming` is the stack's lexical naming rules, each exactly `{id, kind, value, case}`;
+  `kind` is `extension`, `exact`, `glob` or `manifest`, and `case` is `sensitive` or
+  `insensitive`. An empty list is explicit. A preset may not declare `reserved`, which
+  names the engine's own files ([§3.5](#35-registered-lexical-naming-rules)).
+- Lists of references contain no duplicates.
 
 ### 3.3 Inheritance and merge
 
@@ -149,28 +148,26 @@ policies: [project.zig@1]
 - Dependencies are ordered before dependants; otherwise packages use fixed layer order
   followed by bytewise package-reference order.
 
-- There is one merge operator: stable set union of policy references.
-- Preset policies are unioned in resolved package order, then project `policies` are
-  unioned.
-- Duplicate values collapse without changing the first occurrence.
-- There is no recursive map merge, replacement, removal, override, subtraction, or
-  implicit precedence rule.
+- Composition keeps each resolved preset's naming rules, in resolved package order, under
+  its package reference. A preset that declares none still appears.
+- Rules are never merged: a rule ID that two sources declare rejects
+  ([§3.4](#34-safety-and-publication)). There is no recursive map merge, replacement,
+  removal, override, subtraction, or implicit precedence rule.
 
 ### 3.4 Safety and publication
 
-- The composition root supplies the immutable policy registry.
-- Every selected policy must resolve to one registered policy marked project-selectable.
-- The safety gate also injects every compiler-locked required policy and rejects a
-  missing/duplicate registry definition.
-- Package documents cannot define a command, path, capability, executable
-  implementation, or safety exception. Superseded in part by ADR 0051 (not built): a
-  preset declares its stack's commands, paths and file kinds as closed data inside the
-  engine's locked limits. It still defines no executable implementation and no safety
-  exception.
+- The composition root supplies the immutable registry of the engine's own policies, which
+  name only its files and are applied to every toolchain. No registered policy carries a
+  stack fact, and a project selects none (ADR 0051).
+- The safety gate validates every engine policy and every selected preset's rules, and
+  rejects a duplicate policy ID, a rule ID declared twice across them, or a preset's
+  `reserved` rule.
+- Package documents cannot define an executable implementation or a safety exception.
+  They declare their stack's naming rules.
 
 Only the safety gate constructs `ValidToolchain`. It owns the immutable compiled
 policy descriptors; it contains no raw YAML, source path, mutable map,
-unregistered policy, or pre-safety candidate.
+unvalidated rule set, or pre-safety candidate.
 
 - Captured bytes, decoded values, schema-valid layers, registry candidates, preset bytes and
   merged pre-safety candidates are private, distinctly typed function-local values of the
@@ -183,8 +180,8 @@ unregistered policy, or pre-safety candidate.
 - Reading it performs no filesystem read, parse, merge, validation, or allocation, and repeated
   reads return the same value. A borrowed value cannot outlive its envelope value; the runner
   releases it once on every terminal branch through the shared value lifecycle.
-- The project `toolchain.yaml` supplies only its exact direct bindings and policy union entries;
-  project-layer validation alone makes no safety claim.
+- The project `toolchain.yaml` supplies only its exact direct preset bindings; project-layer
+  validation alone makes no safety claim.
 - Publication of validated authority remains with the complete owning workflow under ADR
   0009, outside this read-only boundary.
 
@@ -194,29 +191,29 @@ hide these responsibilities behind an accessor.
 
 ### 3.5 Registered lexical naming rules
 
-- Every native `PolicyContract` has a required `naming` collection; an empty collection
-  is explicit.
-- Each rule has a stable registry-wide unique ID, kind, value and case-sensitivity flag.
+- Every engine policy and every selected preset has a required `naming` collection; an
+  empty collection is explicit.
+- Each rule has an ID unique across the whole toolchain, a kind, a value and a case policy.
 - Supported kinds are compound `extension`, `exact`, basename `glob`, `manifest` and
-  `reserved`.
+  `reserved`; only the engine's policies declare `reserved`.
 - The native glob subset supports `*`, `?` and ASCII character classes/ranges, with
   whole-token matching; separators, globstar, braces, negation and regex fallback are
   rejected.
 - Matching uses Unicode scalars after NFC and the declared case folding.
 
-- Safety validates every registered descriptor, including unselected entries, and owns
-  immutable copies of selected rules.
-- Bounds are 256 rules per policy, 128 bytes per rule ID and 255 bytes per value.
-- The compiler preserves complete selected-policy/rule order and provenance, including
-  explicitly empty policies, and binds the result to the exact execution-local
+- Every installed preset's rules validate when the registry is read, selected or not, and
+  none may take an engine rule's ID, so selection never changes whether the registry is
+  valid. Safety then validates the selected set and owns immutable copies of its rules.
+- Bounds are 256 rules per policy or preset, 128 bytes per rule ID and 255 bytes per value.
+- The compiler preserves complete engine-then-preset rule order and provenance, including
+  explicitly empty presets, and binds the result to the exact execution-local
   `ValidToolchain` identity.
 - The reference token stage alone rejects stale, omitted, additional or altered rules.
   No later stage re-checks the policy against the toolchain, because nothing replaces
   or invalidates `valid_toolchain` after it is produced.
 
-- The project/preset YAML documents select registered policy IDs; they never supply raw
-  rules. Superseded by ADR 0051 (not built): the documents supply the stack's rules, naming
-  rules included, and no registered policy carries a stack fact.
+- A preset supplies its stack's naming rules as closed data; the project document selects
+  presets and supplies none.
 - Engine filenames reuse their owning artifact and configuration constants.
 - No second policy registry, runtime fallback, filesystem grant or persisted naming
   state is introduced.
@@ -255,10 +252,9 @@ separate approved F0002 contract.
 [§10.9](../contracts/10-toolchain-presets.md#109-legacy-preset-source-material) owns the review
 of `_structure.yaml` and its sibling examples: they are non-normative source material, and F0003
 never reads them as a default, silently upgrades them, or falls back to them. Package documents
-admit no command, path or capability (§3.4); command, path-pattern and file-kind policy would
-need their own contracts ([§10.3–§10.4](../contracts/10-toolchain-presets.md#103-file-kind-policies))
-before becoming runtime authority. ADR 0051 decides where those contracts put the rules: in
-the package and project documents, as closed data.
+admit naming rules only (§3.2); command, path-pattern and file-kind policy would need their own
+contracts ([§10.3–§10.4](../contracts/10-toolchain-presets.md#103-file-kind-policies)) before
+becoming runtime authority, and ADR 0051 puts them in the package documents, as closed data.
 
 ## 6. Acceptance criteria
 
@@ -322,13 +318,15 @@ Implementation tests cover the owning boundaries:
   placeholders, `_structure.yaml`, and unrelated representative legacy
   documents; raw/schema-valid candidates pass only between the stage action's internal
   functions and cannot construct `ValidToolchain` or enter the pipeline;
-- preset-registry work: accepted packages, unsupported versions,
-  unresolved assets, legacy documents, and an invalid unselected package;
+- preset-registry work: accepted packages, a `/v1` document, unresolved assets, legacy
+  documents, an invalid unselected package, an unselected preset with an invalid rule or an
+  engine rule's ID, and a preset `reserved` rule;
 - inheritance: multiple unrelated valid compositions and rejected missing,
   duplicate, conflicting-version, ranged/latest, and cyclic
   representatives;
-- composition: stable dependency/layer/reference ordering, stable policy-set
-  union, and rejection of unregistered policy or attempted compiler-lock weakening;
+- composition: stable dependency/layer/reference ordering of each selected preset's naming
+  rules, no rule from an unselected preset, and rejection of a rule ID two selected presets
+  declare;
 - validated value: only safety-gate evidence can construct `ValidToolchain`;
   repeated envelope reads return the same borrowed value without I/O or
   allocation, and no generic or pre-safety accessor exists;

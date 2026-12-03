@@ -416,19 +416,19 @@ One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with nine int
   4. `parseDocuments`: parses the project layer and preset documents through the toolchain-parser
      port; applies no policy. The parser returns exactly one document per capture, project
      first. Rejects `InvalidToolchain`, including for a short or long result.
-  5. `validateProject`: accepts exactly the `schema`, `presets` and `policies` fields, with
-     bounded package and policy reference lists. Rejects `InvalidToolchain`.
+  5. `validateProject`: accepts exactly the `schema` and `presets` fields, with a bounded
+     package reference list. Rejects `InvalidToolchain`.
   6. `validateRegistry`: reads each preset's five fields (schema, `package@version`, layer,
-     `extends`, policies), sorts by layer then package, and checks the registry is complete for
-     inheritance. Rejects `InvalidToolchain` for a malformed or duplicate package or too many
-     presets.
+     `extends`, `naming`), sorts by layer then package, and checks the registry is complete for
+     inheritance and that no preset takes an engine rule's ID. Rejects `InvalidToolchain` for a
+     malformed or duplicate package, an invalid or `reserved` naming rule, or too many presets.
   7. `resolveInheritance`: resolves the project layer's complete preset inheritance closure from
      `paths.toolchainPreset`. Rejects `InvalidToolchain` for a missing, conflicting, duplicate or
      cyclic reference.
-  8. `compose`: forms the stable union of the resolved packages' policies, in resolved order,
-     then the project layer's, without duplicates. Rejects `InvalidToolchain`.
-  9. `validateSafety`: proves the merged policy keeps every locked rule; the only constructor of
-     `ValidToolchain`. Rejects `InvalidToolchain`.
+  8. `compose`: lists each resolved preset's naming rules, in resolved order, under its
+     package reference. Rejects `InvalidToolchain`.
+  9. `validateSafety`: applies every engine policy, then the presets' rules, each validated, with
+     no ID declared twice; the only constructor of `ValidToolchain`. Rejects `InvalidToolchain`.
 
 ## `CompileNamingPolicyAction` (`compile-naming-policy`)
 

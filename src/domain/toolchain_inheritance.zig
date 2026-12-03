@@ -5,7 +5,7 @@ const schema = @import("toolchain_schema.zig");
 pub fn validateCompleteRegistry(allocator: std.mem.Allocator, registry: toolchain.Registry) toolchain.Error!void {
     for (registry.presets) |preset| {
         const selected = [_][]const u8{preset.package};
-        const resolved = try resolve(allocator, .{ .presets = &selected, .policies = &.{} }, registry);
+        const resolved = try resolve(allocator, .{ .presets = &selected }, registry);
         allocator.free(resolved.packages);
     }
 }
@@ -73,38 +73,38 @@ fn findPreset(registry: toolchain.Registry, reference: []const u8) ?usize {
 
 test "inheritance is dependency first" {
     const presets = [_]toolchain.Preset{
-        .{ .package = "base@1.0.0", .package_id = "base", .layer = .language, .extends = &.{}, .policies = &.{"project.zig@1"} },
-        .{ .package = "app@1.0.0", .package_id = "app", .layer = .framework, .extends = &.{"base@1.0.0"}, .policies = &.{} },
+        .{ .package = "base@1.0.0", .package_id = "base", .layer = .language, .extends = &.{}, .naming = &.{} },
+        .{ .package = "app@1.0.0", .package_id = "app", .layer = .framework, .extends = &.{"base@1.0.0"}, .naming = &.{} },
     };
-    const resolved = try resolve(std.testing.allocator, .{ .presets = &.{"app@1.0.0"}, .policies = &.{} }, .{ .presets = &presets });
+    const resolved = try resolve(std.testing.allocator, .{ .presets = &.{"app@1.0.0"} }, .{ .presets = &presets });
     defer std.testing.allocator.free(resolved.packages);
     try std.testing.expectEqualStrings("base@1.0.0", resolved.packages[0].package);
 }
 
 test "inheritance rejects cycles and conflicting package versions" {
     const cyclic = [_]toolchain.Preset{
-        .{ .package = "a@1.0.0", .package_id = "a", .layer = .language, .extends = &.{"b@1.0.0"}, .policies = &.{} },
-        .{ .package = "b@1.0.0", .package_id = "b", .layer = .runtime, .extends = &.{"a@1.0.0"}, .policies = &.{} },
+        .{ .package = "a@1.0.0", .package_id = "a", .layer = .language, .extends = &.{"b@1.0.0"}, .naming = &.{} },
+        .{ .package = "b@1.0.0", .package_id = "b", .layer = .runtime, .extends = &.{"a@1.0.0"}, .naming = &.{} },
     };
-    try std.testing.expectError(error.InvalidToolchain, resolve(std.testing.allocator, .{ .presets = &.{"a@1.0.0"}, .policies = &.{} }, .{ .presets = &cyclic }));
+    try std.testing.expectError(error.InvalidToolchain, resolve(std.testing.allocator, .{ .presets = &.{"a@1.0.0"} }, .{ .presets = &cyclic }));
     const conflicting = [_]toolchain.Preset{
-        .{ .package = "a@1.0.0", .package_id = "a", .layer = .language, .extends = &.{}, .policies = &.{} },
-        .{ .package = "a@2.0.0", .package_id = "a", .layer = .language, .extends = &.{}, .policies = &.{} },
+        .{ .package = "a@1.0.0", .package_id = "a", .layer = .language, .extends = &.{}, .naming = &.{} },
+        .{ .package = "a@2.0.0", .package_id = "a", .layer = .language, .extends = &.{}, .naming = &.{} },
     };
-    try std.testing.expectError(error.InvalidToolchain, resolve(std.testing.allocator, .{ .presets = &.{ "a@1.0.0", "a@2.0.0" }, .policies = &.{} }, .{ .presets = &conflicting }));
+    try std.testing.expectError(error.InvalidToolchain, resolve(std.testing.allocator, .{ .presets = &.{ "a@1.0.0", "a@2.0.0" } }, .{ .presets = &conflicting }));
 }
 
 test "complete registry rejects invalid unselected closures" {
     const missing = [_]toolchain.Preset{
-        .{ .package = "selected@1.0.0", .package_id = "selected", .layer = .language, .extends = &.{}, .policies = &.{} },
-        .{ .package = "unused@1.0.0", .package_id = "unused", .layer = .runtime, .extends = &.{"absent@1.0.0"}, .policies = &.{} },
+        .{ .package = "selected@1.0.0", .package_id = "selected", .layer = .language, .extends = &.{}, .naming = &.{} },
+        .{ .package = "unused@1.0.0", .package_id = "unused", .layer = .runtime, .extends = &.{"absent@1.0.0"}, .naming = &.{} },
     };
     try std.testing.expectError(error.InvalidToolchain, validateCompleteRegistry(std.testing.allocator, .{ .presets = &missing }));
 
     const cycle = [_]toolchain.Preset{
-        .{ .package = "selected@1.0.0", .package_id = "selected", .layer = .language, .extends = &.{}, .policies = &.{} },
-        .{ .package = "unused-a@1.0.0", .package_id = "unused-a", .layer = .runtime, .extends = &.{"unused-b@1.0.0"}, .policies = &.{} },
-        .{ .package = "unused-b@1.0.0", .package_id = "unused-b", .layer = .framework, .extends = &.{"unused-a@1.0.0"}, .policies = &.{} },
+        .{ .package = "selected@1.0.0", .package_id = "selected", .layer = .language, .extends = &.{}, .naming = &.{} },
+        .{ .package = "unused-a@1.0.0", .package_id = "unused-a", .layer = .runtime, .extends = &.{"unused-b@1.0.0"}, .naming = &.{} },
+        .{ .package = "unused-b@1.0.0", .package_id = "unused-b", .layer = .framework, .extends = &.{"unused-a@1.0.0"}, .naming = &.{} },
     };
     try std.testing.expectError(error.InvalidToolchain, validateCompleteRegistry(std.testing.allocator, .{ .presets = &cycle }));
 }

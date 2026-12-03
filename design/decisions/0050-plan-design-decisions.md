@@ -25,7 +25,7 @@
   - Decision 4, for Plan: [10-toolchain-presets.md](../contracts/10-toolchain-presets.md):75-84,
     :159-162 and :245-254; [09-configuration.md](../contracts/09-configuration.md):186-190 and
     :216-221; invariants 4 and 18 (design.md:140, :154) as read below. The preset contract
-    itself, which [F0003](../features/F0003-Toolchain.md) §5 (:258-260) asks for, is not
+    itself, which [F0003](../features/F0003-Toolchain.md) §5 (:255-257) asks for, is not
     written here.
   - Decision 5, for Plan: 10-toolchain-presets.md:229-230 and :234; 18-plan.md:318-319;
     design.md:247.
@@ -118,7 +118,7 @@ phase amends the ADR 0049 decision it changes.
        validator.
    - **Invariant reading.** An option, name-source and candidate ID together are invariant
      18's planning-stage `ProjectPathCandidate` reference (design.md:154).
-   - `valid_toolchain` gains a third reader (F0003:36-38, :265-266).
+   - `valid_toolchain` gains a third reader (F0003:36-37, :262).
 5. **Plan runs no process (PD14).** Plan has no sandbox, process port or probe, and doesn't run
    `ProbeCommandCapabilityAction` (10-toolchain-presets.md:229-230, :234).
    - A command is available when a selected preset declares it and the manifest facts back it.

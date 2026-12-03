@@ -2571,8 +2571,8 @@ test "stage steps that validate hand the next step a distinct validated type" {
     const steps = @import("actions/toolchain/prepare_toolchain.zig").steps;
     try std.testing.expect(validatedHandoff(ParameterType(steps.validateProject, 1), ReturnPayload(steps.validateProject), ParameterType(steps.resolveInheritance, 1)));
     try std.testing.expect(validatedHandoff(ParameterType(steps.validateRegistry, 1), ReturnPayload(steps.validateRegistry), ParameterType(steps.resolveInheritance, 2)));
-    try std.testing.expect(validatedHandoff(ParameterType(steps.resolveInheritance, 2), ReturnPayload(steps.resolveInheritance), ParameterType(steps.compose, 2)));
-    try std.testing.expect(validatedHandoff(ParameterType(steps.compose, 2), ReturnPayload(steps.compose), ParameterType(steps.validateSafety, 1)));
+    try std.testing.expect(validatedHandoff(ParameterType(steps.resolveInheritance, 2), ReturnPayload(steps.resolveInheritance), ParameterType(steps.compose, 1)));
+    try std.testing.expect(validatedHandoff(ParameterType(steps.compose, 1), ReturnPayload(steps.compose), ParameterType(steps.validateSafety, 1)));
     // Only the safety step yields the owner of the valid toolchain.
     try std.testing.expect(ReturnPayload(steps.validateSafety) == *toolchain_safety.Owner);
     // A step that returns its own input type, or a type the next step does not take, is rejected.

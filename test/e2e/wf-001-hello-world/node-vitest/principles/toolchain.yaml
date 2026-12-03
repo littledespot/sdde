@@ -1,3 +1,2 @@
-schema: project-toolchain/v1
+schema: project-toolchain/v2
 presets: []
-policies: []

@@ -27,7 +27,7 @@ pub const Prepared = struct {
 };
 /// Test setup only; every candidate comes from the same native action used by YAML.
 pub fn prepare(allocator: std.mem.Allocator, inputs: @import("../domain/reference_evidence.zig").Inputs) !Prepared {
-    const owner = safety.validate(allocator, &.{"project.zig@1"}, @import("../composition/toolchain_policy_registry.zig").registry) catch return error.OutOfMemory;
+    const owner = safety.validate(allocator, &.{@import("stack_preset.zig").zig}, @import("../composition/toolchain_policy_registry.zig").registry) catch return error.OutOfMemory;
     errdefer safety.deinitOwner(owner);
     const policy = try (@import("../actions/toolchain/compile_naming_policy.zig").Action{ .normalizer = normalizer, .folder = folder }).execute(allocator, safety.value(owner));
     const grammar = try stage.buildGrammar(normalizer, folder, allocator, policy, safety.value(owner), inputs);

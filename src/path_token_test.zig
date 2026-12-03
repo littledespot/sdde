@@ -22,20 +22,23 @@ fn scanBound(allocator: std.mem.Allocator, compiled: grammar.Grammar, current: *
     return scanning.scan(allocator, compiled, text, normalize, fold, classifier);
 }
 
+/// The engine's own policy, applied to every toolchain.
 const registry: toolchain.PolicyRegistry = .{ .contracts = &.{
-    .{ .id = "core@1", .project_selectable = false, .locked_required = true, .naming = &.{.{ .id = .{ .bytes = "core.reserved" }, .kind = .reserved, .value = "engine.config", .case_sensitive = true }} },
-    .{ .id = "language@1", .project_selectable = true, .locked_required = false, .naming = &.{
+    .{ .id = "core@1", .naming = &.{.{ .id = .{ .bytes = "core.reserved" }, .kind = .reserved, .value = "engine.config", .case_sensitive = true }} },
+} };
+/// The selected presets' declarations, as composition hands them to the safety gate: one with rules, one with none.
+const presets = [_]toolchain.PolicyContract{
+    .{ .id = "language@1.0.0", .naming = &.{
         .{ .id = .{ .bytes = "language.extension" }, .kind = .extension, .value = ".test.widget", .case_sensitive = false },
         .{ .id = .{ .bytes = "language.exact" }, .kind = .exact, .value = "Dockerfile", .case_sensitive = true },
         .{ .id = .{ .bytes = "language.manifest" }, .kind = .manifest, .value = ".env", .case_sensitive = true },
         .{ .id = .{ .bytes = "language.glob" }, .kind = .glob, .value = "Build[0-9]?*", .case_sensitive = true },
         .{ .id = .{ .bytes = "language.unicode" }, .kind = .exact, .value = "Straße", .case_sensitive = false },
     } },
-    .{ .id = "unselected@1", .project_selectable = true, .locked_required = false, .naming = &.{.{ .id = .{ .bytes = "unselected.exact" }, .kind = .exact, .value = "Secretfile", .case_sensitive = true }} },
-    .{ .id = "empty@1", .project_selectable = true, .locked_required = false, .naming = &.{} },
-} };
+    .{ .id = "empty@1.0.0", .naming = &.{} },
+};
 fn authority(allocator: std.mem.Allocator) !*safety.Owner {
-    return safety.validate(allocator, &.{ "language@1", "empty@1" }, registry);
+    return safety.validate(allocator, &presets, registry);
 }
 
 test "closed registered naming rules reject malformed and ambiguous declarations" {
@@ -52,13 +55,15 @@ test "closed registered naming rules reject malformed and ambiguous declarations
         .{ .id = .{ .bytes = "rule" }, .kind = .exact, .value = "\xff", .case_sensitive = true },
     }) |bad| {
         try std.testing.expectError(error.InvalidNamingRule, rules.validate(&.{bad}));
-        const bad_registry: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "unused@1", .project_selectable = true, .locked_required = false, .naming = &.{bad} }} };
+        // Whether an engine policy or a selected preset declares it, the safety gate refuses it.
+        const bad_registry: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "unused@1", .naming = &.{bad} }} };
         try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{}, bad_registry));
+        try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{.{ .id = "bad@1.0.0", .naming = &.{bad} }}, registry));
     }
     const repeated = registry.contracts[0].naming[0];
     try std.testing.expectError(error.InvalidNamingRule, rules.validate(&.{ repeated, repeated }));
-    const overlap: toolchain.PolicyRegistry = .{ .contracts = &.{ registry.contracts[0], .{ .id = "different@1", .project_selectable = true, .locked_required = false, .naming = &.{repeated} } } };
-    try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{}, overlap));
+    // A preset may not redeclare an engine rule's ID.
+    try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{.{ .id = "different@1.0.0", .naming = &.{repeated} }}, registry));
 }
 
 test "naming compilation includes all selected policies and exact rule provenance" {
@@ -69,7 +74,7 @@ test "naming compilation includes all selected policies and exact rule provenanc
     const compiled = try compile_action.execute(arena.allocator(), safety.value(owner));
     try std.testing.expectEqual(@as(usize, 3), compiled.policy_ids.len);
     try std.testing.expectEqual(@as(usize, 6), compiled.rules.len);
-    try std.testing.expectEqualStrings("empty@1", compiled.policy_ids[2]);
+    try std.testing.expectEqualStrings("empty@1.0.0", compiled.policy_ids[2]);
     try std.testing.expectEqualStrings("strasse", compiled.rules[5].rule.value);
     try naming.validateBinding(arena.allocator(), compiled, safety.value(owner), normalize, fold);
     for (0..5) |case| {
@@ -104,8 +109,8 @@ test "naming compilation includes all selected policies and exact rule provenanc
 
 test "safety owns naming descriptor bytes independently of the input registry" {
     var original = "Ownedfile".*;
-    const mutable: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "mutable@1", .project_selectable = true, .locked_required = false, .naming = &.{.{ .id = .{ .bytes = "mutable.exact" }, .kind = .exact, .value = &original, .case_sensitive = true }} }} };
-    const owner = try safety.validate(std.testing.allocator, &.{"mutable@1"}, mutable);
+    const mutable = [_]toolchain.PolicyContract{.{ .id = "mutable@1.0.0", .naming = &.{.{ .id = .{ .bytes = "mutable.exact" }, .kind = .exact, .value = &original, .case_sensitive = true }} }};
+    const owner = try safety.validate(std.testing.allocator, &mutable, .{ .contracts = &.{} });
     defer safety.deinitOwner(owner);
     @memset(&original, 'x');
     try std.testing.expectEqualStrings("Ownedfile", safety.value(owner).policies()[0].naming[0].value);
@@ -188,11 +193,11 @@ test "basename glob matching is whole-token Unicode-aware and has no regex fallb
 }
 
 test "multi-token filenames share exact policy matching and retain Unicode raw spans" {
-    const policies: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "names@1", .project_selectable = true, .locked_required = false, .naming = &.{
+    const names = [_]toolchain.PolicyContract{.{ .id = "names@1.0.0", .naming = &.{
         .{ .id = .{ .bytes = "names.manifest" }, .kind = .manifest, .value = "Build Notes", .case_sensitive = false },
         .{ .id = .{ .bytes = "names.exact" }, .kind = .exact, .value = "(Guide).cfg", .case_sensitive = true },
-    } }} };
-    const owner = try safety.validate(std.testing.allocator, &.{"names@1"}, policies);
+    } }};
+    const owner = try safety.validate(std.testing.allocator, &names, .{ .contracts = &.{} });
     defer safety.deinitOwner(owner);
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();

@@ -50,10 +50,10 @@ Required cases include:
     including unselected package-declared references.
   - Reject legacy/source preset fallback.
 - **Project toolchain:**
-  - Validate exact `<paths.principles>/toolchain.yaml` capture, schema, exact direct bindings
-    and policy-union entries
+  - Validate exact `<paths.principles>/toolchain.yaml` capture, schema and exact direct preset
+    bindings, and each preset's naming rules
     ([F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract))
-    without claiming pre-merge safety; reject an unregistered or non-selectable policy.
+    without claiming pre-merge safety; reject a `/v1` document and a rule ID declared twice.
   - Proposed with [§10](10-toolchain-presets.md)'s typed overrides: validate typed override
     declarations, and reject a schema-valid override whose effective merged result weakens a
     compiler lock.
@@ -88,8 +88,8 @@ Required cases include:
   - Apply no local model-call size gate.
   - Propagate provider size failures without truncation.
 - generated/forbidden path rejection;
-- Java package/path and public-type/basename rules;
-- .NET project ownership and test naming;
+- preset-declared content-coupled naming rules, such as a Java preset's package/path and public-type/basename rules;
+- preset-declared project ownership and test naming, such as a .NET preset's; the engine encodes neither (ADR 0051);
 - command placeholder typing and metacharacters passed as literal argv;
 - direct-equality bootstrap reuse versus planning-owned pre-`specified` deferral, including rejection when either closed route variant is substituted for the other;
 - **Bootstrap blueprints:**
@@ -350,8 +350,8 @@ Stub model operations deliberately return:
 - a foreign absolute path;
 - wrong React casing/extension;
 - a misplaced unit test;
-- a Java public class/file mismatch;
-- a .NET file under no project;
+- a Java public class/file mismatch, under a Java fixture preset's declared rule;
+- a .NET file under no project, under a .NET fixture preset;
 - a hallucinated command;
 - an unknown requirement ID;
 - a missing coverage item;

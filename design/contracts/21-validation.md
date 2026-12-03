@@ -98,7 +98,7 @@ There is no business/technical keyword lint (user decision, 28 October 2026);
 | Patch scope/apply | Patch affects one declared target and applies | Whether change is desirable |
 | Filename/path | Full preset path algorithm | Filename meaningfulness within valid rules |
 | Source parse | Configured parser accepts code | Runtime behavior |
-| Language semantic name | Configured Java/type/namespace rules | Domain naming quality |
+| Language semantic name | Preset-declared type/namespace naming rules (ADR 0051) | Domain naming quality |
 | Import resolution | Resolver finds allowed targets | Architectural appropriateness where not mechanically encoded |
 | Manifest/dependency | Declared package/project and configured validator | Necessity/security suitability of dependency |
 | Tool checks | Exit code/output from formatter, compile, lint, test | Coverage of untested behavior |
