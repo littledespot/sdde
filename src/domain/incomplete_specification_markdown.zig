@@ -55,16 +55,14 @@ pub fn render(a: std.mem.Allocator, value: draft.State, clarifications: c.Valida
 /// whose reading has no words, and it is already canonical. `a` is the caller's scratch arena.
 fn claimText(a: std.mem.Allocator, w: *std.Io.Writer, reference: snapshot.Snapshot, structure: *reading.Structure, item: r.Item, stored: text.BusinessText, normalizer: unicode.Normalizer) Error!void {
     const words = (try reading.paragraph(a, structure, item)) orelse return reference_markdown.business(w, reference, stored, .block_start);
-    var offset: usize = 0;
-    for (try code_spans.scan(a, words)) |span| {
-        // The scan's range is the span's interior; equal runs of backticks delimit it.
-        const delimiter = std.mem.indexOfNone(u8, words[span.end..], "`") orelse words.len - span.end;
-        if (delimiter == 0 or span.start < offset + delimiter or std.mem.indexOfNone(u8, words[span.start - delimiter .. span.start], "`") != null) return error.InvalidSpecificationUnit;
-        try prose(a, w, words[offset .. span.start - delimiter], if (offset == 0) .block_start else .inline_text, normalizer);
-        try markdown.code(w, words[span.start..span.end]);
-        offset = span.end + delimiter;
-    }
-    try prose(a, w, words[offset..], if (offset == 0) .block_start else .inline_text, normalizer);
+    const parts = code_spans.pieces(a, words) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.LineBreak, error.InvalidSpan => return error.InvalidSpecificationUnit,
+    };
+    for (parts, 0..) |part, index| switch (part) {
+        .text => |bytes| try prose(a, w, bytes, if (index == 0) .block_start else .inline_text, normalizer),
+        .code => |bytes| try markdown.code(w, bytes),
+    };
 }
 
 fn prose(a: std.mem.Allocator, w: *std.Io.Writer, bytes: []const u8, position: markdown.Position, normalizer: unicode.Normalizer) Error!void {

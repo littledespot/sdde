@@ -1,0 +1,59 @@
+{
+  "$ref": "#/$defs/plan",
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4294967295
+    },
+    "ordinal": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "row": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "$ref": "#/$defs/ordinal"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "number",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/row"
+      },
+      "minItems": 0,
+      "maxItems": 4294967295
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "approach": {
+          "$ref": "#/$defs/text"
+        },
+        "designs": {
+          "$ref": "#/$defs/rows"
+        },
+        "verifications": {
+          "$ref": "#/$defs/rows"
+        }
+      },
+      "required": [
+        "approach",
+        "designs",
+        "verifications"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -3,7 +3,6 @@ const std = @import("std");
 const c = @import("contracts.zig");
 const fixture = @import("fixture.zig");
 const root = @import("../../../src/composition/root.zig");
-const values = @import("../../../src/application/pipeline_values.zig");
 const trace_module = @import("trace.zig");
 
 pub const Probe = struct {
@@ -54,14 +53,7 @@ pub fn run(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, select
     const directory = try @import("../../../src/domain/feature_directory.zig").validate(allocator, .{ .bytes = selected.feature }, .{ .specs = configured.specs, .archive = configured.archive });
     const resolved = try @import("../../../src/domain/workflow_artifact_registry.zig").resolveFeaturePaths(allocator, configured, directory);
     report.status = .harness_error;
-    // The isolated credential uses the same authorization and provider bindings.
-    const keys = @import("../../../src/adapters/provider/provider_api_key.zig");
-    // Each family's isolated test key uses the same authorization and bindings.
-    var supplied: keys.Supplied = .initFill(null);
-    for (std.enums.values(keys.Family)) |family| {
-        if (generation_keys.get(family)) |key| supplied.set(family, try keys.Snapshot.capture(allocator, key));
-    }
-    var invocation = runtime.invocation(&.{ selected.workflow_id, "--feature", selected.feature, "--reference", selected.reference }, .{ .snapshots = supplied });
+    var invocation = runtime.invocation(&.{ selected.workflow_id, "--feature", selected.feature, "--reference", selected.reference }, .{ .snapshots = try snapshots(allocator, generation_keys) });
     defer invocation.deinit();
     if (options.runner_view) |view| view.* = &invocation.pipeline_runner;
     var expected_config = try @import("../../../src/domain/engine_config_decode.zig").decode(allocator, captured.config);
@@ -85,62 +77,15 @@ pub fn run(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, select
     // One production invocation. The observer forwards every selection, step
     // and HTTPS exchange unchanged, retaining diagnostic evidence as it occurs.
     const result = @import("../../../src/application/workflow_engine_orchestrator.zig").run(trace.port());
-    if (trace.failure != null or result.executionStatus() != .ok) {
-        if (trace.last_step) |step| report.terminal_step = try allocator.dupe(u8, step.bytes);
-        if (result == .execution_rejected) report.terminal_rejection = c.TerminalRejection.fromNative(result.execution_rejected);
-    }
-    if (trace.calls != 0) {
-        report.last_model_call = trace.calls;
-        if (trace.call_records.items.len == trace.calls and trace.call_records.items[trace.calls - 1].output == .available)
-            report.last_model_output = try @import("../evidence.zig").Store.path(allocator, .generation, trace.calls, .model_output);
-    }
-    if (trace.failure) |failure| {
-        report.status = .harness_error;
-        report.evidence_error = @errorName(failure);
-    }
-    report.workflow_outcome = result.executionStatus();
-    switch (result) {
-        .execution => |outcome| if (outcome == .failed) {
-            report.diagnostic = @tagName(outcome);
-        },
-        .execution_rejected => |reason| {
-            report.diagnostic = reason.diagnostic();
-            if (reason == .retry_limit) report.retry_error = try reason.retry_limit.describe(allocator);
-        },
-        .bootstrap_failed => |reason| {
-            report.status = .bootstrap_failed;
-            report.diagnostic = @tagName(reason);
-            return null;
-        },
-        .invocation_invalid => {
-            report.status = .input_invalid;
-            report.diagnostic = "INVALID_WORKFLOW_INVOCATION";
-            return null;
-        },
-    }
-    const outcome = report.workflow_outcome orelse {
-        report.status = .workflow_failed;
-        return null;
+    const ended = switch (try trace.conclude(allocator, report, result, options.purpose == .whole_workflow)) {
+        .stopped => return null,
+        .ended => |value| value,
     };
-    var publication: @import("oracle.zig").Publication = .not_observed;
-    if (invocation.pipeline_runner) |*runner| {
-        if (outcome == .needs_user) report.clarifications = try @import("../../../src/application/workflow_clarification_report.zig").capture(allocator, &.{ .slots = runner.envelope.slots });
-        try @import("observation.zig").capture(allocator, runner, report);
-        // Right after the capture, so no later failure leaves a report with only each candidate's last merge.
-        try trace.projectRepairs(allocator, report);
-        try trace.last_rejection.project(allocator, trace.calls, report);
-        try trace.correlate(allocator, report);
-        try trace.progress.project(allocator, report);
-        try trace.projectAdmission(allocator, report);
-        if (options.purpose == .whole_workflow and runner.envelope.slots[@intFromEnum(@import("../../../src/domain/pipeline.zig").DataKey.published_workflow_output)] != null) {
-            const published = try values.read(&.{ .slots = runner.envelope.slots }, @import("../../../src/application/workflow_output_binding.zig").published_schema, bool);
-            if (published.*) publication = .{ .confirmed = try values.read(&.{ .slots = runner.envelope.slots }, @import("../../../src/application/workflow_output_binding.zig").prepared_schema, @import("../../../src/domain/workflow_output.zig").Prepared) };
-        }
-    }
-    if (trace.failure != null) return error.EvidenceCaptureFailed;
     // The probe intentionally leaves the workflow incomplete. Its read-only
     // provider/schema report is separate from the publication oracle.
     if (options.purpose == .single_exchange) return null;
+    const outcome = ended.outcome;
+    const publication = ended.publication;
     const observed = try @import("oracle.zig").inspect(io, allocator, project, outcome, publication, selected.expected_artifacts, resolved);
     report.status = observed.status;
     report.missing_artifact = observed.missing_artifact;
@@ -149,4 +94,14 @@ pub fn run(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, select
     if (observed.status == .publication_missing) report.diagnostic = "WORKFLOW_OUTPUT_NOT_PUBLISHED";
     if (observed.status == .artifact_changed) report.diagnostic = "PUBLISHED_ARTIFACT_CHANGED";
     return observed.specification_bytes;
+}
+
+/// The isolated test credentials as the engine's snapshots: each family's key uses the same authorization and bindings.
+pub fn snapshots(allocator: std.mem.Allocator, generation_keys: @import("../environment.zig").GenerationKeys) !@import("../../../src/adapters/provider/provider_api_key.zig").Supplied {
+    const keys = @import("../../../src/adapters/provider/provider_api_key.zig");
+    var supplied: keys.Supplied = .initFill(null);
+    for (std.enums.values(keys.Family)) |family| {
+        if (generation_keys.get(family)) |key| supplied.set(family, try keys.Snapshot.capture(allocator, key));
+    }
+    return supplied;
 }

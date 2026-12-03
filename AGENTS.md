@@ -35,11 +35,11 @@ through `build.zig` steps; `zig build --help` lists them.
 | Offline integration scenarios | `zig build test-integration` |
 | Packaged executable in a clean directory | `zig build smoke` |
 | Complete offline verification | `zig build verify` |
-| Apply an adjudication record to a retained run | `zig build adjudicate-spec` |
+| Apply an adjudication record to a retained run | `zig build adjudicate-spec`, `zig build adjudicate-plan` |
 
 None of these makes a model call. These do, or run the engine, and each run needs
 explicit user approval naming the case or target project: `zig build run`,
-`e2e-spec`, `e2e-call`, `evaluate-spec`, `provider-compatibility`, `baseline`, the
+`e2e-spec`, `e2e-plan`, `e2e-call`, `evaluate-spec`, `provider-compatibility`, `baseline`, the
 matching `scripts/*.sh` launchers and any `zig-out/bin/` binary. Never read, print,
 source, copy or edit `.env.e2e`; the launchers load it.
 
@@ -354,10 +354,11 @@ Beyond the rules above, do not introduce:
 - E2E runs the full production path with the real configured LLM. Nothing scripted
   substitutes; if it cannot finish, report the unmet criteria.
 - The E2E harness makes no judge call. Acceptance comes only from a
-  `spec-adjudication-record/v1` applied with `zig build adjudicate-spec`; the
-  `/evaluate-e2e` skill writes and applies it, scoring under the case rubric and the
-  user's rulings in that skill. Start that skill only when the user triggers it or
-  explicitly approves it for named runs, and never write or apply that record outside
+  `spec-adjudication-record/v1` applied with `zig build adjudicate-spec`, or a
+  `plan-adjudication-record/v1` applied with `zig build adjudicate-plan`; the
+  `/evaluate-e2e` and `/evaluate-plan-e2e` skills write and apply them, scoring under the
+  case rubric and the rules in that skill. Start a skill only when the user triggers it or
+  explicitly approves it for named runs, and never write or apply a record outside
   it. Run directories under `zig-out/` are immutable evidence.
 
 ## Validation

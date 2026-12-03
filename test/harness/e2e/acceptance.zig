@@ -55,7 +55,15 @@ pub fn evaluateJudgment(a: std.mem.Allocator, report: c.Report, scored: judgment
     const native = try mechanical(allocator, report);
     if (native != .passed) return native;
     if (report.expected_outcome != .publication) return .{ .failed = .unexpected_outcome };
-    const inputs = report.evaluation_inputs.?;
+    return judged(a, report.evaluation_inputs.?, scored);
+}
+
+/// What the rubric the run was captured with makes of a judgment: the judgment is revalidated against that capture, and the
+/// quality policy decides. A workflow's native outcome is its own to check first.
+pub fn judged(a: std.mem.Allocator, inputs: grading.Capture, scored: judgment.Result) Error!Result {
+    var scratch = std.heap.ArenaAllocator.init(a);
+    defer scratch.deinit();
+    const allocator = scratch.allocator();
     const checked = judgment.validate(allocator, null, inputs, try std.json.Stringify.valueAlloc(allocator, judgment.Proposal{ .results = scored.results }, .{})) catch |err| {
         if (err == error.OutOfMemory) return error.OutOfMemory;
         return .{ .failed = .grading_mismatch };
@@ -145,7 +153,7 @@ fn publication(a: std.mem.Allocator, report: c.Report) Error!Result {
         return .{ .failed = .grading_mismatch };
     };
     if (!try sameJson(a, original_case, inputs.case) or !try sameJson(a, original_rubric, inputs.rubric) or
-        !sameGeneration(report, inputs.generation) or !std.mem.eql(u8, execution, inputs.generation.execution_id orelse "") or
+        !sameGeneration(report.models, inputs.generation) or !std.mem.eql(u8, execution, inputs.generation.execution_id orelse "") or
         !std.mem.eql(u8, case_id, inputs.case.id) or !sameSources(report, inputs.sources)) return .{ .failed = .grading_mismatch };
     return .passed;
 }
@@ -175,9 +183,10 @@ fn clarification(report: c.Report) Result {
     return .passed;
 }
 
-fn sameGeneration(report: c.Report, generated: grading.Generation) bool {
-    if (generated.origin != .live_generation or generated.workflow_status != .completed or report.models.len == 0 or generated.models.len != report.models.len) return false;
-    for (report.models) |expected| {
+/// The judge was given a completed live generation by exactly the models the run reports.
+pub fn sameGeneration(models: []const grading.GenerationModel, generated: grading.Generation) bool {
+    if (generated.origin != .live_generation or generated.workflow_status != .completed or models.len == 0 or generated.models.len != models.len) return false;
+    for (models) |expected| {
         const matching = for (generated.models) |model| {
             if (std.mem.eql(u8, model.slot, expected.slot)) break model;
         } else return false;

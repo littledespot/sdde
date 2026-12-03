@@ -5,6 +5,7 @@ const packet = @import("packet.zig");
 test {
     _ = @import("acceptance_test.zig");
     _ = @import("adjudication_test.zig");
+    _ = @import("plan_adjudication.zig");
     _ = @import("adjudicate_cli.zig");
     _ = @import("acceptance_gate_test.zig");
     _ = @import("grader_qualification_test.zig");

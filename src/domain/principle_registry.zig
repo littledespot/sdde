@@ -126,6 +126,7 @@ pub fn build(a: std.mem.Allocator, captured: Captured) Error!Registry {
     try validate(result);
     return result;
 }
+
 pub fn validate(value: Registry) Error!void {
     try validateInventory(value.inventory);
     if (value.id.ordinal == 0 or value.id.revision == 0 or !value.id.root.eql(value.inventory.root.identity) or value.next_source == 0 or value.next_chunk == 0) return error.InvalidPrincipleRegistry;

@@ -191,8 +191,8 @@ Every activated run writes beneath the spec being run, never into the editable s
   every heading, control, event, or prompt row.
 - Values are encoded in order: backslash as `\\`, pipe as `\|`, CR as `\r`, and LF as `\n`, so
   one logical record is always one physical row.
-- A decoder scans for unescaped `|` boundaries, then decodes only those four escape sequences;
-  an unknown or dangling escape fails closed.
+- A decoder scans for unescaped `|` boundaries, checks each complete cell for the reserved `\N`,
+  then decodes only those four escape sequences; an unknown or dangling escape fails closed.
 - No locale-dependent formatting, optional whitespace, alternate delimiter, comments, multiline
   row, or repeated heading is accepted.
 

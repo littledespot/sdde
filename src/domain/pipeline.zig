@@ -109,6 +109,10 @@ pub const DataKey = enum {
     required_authority_gate,
     authentication_progress,
     actor_observation,
+    plan_invocation,
+    plan_inputs,
+    plan_document,
+    rendered_plan,
 };
 
 pub const SideEffect = enum {

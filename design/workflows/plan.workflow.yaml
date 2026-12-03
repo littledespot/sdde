@@ -1,0 +1,67 @@
+schema: workflow/v1
+id: plan-generation
+version: 1
+shortcode: PLAN
+invoke: plan-invocation
+policy: core.plan-output@1
+start: inputs
+resources:
+  protocol-prompt: plan/protocol.prompt.md
+  plan-prompt: plan/plan.prompt.md
+  plan-schema: plan/plan.schema.json
+steps:
+  inputs:
+    use: prepare-plan-inputs
+    on:
+      ok: logging
+      blocked: end.blocked
+      failed: end.failed
+  logging:
+    use: activate-feature-logging
+    on: {ok: principles, blocked: end.blocked, failed: end.failed, cancelled: end.cancelled}
+  principles:
+    use: capture-principle-registry
+    on: {ok: requests, failed: end.failed}
+  requests:
+    use: build-initial-model-request-identity-ledger
+    on: {ok: generate, failed: end.failed}
+  generate:
+    call: generate-plan
+    on: {ok: render, invalid: end.invalid, failed: end.failed, cancelled: end.cancelled}
+  render:
+    use: render-plan
+    on: {ok: prepare-output, failed: end.failed}
+  prepare-output:
+    use: prepare-plan-output
+    on: {ok: publish, failed: end.failed}
+  publish:
+    use: publish-workflow-output
+    on: {ok: end.ok, needs-user: end.needs-user, cancelled: end.cancelled, failed: end.failed}
+subgraphs:
+  generate-plan:
+    start: input
+    steps:
+      input:
+        use: build-plan-input
+        on: {ok: write, failed: end.failed}
+      write:
+        use: request-model
+        with:
+          slot: design_section_generation
+          protocol-prompt: protocol-prompt
+          prompt: plan-prompt
+          result-schema: plan-schema
+          retry-limit: 2
+        on: {ok: admit, invalid: end.invalid, failed: end.failed, cancelled: end.cancelled}
+      admit:
+        use: admit-plan
+        on: {ok: release, invalid: end.invalid, failed: end.failed}
+      release:
+        call: release-request
+        on: {ok: end.ok, failed: end.failed}
+  release-request:
+    start: retire
+    steps:
+      retire:
+        use: release-model-transport
+        on: {ok: end.ok, failed: end.failed}

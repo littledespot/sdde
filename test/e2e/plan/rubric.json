@@ -1,0 +1,115 @@
+{
+  "schema": "evaluation-rubric/v2",
+  "id": "plan-quality",
+  "revision": 2,
+  "minimum_score": 0,
+  "maximum_score": 4,
+  "pass_threshold_percent": 80,
+  "criteria": [
+    {
+      "id": "requirement-preservation",
+      "description": "The plan's designs and verifications keep what each requirement states: its conditions, triggers, negations, exact values and the strength of its obligation. A design must not weaken a required ability into a permission, drop a condition, change an exact value or contradict the requirement.",
+      "evidence": "In the document named specification, which is the plan, quote the design or verification lines of each requirement the plan weakens, drops or contradicts, with the lines of the source specification that state it. When every requirement is kept, quote one design line that carries an exact value or condition and its source line.",
+      "weight": 1,
+      "allow_not_applicable": false,
+      "anchors": [
+        { "score": 0, "description": "Most requirements are contradicted, dropped or replaced by other behaviour." },
+        { "score": 1, "description": "Several requirements are weakened, dropped or contradicted." },
+        { "score": 2, "description": "At least one requirement loses a condition, an exact value or the strength of its obligation, or a design contradicts its requirement." },
+        { "score": 3, "description": "Every requirement is kept, with a minor imprecision that does not change what is built." },
+        { "score": 4, "description": "Every requirement keeps its conditions, values, negations and obligation strength in the plan's designs and verifications." }
+      ],
+      "minimum_acceptable_score": 3
+    },
+    {
+      "id": "source-grounded-design",
+      "description": "Every statement of a design, a verification and the approach is supported by the source specification, its answered questions or the project's principles. Behaviour, conditions, messages, limits, data and error cases that none of them support are unsupported additions. A technical choice that the principles or the specification permit is not an addition.",
+      "evidence": "Quote each plan line that adds something no source supports and the nearest source lines that show it is not there. When there are none, quote one design line and the source line that supports it.",
+      "weight": 1,
+      "allow_not_applicable": false,
+      "anchors": [
+        { "score": 0, "description": "The plan is mostly invented behaviour or technology." },
+        { "score": 1, "description": "Several designs add behaviour, conditions or constraints that nothing supports." },
+        { "score": 2, "description": "At least one design adds a condition, behaviour, error case or limit that nothing supports." },
+        { "score": 3, "description": "Every addition is a technical choice the principles and the specification permit, with a minor statement that goes slightly beyond them." },
+        { "score": 4, "description": "Every statement is supported by the specification, its answered questions or the principles, or is a technical choice they permit." }
+      ],
+      "minimum_acceptable_score": 3
+    },
+    {
+      "id": "verification-adequacy",
+      "description": "Each verification names a check that would fail if the behaviour it checks were built wrongly or left out. It targets the requirement's or scenario's own condition and outcome, including the refusal or negative path where there is one, and is not a restatement of what it checks or a check that cannot fail.",
+      "evidence": "Quote each verification that cannot fail, restates what it checks or skips a path that the requirement or scenario it checks states, with the lines of the source specification that state it. When all are adequate, quote one verification and the source specification lines of what it checks.",
+      "weight": 1,
+      "allow_not_applicable": false,
+      "anchors": [
+        { "score": 0, "description": "Verifications are absent, vacuous or unrelated to what they check." },
+        { "score": 1, "description": "Most verifications restate what they check or cannot fail." },
+        { "score": 2, "description": "Several verifications skip a condition or a negative path that the requirement or scenario they check states, or one cannot fail." },
+        { "score": 3, "description": "Verifications check each requirement's and scenario's outcome, with a minor gap in a condition or negative path." },
+        { "score": 4, "description": "Each verification would fail if the behaviour it checks were built wrongly and covers that requirement's or scenario's conditions and outcomes, including refusals." }
+      ],
+      "minimum_acceptable_score": 3
+    },
+    {
+      "id": "design-specificity",
+      "description": "Each design commits to a concrete approach that work can be broken down from: what component, data or operation does what, under which condition. A design that restates its requirement as an obligation, or names no component or step, is not a design.",
+      "evidence": "Quote each design that only restates its requirement or commits to nothing, with the lines of the source specification that state the requirement. When all commit, quote one design that names its component and step, and the source specification lines of its requirement.",
+      "weight": 1,
+      "allow_not_applicable": false,
+      "anchors": [
+        { "score": 0, "description": "Designs are absent or empty." },
+        { "score": 1, "description": "Most designs restate their requirements." },
+        { "score": 2, "description": "Several designs restate their requirement or name no component or step." },
+        { "score": 3, "description": "Designs commit to an approach, with a few that stay general." },
+        { "score": 4, "description": "Every design names the component, data or operation and the condition it acts under." }
+      ],
+      "minimum_acceptable_score": 3
+    },
+    {
+      "id": "internal-consistency",
+      "description": "The approach and the designs agree with each other. Two parts of the plan must not describe the same thing in conflicting ways, and a design must not depend on something another part says is absent. A design that contradicts its own requirement is scored under requirement-preservation, not here.",
+      "evidence": "Quote the two plan lines that conflict, with the source specification line the thing they describe comes from. When consistent, quote an approach line and the design line that carries it out, with the source specification line of the requirement they serve.",
+      "weight": 1,
+      "allow_not_applicable": false,
+      "anchors": [
+        { "score": 0, "description": "The plan contradicts itself throughout." },
+        { "score": 1, "description": "Several parts of the plan contradict each other." },
+        { "score": 2, "description": "Two parts of the plan conflict on what is built or how a requirement is met." },
+        { "score": 3, "description": "The parts agree, with one loose statement that a reader would have to reconcile." },
+        { "score": 4, "description": "The approach and every design agree with each other and with the specification." }
+      ],
+      "minimum_acceptable_score": 3
+    },
+    {
+      "id": "project-constraint-compliance",
+      "description": "The approach and designs satisfy the project principles that apply, such as the technology stack, project structure, validation, error handling, observability, security and user interface rules, and propose nothing a principle prohibits.",
+      "evidence": "Quote each plan line that breaches or ignores an applicable principle, with the principle lines. When compliant, quote one plan line and the principle line it follows.",
+      "weight": 1,
+      "allow_not_applicable": false,
+      "anchors": [
+        { "score": 0, "description": "The plan breaches the principles' core constraints." },
+        { "score": 1, "description": "The plan breaches several applicable principles." },
+        { "score": 2, "description": "The plan breaches one applicable principle or ignores one that governs a requirement." },
+        { "score": 3, "description": "The plan follows the principles, with a minor omission that does not breach one." },
+        { "score": 4, "description": "The plan follows every applicable principle and proposes nothing a principle prohibits." }
+      ],
+      "minimum_acceptable_score": 3
+    },
+    {
+      "id": "organization",
+      "description": "The plan reads clearly. The approach summarizes the whole, the design and verification sections are separate and readable, and no template filler, placeholder, engine or schema vocabulary, or escaping and formatting artefact appears in the published text.",
+      "evidence": "Quote each line with filler, a leaked engine term, an escaping artefact or a muddled section, with the source specification line of the requirement it belongs to. When clean, quote the approach's opening line and the source specification's title line.",
+      "weight": 1,
+      "allow_not_applicable": false,
+      "anchors": [
+        { "score": 0, "description": "The plan is unreadable or mostly filler." },
+        { "score": 1, "description": "The plan is hard to follow and has several artefacts or filler passages." },
+        { "score": 2, "description": "The plan is readable but has repeated artefacts, filler or a muddled section." },
+        { "score": 3, "description": "The plan is clear, with a minor artefact or an uneven section." },
+        { "score": 4, "description": "The plan is clear throughout, with no filler, leaked vocabulary or artefacts." }
+      ],
+      "minimum_acceptable_score": null
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 The Tasks workflow's intent ([convention](README.md)).
 [ADR 0034](../design/decisions/0034-spec-quality-gate.md) "What waits" governs when Tasks work
-starts; [SPEC01](SPEC01.md) §1 records the gate's status.
+starts; [SPEC02](SPEC02.md) §1 records the gate's status.
 
 ## Intent
 

@@ -20,6 +20,31 @@ pub const Adapter = struct {
     pub fn capturer(self: *Adapter) source.Capturer {
         return .{ .context = self, .capture_fn = capture };
     }
+    pub fn specificationCapturer(self: *Adapter) source.SpecificationCapturer {
+        return .{ .context = self, .capture_fn = captureSpecificationFile };
+    }
+    fn captureSpecificationFile(context: *anyopaque, capability: *const roots.FeatureInputReadCapability, allocator: std.mem.Allocator, observed: directory.Directory, paths: artifacts.FeaturePaths) source.Error!?[]const u8 {
+        const self: *Adapter = @ptrCast(@alignCast(context));
+        return self.captureSpecificationBound(roots.bindFeatureInputAdapter(capability), allocator, observed, paths);
+    }
+
+    /// Adapter-local reuse for write-time rechecks, as `captureBound` is for the clarification inputs.
+    pub fn captureSpecificationBound(self: *Adapter, binding: roots.FeatureInputAdapterBinding, allocator: std.mem.Allocator, observed: directory.Directory, paths: artifacts.FeaturePaths) source.Error!?[]const u8 {
+        const effective = try self.bindActive(binding, observed);
+        try validateBinding(effective.binding, allocator, effective.directory, paths);
+        const target = (try self.openFeature(effective.binding, effective.directory)) orelse return null;
+        defer target.close(self.io);
+        return readFile(self.io, allocator, target, std.fs.path.basename(paths.get(.specification).root_relative), artifacts.max_specification_bytes);
+    }
+    /// The observed feature directory, or null when the observation says it is absent.
+    fn openFeature(self: *Adapter, binding: roots.FeatureInputAdapterBinding, observed: directory.Directory) source.Error!?std.Io.Dir {
+        const specs = (directories.openObserved(self.io, self.project_root, binding.paths.specs, binding.specs_observation) catch |err| return unavailable(err)) orelse {
+            if (observed.observation != .absent) return error.FeatureInputUnavailable;
+            return null;
+        };
+        defer specs.close(self.io);
+        return directories.openObserved(self.io, specs, observed.selector.feature_id.bytes, observed.observation) catch |err| return unavailable(err);
+    }
     fn capture(context: *anyopaque, capability: *const roots.FeatureInputReadCapability, allocator: std.mem.Allocator, observed: directory.Directory, paths: artifacts.FeaturePaths) source.Error!clarification.Captures {
         const self: *Adapter = @ptrCast(@alignCast(context));
         const binding = roots.bindFeatureInputAdapter(capability);
@@ -59,36 +84,31 @@ pub const Adapter = struct {
             for (forms.items) |form| allocator.free(form.bytes);
             forms.deinit(allocator);
         }
-        const specs = directories.openObserved(self.io, self.project_root, binding.paths.specs, binding.specs_observation) catch |err| return unavailable(err);
-        if (specs) |root| {
-            defer root.close(self.io);
-            const selected = directories.openObserved(self.io, root, observed.selector.feature_id.bytes, observed.observation) catch |err| return unavailable(err);
-            if (selected) |target| {
-                defer target.close(self.io);
-                const collection = directories.open(self.io, target, std.fs.path.basename(paths.get(.clarification_forms).root_relative)) catch |err| switch (err) {
-                    error.DirectoryMissing => null,
-                    else => return unavailable(err),
-                };
-                if (collection) |folder| {
-                    defer folder.close(self.io);
-                    var iterator = folder.iterate();
-                    while (iterator.next(self.io) catch |err| return unavailable(err)) |entry| {
-                        if (entry.kind != .file) return error.FeatureInputUnavailable;
-                        // A regular file whose name is not form-shaped is not this capture's: it is never opened or
-                        // changed (23-rendering.md §23.2). A form-shaped name that is not a form's still fails.
-                        const id = switch (clarification.Id.classifyName(entry.name)) {
-                            .other => continue,
-                            .form_shaped => return error.FeatureInputUnavailable,
-                            .form => |id| id,
-                        };
-                        if (forms.items.len == clarification.max_forms) return error.FeatureInputUnavailable;
-                        const bytes = try readFile(self.io, allocator, folder, entry.name, clarification.max_form_bytes) orelse return error.FeatureInputUnavailable;
-                        errdefer allocator.free(bytes);
-                        try forms.append(allocator, .{ .id = id, .bytes = bytes });
-                    }
+        if (try self.openFeature(binding, observed)) |target| {
+            defer target.close(self.io);
+            const collection = directories.open(self.io, target, std.fs.path.basename(paths.get(.clarification_forms).root_relative)) catch |err| switch (err) {
+                error.DirectoryMissing => null,
+                else => return unavailable(err),
+            };
+            if (collection) |folder| {
+                defer folder.close(self.io);
+                var iterator = folder.iterate();
+                while (iterator.next(self.io) catch |err| return unavailable(err)) |entry| {
+                    if (entry.kind != .file) return error.FeatureInputUnavailable;
+                    // A regular file whose name is not form-shaped is not this capture's: it is never opened or
+                    // changed (23-rendering.md §23.2). A form-shaped name that is not a form's still fails.
+                    const id = switch (clarification.Id.classifyName(entry.name)) {
+                        .other => continue,
+                        .form_shaped => return error.FeatureInputUnavailable,
+                        .form => |id| id,
+                    };
+                    if (forms.items.len == clarification.max_forms) return error.FeatureInputUnavailable;
+                    const bytes = try readFile(self.io, allocator, folder, entry.name, clarification.max_form_bytes) orelse return error.FeatureInputUnavailable;
+                    errdefer allocator.free(bytes);
+                    try forms.append(allocator, .{ .id = id, .bytes = bytes });
                 }
             }
-        } else if (observed.observation != .absent) return error.FeatureInputUnavailable;
+        }
         std.mem.sort(clarification.FormCapture, forms.items, {}, lessForm);
         for (forms.items, 0..) |form, index| if (index > 0 and form.id.index() == forms.items[index - 1].id.index()) return error.FeatureInputUnavailable;
 

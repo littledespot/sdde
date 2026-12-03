@@ -123,7 +123,7 @@ Renderers own:
   remain protected by validation.
 - Each acceptance criterion must remain an explicit compact `Given`/`When`/`Then` triplet,
   or the `When`/`Then` pair of a criterion that holds no Given
-  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3;
+  ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3; shown in
   [F0100 §5.3](../features/F0100-SpecWorkflow.md#53-acceptance-criterion-rendering)); the pair
   prints no `Given` label and no empty Given, and a `Given` label with no text, a `Then`
   before a `When`, free-form or partially labeled criteria do not normalize into authority.

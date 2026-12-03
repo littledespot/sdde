@@ -23,6 +23,7 @@ const state_identity = @import("adapters/system/reference_state_identity.zig");
 
 const feature_id = "Group/Café";
 const feature_path = "requirements/current/Group/Café";
+const specification_bytes = "# A published specification\n";
 
 /// A project with one of everything a stage reads, observed as the engine observes it at startup.
 const Fixture = struct {
@@ -53,6 +54,7 @@ const Fixture = struct {
         const form = clarification.Id{ .stage = .spec, .ordinal = 1 };
         try self.write(self.paths.get(.clarification_forms).project_relative, &form.filename(), "form\n");
         try self.write(std.fs.path.dirname(self.paths.get(.clarification_state).project_relative).?, std.fs.path.basename(self.paths.get(.clarification_state).project_relative), "state\n");
+        try self.write(feature_path, artifacts.specification_filename, specification_bytes);
         try self.write("references/docs", "one.md", "# One\n\nA reference.\n");
         try self.write("references/docs/nested", "two.md", "# Two\n\nAnother reference.\n");
         try self.write("principles", "first.md", "# First principle\n");
@@ -105,6 +107,16 @@ fn captureFeatureInputs(fixture: *const Fixture, io: std.Io) anyerror!void {
     inputs.capability = fixture.bootstrap().featureInputRead();
     const captured = try inputs.capture(arena.allocator(), fixture.prior, fixture.paths);
     try std.testing.expect(captured.state != null and captured.forms.len == 1);
+}
+
+fn captureSpecification(fixture: *const Fixture, io: std.Io) anyerror!void {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var adapter: feature_inputs.Adapter = .{ .io = io, .project_root = fixture.project.dir };
+    var port = adapter.specificationCapturer();
+    port.capability = fixture.bootstrap().featureInputRead();
+    const captured = try port.capture(arena.allocator(), fixture.prior, fixture.paths);
+    try std.testing.expectEqualStrings(specification_bytes, captured.?);
 }
 
 fn captureReferences(fixture: *const Fixture, io: std.Io) anyerror!void {
@@ -170,6 +182,43 @@ test "a cancelled call while reading a feature's clarification inputs and workfl
     try fixture.init();
     defer fixture.deinit();
     try sweepEach(&.{ .open_dir, .real_path_file, .dir_access, .dir_stat, .dir_read, .stat_file, .stat, .read_positional }, &fixture, captureFeatureInputs);
+}
+
+test "a cancelled call while reading a feature's specification is a cancellation" {
+    var fixture: Fixture = undefined;
+    try fixture.init();
+    defer fixture.deinit();
+    try sweepEach(&.{ .open_dir, .real_path_file, .dir_access, .dir_stat, .stat_file, .stat, .read_positional }, &fixture, captureSpecification);
+}
+
+test "a feature's specification is read as its exact bytes, and a file that can't be read is unavailable, not missing" {
+    const io = std.testing.io;
+    var fixture: Fixture = undefined;
+    try fixture.init();
+    defer fixture.deinit();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var adapter: feature_inputs.Adapter = .{ .io = io, .project_root = fixture.project.dir };
+    var port = adapter.specificationCapturer();
+    port.capability = fixture.bootstrap().featureInputRead();
+    const file = fixture.paths.get(.specification).project_relative;
+    try std.testing.expectEqualStrings(specification_bytes, (try port.capture(a, fixture.prior, fixture.paths)).?);
+    // Paths of another feature are no authority to read this one's.
+    var other = fixture.paths;
+    other.feature.feature_id = .{ .bytes = "Other/Feature" };
+    try std.testing.expectError(error.FeatureInputUnavailable, port.capture(a, fixture.prior, other));
+    // A specification over the limit is not read in part.
+    const oversize = try a.alloc(u8, artifacts.max_specification_bytes + 1);
+    @memset(oversize, 'x');
+    try fixture.project.dir.writeFile(io, .{ .sub_path = file, .data = oversize });
+    try std.testing.expectError(error.FeatureInputUnavailable, port.capture(a, fixture.prior, fixture.paths));
+    // A directory in its place is unreadable, and no file at all is the absence a gate reports.
+    try fixture.project.dir.deleteFile(io, file);
+    try fixture.project.dir.createDirPath(io, file);
+    try std.testing.expectError(error.FeatureInputUnavailable, port.capture(a, fixture.prior, fixture.paths));
+    try fixture.project.dir.deleteDir(io, file);
+    try std.testing.expectEqual(@as(?[]const u8, null), try port.capture(a, fixture.prior, fixture.paths));
 }
 
 test "a cancelled call while inspecting, enumerating and capturing reference sources is a cancellation" {

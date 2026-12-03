@@ -40,15 +40,15 @@ toward smaller semantic decisions hasn't been accepted.
 
 AGENTS.md lists them. The project settings and the guard hook make every one prompt, and
 the build rejects any `test`, `test-*`, `smoke*` or `verify` step that depends on a live
-step. The one exception is a set of live Spec runs. The user asks for it with
-`/live-e2e <case>... [--repeat <n>]`, or in words, which invokes that skill after one
-confirmation. That request is the approval for every run it names and for running
-`/evaluate-e2e` on each, unless the user says not to evaluate (`--no-evaluate`). The
-hooks record the cases and counts it names, and the guard hook passes exactly those
-launcher runs unprompted, counting each, until the user's next message.
-`/evaluate-e2e <run>` assesses and adjudicates a retained run; AGENTS.md "Testing
-expectations" says who triggers it ([R8](design/harness/acceptance.md)). A published run
-exits nonzero until it is adjudicated.
+step. The one exception is a set of live Spec runs, or of live Plan runs. The user asks for
+it with `/live-e2e <case>... [--repeat <n>]`, or with `--plan` for Plan cases, or in words,
+which invokes that skill after one confirmation. That request is the approval for every run
+it names and for running `/evaluate-e2e` (Plan: `/evaluate-plan-e2e`) on each, unless the
+user says not to evaluate (`--no-evaluate`). One request names one kind of case. The hooks record the cases and counts it names,
+and the guard hook passes exactly those launcher runs unprompted, counting each, until the
+user's next message. `/evaluate-e2e <run>` and `/evaluate-plan-e2e <run>` assess and
+adjudicate a retained run; AGENTS.md "Testing expectations" says who triggers it
+([R8](design/harness/acceptance.md)). A published run exits nonzero until it is adjudicated.
 
 ## Commands without prompts
 

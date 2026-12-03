@@ -122,6 +122,55 @@ One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with eleven i
       model call; the CLI prints each form's handle and reason after the outcome. A form that
       cannot be rendered for its record is still the failed `InvalidClarificationInput`.
 
+## `ParsePlanInvocationAction` (`plan-invocation`)
+
+The Plan workflow's invocation ([ADR 0049](../../decisions/0049-plan-first-slice.md)).
+
+- **Owner:** [`src/actions/plan/parse_plan_invocation.zig`](../../../src/actions/plan/parse_plan_invocation.zig)
+  (binding [`plan_workflow.zig`](../../../src/application/plan_workflow.zig))
+- **Reads:** none · **Writes:** `plan_invocation` · **Side effect:** `none`
+- **Does:** Accept exactly `--feature <value>`. Plan reads no reference, so there is no
+  reference argument.
+- **Rejects:** `InvalidPlanArguments`.
+
+## `PreparePlanInputsAction` (`prepare-plan-inputs`)
+
+One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with seven internal steps
+([ADR 0049](../../decisions/0049-plan-first-slice.md)).
+
+- **Owner:** [`src/actions/plan/prepare_plan_inputs.zig`](../../../src/actions/plan/prepare_plan_inputs.zig)
+  (binding [`plan_workflow.zig`](../../../src/application/plan_workflow.zig); adapter
+  [`feature_input_source.zig`](../../../src/adapters/filesystem/feature_input_source.zig))
+- **Reads:** `plan_invocation` · **Writes:** `feature_directory`, `feature_artifact_paths`,
+  `raw_clarification_inputs`, `plan_inputs` · **Side effect:** `filesystem_read`
+- **Ports:** the Unicode normalizer, the feature-directory port and the feature-input port (its
+  specification and clarification capturers), one per step; the binding derives `feature-read` and
+  `feature-input-read` only.
+- **Outcomes:** `ok`, `blocked` (the gate's rejection, with its cause as the diagnostic),
+  `failed`. A step's success continues to the next and a failure ends the stage with the
+  step's own error, named in the diagnostic slot as for `prepare-inputs`. The runtime is checked
+  between steps.
+- **Does:** Runs these functions in order.
+  1. `normalizeFeature`, 2. `validateFeature`, 3. `inspectFeature`, 4. `resolvePaths`: the
+     feature-selection steps of `prepare-inputs`, with the same rules and rejections. They have
+     one owner, [`feature_selection_steps.zig`](../../../src/domain/feature_selection_steps.zig).
+  5. `captureSpecification`: reads the feature's `spec.md` as exact bytes, at most 4 MiB, through
+     the feature-input port: null when the feature has none. Rejects the port's typed errors.
+  6. `captureClarifications`: as step 8 of `prepare-inputs`. The state is kept opaque for the
+     output writer's recheck; no plan decision rests on it.
+  7. `gateInputs`: parses `spec.md` with the codec and requires every record to have an ID;
+     reads each `S` form through `clarification_form.read` (a closed form must also hold
+     the template's question, reason, options and instruction regions and one non-empty answer
+     region that ends the form); and requires at least one covered
+     record, at most 1,024 to design and at most 1,024 to verify (a list of the answer holds
+     at most one choice set). The result is `plan_inputs`: the parsed specification, its
+     bytes, each closed form's question, options and answer
+     (`clarification_form.answered`) and a digest of the specification and the closed forms. A
+     result that is not ready carries one rejection, which is the stage's `blocked` outcome:
+     `PlanSpecificationMissing`, `PlanSpecificationInvalid`, `PlanClarificationOpen`,
+     `PlanClarificationUnreadable`, `PlanNothingToCover` or `PlanTooManyRecords`. A rejected
+     stage still writes its other edge values.
+
 ## `ValidateWorkflowMetadataAction`
 
 Proposed, no code: validate one reference, state or artifact expectation of a stage gate

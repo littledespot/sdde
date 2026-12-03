@@ -1,0 +1,17 @@
+{
+  "schema": "evaluation-case/v2",
+  "id": "wf-003-loan-renewal-conflict-plan",
+  "sources": [
+    { "id": "input-specification", "path": "test/e2e/wf-003-loan-renewal-conflict/plan/spec.md" },
+    { "id": "answered-question-S01", "path": "test/e2e/wf-003-loan-renewal-conflict/plan/clarify/S01.md" },
+    { "id": "principle-architecture", "path": "test/e2e/wf-002-loan-renewal/principles/architecture.md" },
+    { "id": "principle-core", "path": "test/e2e/wf-002-loan-renewal/principles/core.md" },
+    { "id": "principle-observability", "path": "test/e2e/wf-002-loan-renewal/principles/observability.md" },
+    { "id": "principle-project-structure", "path": "test/e2e/wf-002-loan-renewal/principles/project-structure.md" },
+    { "id": "principle-security", "path": "test/e2e/wf-002-loan-renewal/principles/security.md" },
+    { "id": "principle-user-interface", "path": "test/e2e/wf-002-loan-renewal/principles/user-interface.md" },
+    { "id": "principle-validation", "path": "test/e2e/wf-002-loan-renewal/principles/validation.md" }
+  ],
+  "rubric": "test/e2e/plan/rubric.json",
+  "grading_qualification": null
+}

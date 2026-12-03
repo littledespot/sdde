@@ -1,5 +1,6 @@
-//! The project's principles as context for the records request (D17.1). Only that request carries
-//! them, as the principle files the registry captured, unnumbered, so no record can cite one.
+//! The project's principles as context for a model request (D17.1): the Spec records request and the Plan request, and no
+//! other. They are the principle files the registry captured. The Spec request gives them unnumbered, so no record can cite
+//! one; the Plan request numbers each, because its answer holds a row for each file.
 const std = @import("std");
 const packets = @import("model_input_packet.zig");
 const registry = @import("principle_registry.zig");
@@ -16,7 +17,8 @@ pub fn carried(current: session.Session, principles: registry.Registry) bool {
     return current.completed == session.records_index and !session.scenarioPhase(current) and principles.sources.len != 0;
 }
 
-/// The records request with every principle file added, in the registry's order.
+/// A request with every principle file added, in the registry's order, each as its text and no path: the Spec records
+/// request and the Plan request.
 pub fn carry(allocator: std.mem.Allocator, base: *const packets.Packet, principles: registry.Registry) Error!*packets.Packet {
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();

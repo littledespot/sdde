@@ -338,6 +338,7 @@ test "a population refusal reaches a report as an authority reason, never as an 
     // The runner reports each refusal as its own reason, so neither is a member of the operation causes a
     // report also carries: a name nothing raises there would be dead closed vocabulary.
     comptime {
+        @setEvalBranchQuota(20_000);
         for (@typeInfo(retry.PopulationError).error_set.?) |refusal| {
             for (@typeInfo(@import("domain/operation_error.zig").Error).error_set.?) |cause| {
                 if (std.mem.eql(u8, refusal.name, cause.name)) @compileError("a population refusal is an operation cause: " ++ refusal.name);

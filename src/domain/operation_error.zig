@@ -69,6 +69,9 @@ pub const Error = @import("pipeline_data.zig").ValueError ||
     @import("reference_ingestion.zig").Error ||
     @import("workflow_retry.zig").StateError ||
     @import("specify_invocation.zig").Error ||
+    @import("plan_invocation.zig").Error ||
+    @import("plan.zig").Error ||
+    @import("plan_inputs.zig").RejectionError ||
     PortError ||
     @import("feature_directory.zig").Error ||
     @import("reference_selector.zig").Error ||

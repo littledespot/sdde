@@ -21,7 +21,7 @@ pub fn render(allocator: std.mem.Allocator, document: spec.CapturedDocument) Err
     try write(w, "\n\n");
     try line(w, scenarios);
     try line(w, story);
-    try scalar(w, document.primary_user_story, .block_start, .text);
+    try storyText(w, document.primary_user_story);
     try write(w, "\n\n");
     inline for (comptime std.meta.tags(spec.Kind)) |kind| {
         if (kind == .functional_requirement) try line(w, requirements);
@@ -30,64 +30,7 @@ pub fn render(allocator: std.mem.Allocator, document: spec.CapturedDocument) Err
             try line(w, kind.heading());
             for (document.records) |record| {
                 if (record.content != kind) continue;
-                const content = @field(record.content, @tagName(kind));
-                if (comptime kind == .acceptance_criterion) {
-                    try write(w, "- **");
-                    try identity(w, record.id.?);
-                    try write(w, "**: ");
-                    // A criterion whose sources state no starting situation has no Given, and no label for one.
-                    if (content.given) |given| {
-                        try write(w, "**Given** ");
-                        try scalar(w, given, .inline_text, .text);
-                        try write(w, clauseSeparator(given));
-                    }
-                    try write(w, "**When** ");
-                    try scalar(w, content.when, .inline_text, .text);
-                    try write(w, clauseSeparator(content.when));
-                    try write(w, "**Then** ");
-                    try scalar(w, content.then, .inline_text, .text);
-                    try write(w, "\n\n");
-                    try sourceLine(w, nested_source, record.sources);
-                } else if (comptime @hasField(@TypeOf(content), "text")) {
-                    try write(w, "- **");
-                    try identity(w, record.id.?);
-                    try write(w, "**: ");
-                    try field(w, "", content.text);
-                    try sourceLine(w, nested_source, record.sources);
-                } else {
-                    try write(w, "**");
-                    try identity(w, record.id.?);
-                    try write(w, "**\n");
-                    if (comptime kind.showsScenario()) {
-                        // One `GIVEN` line holds the linked criterion's Given, the separator
-                        // the criterion's own rule derives, then the edge case's own given; a
-                        // criterion without a Given contributes neither, and the line is the own given.
-                        const shown = record.scenario.?;
-                        try write(w, given_label);
-                        if (shown.given) |copied| {
-                            try scalar(w, copied, .inline_text, .text);
-                            try write(w, clauseSeparator(copied));
-                        }
-                        try scalar(w, content.given, .inline_text, .text);
-                        try write(w, "\n");
-                        try inlineField(w, when_label, shown.when);
-                        try inlineField(w, then_label, shown.then);
-                    } else inline for (@typeInfo(@TypeOf(content)).@"struct".fields) |f| try inlineField(w, label(f.name), @field(content, f.name));
-                    if (record.related.len != 0) {
-                        try write(w, related_label);
-                        for (record.related, 0..) |id, at| {
-                            if (at != 0) try write(w, ", ");
-                            try identity(w, id);
-                        }
-                        try write(w, "\n");
-                    }
-                    if (record.sources.len != 0) {
-                        try write(w, field_source);
-                        try sourceList(w, record.sources);
-                        try write(w, "\n");
-                    }
-                    try write(w, "\n");
-                }
+                try recordBlock(w, record);
             }
         }
     }
@@ -95,6 +38,85 @@ pub fn render(allocator: std.mem.Allocator, document: spec.CapturedDocument) Err
     const bytes = try out.toOwnedSlice();
     defer allocator.free(bytes);
     return allocator.dupe(u8, bytes[0 .. bytes.len - 1]);
+}
+
+/// One record exactly as `spec.md` prints it, ending with the blank line that separates blocks. A view that
+/// quotes a record calls this, so its text can't differ from the specification's.
+pub fn recordBlock(w: *std.Io.Writer, record: spec.CapturedRecord) Error!void {
+    switch (record.content) {
+        inline else => |content, kind| {
+            if (comptime kind == .acceptance_criterion) {
+                try write(w, "- **");
+                try identity(w, record.id.?);
+                try write(w, "**: ");
+                // A criterion whose sources state no starting situation has no Given, and no label for one.
+                if (content.given) |given| {
+                    try write(w, "**Given** ");
+                    try scalar(w, given, .inline_text, .text);
+                    try write(w, clauseSeparator(given));
+                }
+                try write(w, "**When** ");
+                try scalar(w, content.when, .inline_text, .text);
+                try write(w, clauseSeparator(content.when));
+                try write(w, "**Then** ");
+                try scalar(w, content.then, .inline_text, .text);
+                try write(w, "\n\n");
+                try sourceLine(w, nested_source, record.sources);
+            } else if (comptime @hasField(@TypeOf(content), "text")) {
+                try write(w, "- **");
+                try identity(w, record.id.?);
+                try write(w, "**: ");
+                try field(w, "", content.text);
+                try sourceLine(w, nested_source, record.sources);
+            } else {
+                try write(w, "**");
+                try identity(w, record.id.?);
+                try write(w, "**\n");
+                if (comptime kind.showsScenario()) {
+                    // One `GIVEN` line holds the linked criterion's Given, the separator
+                    // the criterion's own rule derives, then the edge case's own given; a
+                    // criterion without a Given contributes neither, and the line is the own given.
+                    const shown = record.scenario.?;
+                    try write(w, given_label);
+                    if (shown.given) |copied| {
+                        try scalar(w, copied, .inline_text, .text);
+                        try write(w, clauseSeparator(copied));
+                    }
+                    try scalar(w, content.given, .inline_text, .text);
+                    try write(w, "\n");
+                    try inlineField(w, when_label, shown.when);
+                    try inlineField(w, then_label, shown.then);
+                } else inline for (@typeInfo(@TypeOf(content)).@"struct".fields) |f| try inlineField(w, label(f.name), @field(content, f.name));
+                if (record.related.len != 0) {
+                    try write(w, related_label);
+                    for (record.related, 0..) |id, at| {
+                        if (at != 0) try write(w, ", ");
+                        try identity(w, id);
+                    }
+                    try write(w, "\n");
+                }
+                if (record.sources.len != 0) {
+                    try write(w, field_source);
+                    try sourceList(w, record.sources);
+                    try write(w, "\n");
+                }
+                try write(w, "\n");
+            }
+        },
+    }
+}
+
+/// A value on a heading line: its literal runs escaped, its exact spans as inline code, and a closing run of `#` kept
+/// from ending the heading.
+pub fn headingText(w: *std.Io.Writer, value: spec.Scalar) Error!void {
+    try scalar(w, value, .inline_text, .heading);
+}
+
+/// The primary story as `spec.md` prints it under its heading: its literal runs escaped, its exact spans as inline code,
+/// and a first run that could open a heading or a list kept from doing so. A view that shows the story calls this, so its
+/// text can't differ from the specification's.
+pub fn storyText(w: *std.Io.Writer, value: spec.Scalar) Error!void {
+    try scalar(w, value, .block_start, .text);
 }
 
 /// Caller-owned arena retains the complete captured value on every path.
@@ -403,7 +425,7 @@ fn line(w: *std.Io.Writer, bytes: []const u8) Error!void {
     try write(w, bytes);
     try write(w, "\n\n");
 }
-fn identity(w: *std.Io.Writer, id: spec.Id) Error!void {
+pub fn identity(w: *std.Io.Writer, id: spec.Id) Error!void {
     w.print("{s}-{d:0>3}", .{ id.kind.prefix(), id.ordinal }) catch return error.OutOfMemory;
 }
 fn field(w: *std.Io.Writer, prefix: []const u8, value: spec.Scalar) Error!void {

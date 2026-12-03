@@ -21,6 +21,18 @@ fn outputWriteFailed(err: anyerror) output.Error {
     return if (directories.isCancellation(err)) error.Cancelled else error.OutputWriteFailed;
 }
 
+/// Reads the controlled inputs again and requires each to be what the output was made from: the `expected` clarification
+/// inputs and, when the output names one, the published specification. Returns the clarification inputs as now read.
+fn recheck(reader: *source.Adapter, binding: roots.FeatureInputAdapterBinding, allocator: std.mem.Allocator, observed: @import("../../domain/feature_directory.zig").Directory, prepared: output.Prepared, expected: c.Captures) output.Error!c.Captures {
+    const current = reader.captureBound(binding, allocator, observed, prepared.paths) catch |err| return outputChanged(err);
+    if (!output.sameCapture(expected, current)) return error.OutputChanged;
+    if (prepared.specification) |made_from| {
+        const now = (reader.captureSpecificationBound(binding, allocator, observed, prepared.paths) catch |err| return outputChanged(err)) orelse return error.OutputChanged;
+        if (!std.mem.eql(u8, made_from, now)) return error.OutputChanged;
+    }
+    return current;
+}
+
 /// The test seam has exactly the registered-file replacement signature. It
 /// changes no path, precondition, ordering or completion policy.
 pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
@@ -48,8 +60,7 @@ pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
             var binding = effective.binding;
             var observed = effective.directory;
             var reader: source.Adapter = .{ .io = self.io, .project_root = self.project_root, .active_feature = self.active_feature };
-            const initial = reader.captureBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
-            if (!output.sameCapture(prepared.prior, initial)) return error.OutputChanged;
+            _ = try recheck(&reader, binding, a, observed, prepared, prepared.prior);
             const specs = (directories.openObserved(self.io, self.project_root, binding.paths.specs, binding.specs_observation) catch |err| return outputChanged(err)) orelse
                 (directories.ensure(self.io, self.project_root, binding.paths.specs) catch |err| return outputWriteFailed(err));
             defer specs.close(self.io);
@@ -62,16 +73,14 @@ pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
             var expected = prepared.prior;
             for (prepared.files) |file| {
                 // Whole controlled-input set, not just the file being replaced.
-                const current = reader.captureBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
-                if (!output.sameCapture(expected, current)) return error.OutputChanged;
+                _ = try recheck(&reader, binding, a, observed, prepared, expected);
                 const path = try output.path(a, prepared.paths, file.target);
                 const root = (directories.openObserved(self.io, self.project_root, if (path.root == .specs) binding.paths.specs else binding.paths.workflows, if (path.root == .specs) binding.specs_observation else .{ .directory = binding.workflows_identity }) catch |err| return outputChanged(err)) orelse return error.OutputChanged;
                 defer root.close(self.io);
                 const parent = directories.ensure(self.io, root, std.fs.path.dirname(path.root_relative).?) catch |err| return outputWriteFailed(err);
                 defer parent.close(self.io);
                 // Recheck after directory preparation, immediately before replacement.
-                const fresh = reader.captureBound(binding, a, observed, prepared.paths) catch |err| return outputChanged(err);
-                if (!output.sameCapture(expected, fresh)) return error.OutputChanged;
+                const fresh = try recheck(&reader, binding, a, observed, prepared, expected);
                 var condition: files.Expected = .any;
                 if (file.target == .form) {
                     condition = .absent;
@@ -89,7 +98,7 @@ pub fn Writer(comptime replace_file: @TypeOf(files.replace)) type {
                 switch (file.target) {
                     .artifact => |kind| switch (kind) {
                         .clarification_state => expected.state = file.bytes,
-                        .specification => {},
+                        .specification, .plan => {},
                     },
                     .form => |id| {
                         var next: std.ArrayList(c.FormCapture) = .empty;
@@ -244,6 +253,35 @@ test "activated publication rejects changed roots features and physical director
         try std.testing.expectError(error.OutputChanged, writer.publishBound(binding, a, prepared));
         try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, fixture.paths.get(.specification).project_relative, .{}));
         try std.testing.expectError(error.FileNotFound, project.dir.openFile(io, fixture.paths.get(.clarification_state).project_relative, .{}));
+    }
+}
+
+test "a cancellation at any call of a publication that rechecks its specification ends it cancelled" {
+    const cancelling = @import("../../test_fixtures/cancelling_io.zig");
+    const ops = [_]cancelling.Op{ .open_dir, .real_path_file, .dir_access, .dir_stat, .stat_file, .stat, .read_positional, .write_positional, .sync };
+    const Attempt = struct {
+        fn publish(_: void, cancel_io: std.Io) anyerror!void {
+            var project = std.testing.tmpDir(.{});
+            defer project.cleanup();
+            var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+            defer arena.deinit();
+            const a = arena.allocator();
+            const fixture = try ActivatedFixture.init(a, std.testing.io, project.dir, "requirements/current", "Chosen/Café", .both);
+            defer active_directory.deinitOwner(fixture.owner);
+            try project.dir.writeFile(std.testing.io, .{ .sub_path = fixture.paths.get(.specification).project_relative, .data = "a specification\n" });
+            var prepared = fixture.prepared();
+            prepared.specification = "a specification\n";
+            prepared.files = &.{.{ .target = .{ .artifact = .plan }, .bytes = "# A plan\n" }};
+            var writer: Adapter = .{ .io = cancel_io, .project_root = project.dir, .active_feature = active_directory.capability(fixture.owner) };
+            try writer.publishBound(fixture.binding, a, prepared);
+        }
+    };
+    for (ops) |op| {
+        const calls = try cancelling.sweep(op, {}, Attempt.publish);
+        std.testing.expect(calls > 0) catch |err| {
+            std.debug.print("a publication that rechecks its specification never makes a call of class {s}\n", .{@tagName(op)});
+            return err;
+        };
     }
 }
 

@@ -586,6 +586,75 @@ test "E2E oracle requires actual publication and every expected file" {
     try std.testing.expectEqual(.artifact_missing, (try oracle.inspect(io, a, project.dir, .needs_user, .{ .confirmed = &prepared }, &expected, paths)).status);
 }
 
+test "the Plan oracle accepts only the confirmed plan on disk as confirmed, and gives every other outcome its own status" {
+    const io = std.testing.io;
+    const output = @import("../../../src/domain/workflow_output.zig");
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var project = std.testing.tmpDir(.{});
+    defer project.cleanup();
+    const paths = try resolve(a);
+    const plan_path = paths.get(.plan).project_relative;
+    var prepared = try preparedOutput(a, paths);
+    const plan_file: output.File = .{ .target = .{ .artifact = .plan }, .bytes = "plan bytes\n" };
+    prepared.files = &.{plan_file};
+    try std.testing.expectEqual(.publication_missing, (try oracle.inspectPlan(io, a, project.dir, .ok, .not_observed, paths)).status);
+    // A publication that names no plan is none, and a plan the engine confirmed but the disk lacks is missing.
+    prepared.files = &.{.{ .target = .{ .artifact = .specification }, .bytes = "plan bytes\n" }};
+    try std.testing.expectEqual(.publication_missing, (try oracle.inspectPlan(io, a, project.dir, .ok, .{ .confirmed = &prepared }, paths)).status);
+    prepared.files = &.{plan_file};
+    try std.testing.expectEqual(.artifact_missing, (try oracle.inspectPlan(io, a, project.dir, .ok, .{ .confirmed = &prepared }, paths)).status);
+    try project.dir.createDirPath(io, std.fs.path.dirname(plan_path).?);
+    // An empty file is unreadable, and bytes other than the confirmed ones are a changed artifact.
+    try project.dir.writeFile(io, .{ .sub_path = plan_path, .data = "" });
+    try std.testing.expectEqual(.artifact_unreadable, (try oracle.inspectPlan(io, a, project.dir, .ok, .{ .confirmed = &prepared }, paths)).status);
+    try project.dir.writeFile(io, .{ .sub_path = plan_path, .data = "other bytes\n" });
+    try std.testing.expectEqual(.artifact_changed, (try oracle.inspectPlan(io, a, project.dir, .ok, .{ .confirmed = &prepared }, paths)).status);
+    try project.dir.writeFile(io, .{ .sub_path = plan_path, .data = "plan bytes\n" });
+    const passed = try oracle.inspectPlan(io, a, project.dir, .ok, .{ .confirmed = &prepared }, paths);
+    try std.testing.expectEqual(.generated, passed.status);
+    try std.testing.expectEqualStrings(plan_path, passed.plan.?);
+    // A run that ends otherwise names no plan, however the disk looks: a plan never comes of a run that did not end `ok`.
+    const outcomes = [_]@import("../../../src/domain/workflow.zig").OutcomeTag{ .failed, .invalid, .blocked, .cancelled, .needs_user, .more };
+    const statuses = [_]c.Status{ .workflow_failed, .workflow_invalid, .workflow_blocked, .workflow_cancelled, .workflow_failed, .workflow_failed };
+    for (outcomes, statuses) |outcome, status| {
+        const result = try oracle.inspectPlan(io, a, project.dir, outcome, .{ .confirmed = &prepared }, paths);
+        try std.testing.expectEqual(status, result.status);
+        try std.testing.expect(result.plan == null);
+    }
+}
+
+test "the Plan command never succeeds, however completely its run published, and reports why and where the plan is" {
+    const io = std.testing.io;
+    const plan_cli = @import("../e2e/plan_cli.zig");
+    for ([_]c.Status{ .generated, .workflow_failed }) |status| {
+        var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var dir = std.testing.tmpDir(.{});
+        defer dir.cleanup();
+        const output = try @import("../e2e/report.zig").Output.reserve(io, dir.dir);
+        defer output.close(io);
+        const stdout = try dir.dir.createFile(io, "MOCK-stdout.txt", .{ .read = true });
+        defer stdout.close(io);
+        const stderr = try dir.dir.createFile(io, "MOCK-stderr.txt", .{ .read = true });
+        defer stderr.close(io);
+        const evidence: c.Report = .{ .started_at_utc = "2026-12-02T00:00:00Z", .status = status, .workflow_outcome = if (status == .generated) .ok else .failed, .publication_check = if (status == .generated) .passed else .not_run };
+        const plan: ?[]const u8 = if (status == .generated) "specs/x/plan.md" else null;
+        try std.testing.expect(!try plan_cli.finish(io, a, output, evidence, plan, "zig-out/e2e-plan", "run", stdout, stderr));
+        // The terminal text names the plan, says none is accepted and writes nothing to the error stream.
+        const printed = try dir.dir.readFileAlloc(io, "MOCK-stdout.txt", a, .limited(64 * 1024));
+        try std.testing.expect(std.mem.indexOf(u8, printed, "Plan acceptance: not assessed") != null);
+        try std.testing.expectEqual(status == .generated, std.mem.indexOf(u8, printed, "Plan: zig-out/e2e-plan/run/project/specs/x/plan.md") != null);
+        try std.testing.expectEqual(@as(usize, 0), (try dir.dir.readFileAlloc(io, "MOCK-stderr.txt", a, .limited(1024))).len);
+        // The retained report is the Plan report, which names no specification.
+        const retained = try dir.dir.readFileAlloc(io, "report.json", a, .limited(1024 * 1024));
+        try std.testing.expect(std.mem.indexOf(u8, retained, "\"schema\": \"plan-e2e-report/v2\"") != null);
+        try std.testing.expect(std.mem.indexOf(u8, retained, "\"specification\"") == null);
+    }
+}
+
 test "clarification reports are ungraded normal pauses with registered IDs and paths" {
     const io = std.testing.io;
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -3490,6 +3559,283 @@ test "an answer repaired once publishes, and a repair that never converges fails
             try std.testing.expectEqual(@as(usize, 1), rows.failed);
             try std.testing.expectEqual(@as(usize, 0), rows.published);
         }
+    }
+}
+
+/// The answer a model gives for a plan whose lists have the given `rows`: an approach and, in each list, one text for each
+/// of its numbers.
+fn planAnswer(a: std.mem.Allocator, rows: @import("../../../src/domain/plan.zig").Shape) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(a);
+    try out.writer.writeAll("{\"approach\":\"Build it in one module.\"");
+    inline for (.{ .{ "designs", rows.designs }, .{ "verifications", rows.verifications } }) |list| {
+        try out.writer.print(",\"{s}\":[", .{list[0]});
+        for (1..list[1] + 1) |number| {
+            if (number > 1) try out.writer.writeAll(",");
+            try out.writer.print("{{\"number\":{d},\"text\":\"Text {d}.\"}}", .{ number, number });
+        }
+        try out.writer.writeAll("]");
+    }
+    try out.writer.writeAll("}");
+    return out.toOwnedSlice();
+}
+
+/// One offline Plan run of a stored case through the harness's `plan_run.run` and the production composition, with only the
+/// transport scripted. It owns the materialized project and the evidence directory the run writes.
+const OfflinePlan = struct {
+    arena: std.heap.ArenaAllocator,
+    project: std.testing.TmpDir,
+    evidence: std.testing.TmpDir,
+    selected: @import("../e2e/plan_case.zig").Case,
+    captured: fixture.Project,
+    evaluation: fixture.Evaluation,
+    report: c.Report,
+    plan: ?[]const u8,
+    /// The rows of each list of the answer the case's specification calls for.
+    rows: @import("../../../src/domain/plan.zig").Shape,
+
+    const credential = "offline-anthropic-credential";
+
+    fn init(self: *OfflinePlan, io: std.Io, path: []const u8) !void {
+        self.arena = .init(std.testing.allocator);
+        errdefer self.arena.deinit();
+        const a = self.arena.allocator();
+        const plan_case = @import("../e2e/plan_case.zig");
+        self.selected = try plan_case.parse(a, try std.Io.Dir.cwd().readFileAlloc(io, path, a, .limited(64 * 1024)));
+        self.captured = try fixture.captureProject(io, a, .cwd(), self.selected.config, self.selected.directories, self.selected.files);
+        self.evaluation = try fixture.captureEvaluation(io, a, .cwd(), self.selected.evaluation_case, self.captured.files);
+        self.project = std.testing.tmpDir(.{});
+        errdefer self.project.cleanup();
+        try @import("quiet_project.zig").materializeProject(io, self.project.dir, self.captured);
+        self.evidence = std.testing.tmpDir(.{});
+        self.report = .{ .started_at_utc = "2026-12-02T00:00:00Z", .status = .input_invalid, .execution_id = "MOCK-plan-run", .evaluation_case_id = self.evaluation.case.id };
+        self.plan = null;
+        // What the project's specification calls for, as the engine counts it.
+        const specification = for (self.captured.files) |file| {
+            if (std.mem.endsWith(u8, file.mapping.destination, "/spec.md")) break file.bytes;
+        } else return error.NoSpecification;
+        const document = try @import("../../../src/domain/specification_markdown.zig").parse(a, specification);
+        self.rows = @import("../../../src/domain/plan.zig").shape(document);
+    }
+
+    fn deinit(self: *OfflinePlan) void {
+        self.evidence.cleanup();
+        self.project.cleanup();
+        self.arena.deinit();
+    }
+
+    fn run(self: *OfflinePlan, io: std.Io, wire: *MessagesWire) !void {
+        const a = self.arena.allocator();
+        var keys: @import("../environment.zig").GenerationKeys = .initFill(null);
+        keys.set(.anthropic, credential);
+        const store: @import("../evidence.zig").Store = .{ .io = io, .allocator = a, .run = self.evidence.dir, .secrets = &.{credential} };
+        const plan_run = @import("../e2e/plan_run.zig");
+        const published = try plan_run.run(io, a, self.project.dir, self.selected, self.captured, keys, store, &self.report, .{ .transport = wire.port() });
+        self.plan = if (published) |found| found.path else null;
+        // As the command does, once the run is back: what a judge is given.
+        try plan_run.attachEvaluation(a, &self.report, self.evaluation, published);
+        try std.testing.expectEqual(@as(usize, 0), wire.foreign_targets);
+    }
+};
+
+test "an offline Plan run of each stored case publishes plan.md through the harness, the production composition and the oracle" {
+    const io = std.testing.io;
+    for (@import("../e2e/plan_case.zig").stored) |path| {
+        var offline: OfflinePlan = undefined;
+        try offline.init(io, path);
+        defer offline.deinit();
+        const a = offline.arena.allocator();
+        // A case installs principle files, which the model is given and which the answer holds no row for.
+        var wire: MessagesWire = .{ .text = try planAnswer(a, offline.rows) };
+        defer wire.deinit();
+        try offline.run(io, &wire);
+        // One request, answered once, and a plan the oracle found on disk exactly as the engine confirmed it.
+        try std.testing.expectEqual(@as(usize, 1), wire.calls);
+        try std.testing.expectEqual(c.Status.generated, offline.report.status);
+        try std.testing.expectEqual(c.PublicationCheck.passed, offline.report.publication_check);
+        try std.testing.expectEqual(@as(usize, 1), offline.report.model_calls);
+        const published = try offline.project.dir.readFileAlloc(io, offline.plan.?, a, .limited(4 * 1024 * 1024));
+        // A heading for each covered record and no principle section.
+        try std.testing.expectEqual(offline.rows.designs + offline.rows.verifications, std.mem.count(u8, published, "\n### "));
+        try std.testing.expect(std.mem.indexOf(u8, published, "## Principles") == null);
+        // The report names the plan and nothing of a specification, and its terminal text says no plan is accepted.
+        const projected = @import("../e2e/plan_report.zig").Report.project(offline.report, offline.plan);
+        try std.testing.expectEqualStrings(offline.plan.?, projected.plan.?);
+        try std.testing.expectEqual(@as(usize, 1), projected.model_calls);
+        const text = try @import("../e2e/plan_report.zig").terminal(a, projected, "zig-out/e2e-plan", "run");
+        try std.testing.expect(std.mem.indexOf(u8, text, "Plan acceptance: not assessed") != null);
+        // The judge is given the published plan and every source the case names, and adjudication of the retained report
+        // accepts a judgment that scores every criterion and rejects a plan that fails a critical one.
+        const inputs = projected.evaluation_inputs.?;
+        try std.testing.expectEqualStrings(published, inputs.specification);
+        try std.testing.expectEqual(offline.evaluation.sources.len, inputs.sources.len);
+        const adjudication = @import("../plan_adjudication.zig");
+        const retained = try std.json.Stringify.valueAlloc(a, projected, .{});
+        const passing = try rubricJudgment(a, inputs.rubric, 4);
+        const accepted = try adjudication.evaluate(a, try planRecord(a, passing), retained);
+        try std.testing.expectEqual(.passed, accepted.acceptance);
+        const critical = try adjudication.evaluate(a, try planRecord(a, try rubricJudgment(a, inputs.rubric, 2)), retained);
+        try std.testing.expectEqual(.critical_failed, critical.acceptance.failed);
+    }
+}
+
+/// A judgment that gives every criterion of `rubric` the same score, citing the first line of the plan and of the first source.
+fn rubricJudgment(a: std.mem.Allocator, rubric: @import("../contracts.zig").Rubric, score: u16) ![]const @import("../judgment.zig").CriterionResult {
+    const results = try a.alloc(@import("../judgment.zig").CriterionResult, rubric.criteria.len);
+    for (rubric.criteria, results) |criterion, *result| result.* = .{
+        .criterion_id = criterion.id,
+        .disposition = .scored,
+        .score = score,
+        .explanation = "Offline fixture judgment.",
+        .evidence = &.{ .{ .document_id = "input-specification", .first_line = 1, .last_line = 1 }, .{ .document_id = "specification", .first_line = 1, .last_line = 1 } },
+        .missing_from_specification = false,
+    };
+    return results;
+}
+
+fn planRecord(a: std.mem.Allocator, results: []const @import("../judgment.zig").CriterionResult) ![]const u8 {
+    return std.json.Stringify.valueAlloc(a, @import("../plan_adjudication.zig").Record{
+        .schema = .@"plan-adjudication-record/v1",
+        .reviewer = "offline-fixture-reviewer",
+        .reviewed_at_utc = "2026-12-02T01:00:00Z",
+        .proposal = .{ .results = results },
+    }, .{});
+}
+
+test "an offline Plan run whose project holds no specification ends blocked before any request and publishes no plan" {
+    const io = std.testing.io;
+    var offline: OfflinePlan = undefined;
+    try offline.init(io, @import("../e2e/plan_case.zig").stored[0]);
+    defer offline.deinit();
+    const a = offline.arena.allocator();
+    const feature = offline.selected.feature;
+    try offline.project.dir.deleteFile(io, try std.fmt.allocPrint(a, "specs/{s}/spec.md", .{feature}));
+    var wire: MessagesWire = .{ .text = try planAnswer(a, offline.rows) };
+    defer wire.deinit();
+    try offline.run(io, &wire);
+    try std.testing.expectEqual(@as(usize, 0), wire.calls);
+    try std.testing.expectEqual(c.Status.workflow_blocked, offline.report.status);
+    try std.testing.expectEqual(c.PublicationCheck.not_run, offline.report.publication_check);
+    try std.testing.expect(offline.plan == null);
+    try std.testing.expectError(error.FileNotFound, offline.project.dir.access(io, try std.fmt.allocPrint(a, "specs/{s}/plan.md", .{feature}), .{}));
+}
+
+/// How many runs of the workflow whose shortcode is `shortcode` the feature log shows started and published.
+fn loggedRuns(io: std.Io, a: std.mem.Allocator, project: std.Io.Dir, shortcode: []const u8) !struct { started: usize, published: usize } {
+    const column = try std.fmt.allocPrint(a, "|{s}|", .{shortcode});
+    return .{
+        .started = try featureLogRows(io, a, project, "|run.started|", column),
+        .published = try featureLogRows(io, a, project, "|publication.prepared|", column),
+    };
+}
+
+/// Every segment the feature log opened in its event streams has its trailer: each run closed its own, so no later run had to
+/// finalize one as a crashed tail (ADR 0026), and a later run that accepts the history has validated a closed one.
+fn expectEventSegmentsClosed(io: std.Io, a: std.mem.Allocator, project: std.Io.Dir) !void {
+    const opened = try featureLogRows(io, a, project, "segment_header|", "|");
+    try std.testing.expect(opened != 0);
+    try std.testing.expectEqual(opened, try featureLogRows(io, a, project, "segment_trailer|", "|"));
+}
+
+test "a Plan run beside the logs of the Spec run that published its specification publishes, and a Spec rerun beside Plan's logs publishes" {
+    const io = std.testing.io;
+    @import("../../../src/composition/root.zig").Interrupt.resetForTest();
+    const plan_case = @import("../e2e/plan_case.zig");
+    // Plan always runs after Spec, in the feature directory Spec published to, so its feature log starts beside Spec's.
+    for ([_]struct { spec: []const u8, plan: []const u8 }{
+        .{ .spec = OfflineRun.hello_world, .plan = plan_case.stored[0] },
+        .{ .spec = OfflineRun.loan_renewal, .plan = plan_case.stored[1] },
+    }) |pair| {
+        var offline: OfflineRun = undefined;
+        try offline.init(io, pair.spec);
+        defer offline.deinit();
+        const a = offline.arena.allocator();
+        errdefer std.debug.print("Spec, Plan and a Spec rerun of {s}\n", .{offline.choice.id});
+
+        var first: ScriptedWire = .{};
+        try offline.execute(io, &first);
+        try std.testing.expectEqual(c.Status.generated, offline.report.status);
+        const specification = offline.specification orelse return error.SpecificationNotPublished;
+        const spec_runs = try loggedRuns(io, a, offline.project.dir, "SGEN");
+        try std.testing.expectEqual(@as(usize, 1), spec_runs.started);
+        try std.testing.expectEqual(@as(usize, 1), spec_runs.published);
+        try expectEventSegmentsClosed(io, a, offline.project.dir);
+
+        // The Plan workflow beside Spec's, installed as the Plan case installs it. Nothing else of the Plan case reaches the
+        // project: its inputs are what Spec published.
+        const plan_choice = try plan_case.parse(a, try std.Io.Dir.cwd().readFileAlloc(io, pair.plan, a, .limited(64 * 1024)));
+        try std.testing.expectEqualStrings(offline.choice.feature, plan_choice.feature);
+        const plan_project = try fixture.captureProject(io, a, .cwd(), plan_choice.config, plan_choice.directories, plan_choice.files);
+        // One project holds both workflows only if both cases configure it alike.
+        try std.testing.expectEqualStrings(offline.captured.config, plan_project.config);
+        var config = try @import("../../../src/domain/engine_config_decode.zig").decode(a, offline.captured.config);
+        defer config.deinit();
+        const workflows = try std.fmt.allocPrint(a, "{s}/", .{config.value().paths.workflows});
+        var installed: usize = 0;
+        for (plan_project.files) |file| {
+            if (!std.mem.startsWith(u8, file.mapping.destination, workflows)) continue;
+            if (std.fs.path.dirname(file.mapping.destination)) |parent| try offline.project.dir.createDirPath(io, parent);
+            try offline.project.dir.writeFile(io, .{ .sub_path = file.mapping.destination, .data = file.bytes });
+            installed += 1;
+        }
+        // The definition and exactly the resources it names.
+        const plan_resources = comptime @import("../../../src/test_fixtures/workflow_resources.zig").paths(@embedFile("../../../design/workflows/plan.workflow.yaml"));
+        try std.testing.expectEqual(1 + plan_resources.len, installed);
+
+        const document = try @import("../../../src/domain/specification_markdown.zig").parse(a, specification);
+        const covered = @import("../../../src/domain/plan.zig").count(document);
+        var plan_evidence = std.testing.tmpDir(.{});
+        defer plan_evidence.cleanup();
+        var plan_report: c.Report = .{ .started_at_utc = "2026-12-03T00:00:00Z", .status = .input_invalid };
+        var keys: @import("../environment.zig").GenerationKeys = .initFill(null);
+        keys.set(.anthropic, OfflineRun.credential);
+        const store: @import("../evidence.zig").Store = .{ .io = io, .allocator = a, .run = plan_evidence.dir, .secrets = &.{OfflineRun.credential} };
+        var plan_wire: MessagesWire = .{ .text = try planAnswer(a, @import("../../../src/domain/plan.zig").shape(document)) };
+        defer plan_wire.deinit();
+        const plan = try @import("../e2e/plan_run.zig").run(io, a, offline.project.dir, plan_choice, plan_project, keys, store, &plan_report, .{ .transport = plan_wire.port() });
+        // The run found Spec's history and went on: it was not blocked by the log sink, and it published the plan.
+        try std.testing.expectEqual(@as(usize, 0), plan_wire.foreign_targets);
+        try std.testing.expectEqual(c.Status.generated, plan_report.status);
+        try std.testing.expectEqual(c.PublicationCheck.passed, plan_report.publication_check);
+        try std.testing.expectEqual(@as(usize, 1), plan_wire.calls);
+        try std.testing.expectEqual(covered, std.mem.count(u8, (plan orelse return error.PlanNotPublished).bytes, "\n### "));
+        // Each workflow's history is its own: Spec's stays whole beside Plan's, and Plan closed its own streams.
+        const after_plan = try loggedRuns(io, a, offline.project.dir, "PLAN");
+        try std.testing.expectEqual(@as(usize, 1), after_plan.started);
+        try std.testing.expectEqual(@as(usize, 1), after_plan.published);
+        try std.testing.expectEqual(spec_runs, try loggedRuns(io, a, offline.project.dir, "SGEN"));
+        try expectEventSegmentsClosed(io, a, offline.project.dir);
+
+        // Spec again, beside Plan's logs: it validates them as the history of a run of another workflow and goes on.
+        offline.evidence.cleanup();
+        offline.evidence = std.testing.tmpDir(.{});
+        offline.report = .{ .started_at_utc = "2026-09-11T00:00:00Z", .status = .input_invalid };
+        var rerun: ScriptedWire = .{};
+        try offline.execute(io, &rerun);
+        try std.testing.expectEqual(c.Status.generated, offline.report.status);
+        try std.testing.expectEqual(.passed, offline.report.publication_check);
+        const respec = try loggedRuns(io, a, offline.project.dir, "SGEN");
+        try std.testing.expectEqual(@as(usize, 2), respec.started);
+        try std.testing.expectEqual(@as(usize, 2), respec.published);
+        try std.testing.expectEqual(after_plan, try loggedRuns(io, a, offline.project.dir, "PLAN"));
+        // Three runs of two workflows, every one published and none failed or cancelled, each with its streams closed.
+        const rows = try offline.terminalRows(io);
+        try std.testing.expectEqual(@as(usize, 3), rows.published);
+        try std.testing.expectEqual(@as(usize, 0), rows.failed + rows.cancelled);
+        try expectEventSegmentsClosed(io, a, offline.project.dir);
+    }
+}
+
+test "a Plan fixture may seed the specification and its forms and may not seed a plan or the workflow state" {
+    const roots: artifacts.FeatureRoots = .{ .specs = "specs", .archive = "specs/_archive", .workflows = ".sddtoolkit/workflows" };
+    const seeded = [_]fixture.CapturedFile{
+        .{ .mapping = .{ .source = "a", .destination = "specs/x/spec.md" }, .bytes = "" },
+        .{ .mapping = .{ .source = "b", .destination = "specs/x/clarify/S01.md" }, .bytes = "" },
+    };
+    const project: fixture.Project = .{ .config_source = "config.json", .config = "{}", .directories = &.{}, .files = &seeded };
+    try fixture.validatePlanOutputs(project, "specs/x/plan.md", roots, std.testing.allocator);
+    for ([_][]const u8{ "specs/x/plan.md", ".sddtoolkit/workflows/features/x/state/clarifications.json" }) |destination| {
+        const with_output = [_]fixture.CapturedFile{.{ .mapping = .{ .source = "c", .destination = destination }, .bytes = "" }};
+        try std.testing.expectError(error.FixtureContainsWorkflowOutput, fixture.validatePlanOutputs(.{ .config_source = "config.json", .config = "{}", .directories = &.{}, .files = &with_output }, "specs/x/plan.md", roots, std.testing.allocator));
     }
 }
 

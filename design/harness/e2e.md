@@ -32,7 +32,7 @@ catalogue. To run one live case from the repository root:
 
 ### Launcher behavior
 
-These rules apply to every live harness command below (`e2e-spec`, `e2e-call` and
+These rules apply to every live harness command (`e2e-spec`, `e2e-plan`, `e2e-call` and
 `provider-compatibility`) and to its `scripts/*.sh` launcher.
 
 - A live invocation makes billed API calls; there is no mock mode. Each needs its own
@@ -797,3 +797,50 @@ request-projection freezes, not by a live run.
   diagnostic, not a verification dependency, workflow publication test or rubric-quality
   measurement; `evaluate-spec --live` grades a supplied file and does not establish
   engine generation.
+
+## Live Plan E2E test
+
+`./scripts/e2e-plan.sh --case <plan.case.json>` (or `zig build e2e-plan -- --case <path>`) runs
+the Plan workflow ([ADR 0049](../decisions/0049-plan-first-slice.md)) once, live, over a project
+that holds a published specification. It is a live step under the
+[launcher rules](#launcher-behavior): each run needs explicit user approval. `/live-e2e --plan
+<case>... [--repeat <n>]` is that approval for the runs it names and for `/evaluate-plan-e2e` on
+each unless `--no-evaluate` is given; any other launch needs its own.
+
+- **Case.** A [`plan-e2e-case/v2`](../../test/harness/e2e/plan_case.zig) names the feature, the
+  configuration, the directories to create, the files to copy and the evaluation case its plan is
+  judged under, as a Spec case does. The files install the Plan definition and its resources, the
+  principles, and the feature's `spec.md` and any `clarify/` forms under the specs root. The stored
+  cases ([greeting](../../test/e2e/wf-001-hello-world/node-vitest/plan.case.json),
+  [loan renewal](../../test/e2e/wf-002-loan-renewal/plan.case.json) and
+  [conflict](../../test/e2e/wf-003-loan-renewal-conflict/plan.case.json)) start from the corrected
+  specifications stored beside each Spec case. A case names no reference or answer, and its project
+  may not seed `plan.md` or the workflow state.
+- **Run.** The harness shares the Spec harness's run directory, evidence store, trace, cost policy
+  and key handling. The engine runs through the production composition with
+  `plan-generation --feature <feature>`. One UTC-dated run is retained under `zig-out/e2e-plan`.
+- **Oracle.** A run that ends `ok` is `generated` only when `plan.md` is on disk exactly as the
+  engine confirmed it published. A run that ends another way has its own status for `invalid`,
+  `blocked` and `cancelled`, and `workflow_failed` for the rest.
+- **Report.** `plan-e2e-report/v2` keeps the Spec report's outcome, call, token, rejection and
+  diagnostic members under the same types, names the published plan, and holds the exact inputs a
+  judge is given: the evaluation case, its [rubric](../../test/e2e/plan/rubric.json), its sources
+  (the specification the plan was made from, any answered question and the principles) and the plan.
+  The judgment contract names the document it judges `specification`: here it is the plan.
+- **Acceptance.** The command never accepts a plan and always exits nonzero. Acceptance comes only
+  from a `plan-adjudication-record/v1` that `/evaluate-plan-e2e` writes and `zig build adjudicate-plan`
+  applies offline to the retained report, as R8 requires for Spec
+  ([acceptance.md](acceptance.md)). It accepts a run that completed, published a plan the oracle
+  confirmed, was judged on exactly that plan under the models it used, and whose judgment passes the
+  rubric's threshold and critical minimums. The adjudication is the shared adjudicator over Plan's
+  report kind, and its result goes to a new directory under `evaluations/`; the run directory is
+  never changed.
+- **Calibration.** `/evaluate-plan-e2e --panel` scores a stored panel of plans, faithful ones and
+  ones with one planted defect, to show whether the skill tells them apart and whether it scores a
+  plan the same way twice. The panel is a `grader-calibration-panel/v1`, `plan.panel.json` beside
+  the Plan case of each development case, bound by SHA-256 to the rubric, the evaluation case's
+  sources and each specimen (`plan_case.zig` fails when one changes). The skill scores each specimen
+  twice, blind, and reports each label's agreement and the difference between the two scores. It is
+  not grader qualification: a Plan evaluation case declares no `grading_qualification`, so only the
+  skill names the panel, and no adjudication reads it.
+- **Not built.** Run measures for Plan.

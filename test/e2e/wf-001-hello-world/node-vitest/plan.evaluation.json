@@ -1,0 +1,16 @@
+{
+  "schema": "evaluation-case/v2",
+  "id": "wf-001-hello-world-node-vitest-plan",
+  "sources": [
+    { "id": "input-specification", "path": "test/e2e/wf-001-hello-world/node-vitest/plan/spec.md" },
+    { "id": "principle-architecture", "path": "test/e2e/wf-001-hello-world/node-vitest/principles/architecture.md" },
+    { "id": "principle-core", "path": "test/e2e/wf-001-hello-world/node-vitest/principles/core.md" },
+    { "id": "principle-observability", "path": "test/e2e/wf-001-hello-world/node-vitest/principles/observability.md" },
+    { "id": "principle-project-structure", "path": "test/e2e/wf-001-hello-world/node-vitest/principles/project-structure.md" },
+    { "id": "principle-security", "path": "test/e2e/wf-001-hello-world/node-vitest/principles/security.md" },
+    { "id": "principle-user-interface", "path": "test/e2e/wf-001-hello-world/node-vitest/principles/user-interface.md" },
+    { "id": "principle-validation", "path": "test/e2e/wf-001-hello-world/node-vitest/principles/validation.md" }
+  ],
+  "rubric": "test/e2e/plan/rubric.json",
+  "grading_qualification": null
+}

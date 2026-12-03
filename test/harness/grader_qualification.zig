@@ -107,7 +107,7 @@ pub fn parseQualification(a: std.mem.Allocator, bytes: []const u8) Error!Qualifi
 pub fn inspect(io: std.Io, a: std.mem.Allocator, root: std.Io.Dir, paths: Paths, selected: c.Case, rubric_bytes: []const u8, sources: []const c.Document, judge_config: configuration.Config) Error!Evidence {
     try validatePaths(paths);
     _ = c.parseCase(a, try std.json.Stringify.valueAlloc(a, selected, .{})) catch |err| return invalid(err);
-    if (!try sameJson(a, paths, selected.grading_qualification)) return error.InvalidGraderQualification;
+    if (!try sameJson(a, @as(?Paths, paths), selected.grading_qualification)) return error.InvalidGraderQualification;
     const rubric = c.parseRubric(a, rubric_bytes) catch |err| return invalid(err);
     configuration.validate(judge_config) catch |err| return invalid(err);
     const panel_bytes = (try read(io, a, root, paths.panel)) orelse return .{ .unresolved = .panel_missing };

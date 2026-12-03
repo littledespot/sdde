@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-25
-- **Decision authority:** User decisions, 25 October to 30 November 2026.
+- **Decision authority:** User decisions, 25 October to 3 December 2026.
 - **Amends:** §§12, 12.2, 17.3, 17.5, 21, 22, 22.3, 22.6, 23.1, 24 and 28.6;
   [text-field-composition.md](../contracts/text-field-composition.md);
   [F0100](../features/F0100-SpecWorkflow.md) §5;
@@ -65,9 +65,9 @@ it. Coverage gaps could only block.
    - **One request per group**, on the generation slot and the shared generation operations,
      as an initial generation: no invalid candidate exists, so it is not a repair and uses
      no repair slot. The step takes its own native iteration population, the groups with a
-     slot. The request offers each slot, numbered from one, with its claim's source text
-     and exact values, and no statement, entity, story or other batch's record, so a
-     criterion can't copy a statement's wording.
+     slot. The request offers each slot, numbered from one, with its claim's source text,
+     and no statement, entity, story or other batch's record, so a criterion can't copy a
+     statement's wording. The exact values it lists are the next bullet's.
    - **The response is content only:** one item per slot, holding the slot's number, the
      criterion's when and then, and its given where the sources state one (below). The
      result schema selects the numbers as an `exact_members` set, so each appears exactly
@@ -82,8 +82,10 @@ it. Coverage gaps could only block.
      duplicate rule (`equalContent`) normalizes them, such as a string and the same text as
      a one-fragment object, still block.
    - **A criterion's exact copies are its own claim's.** A criterion tests one claim, so it
-     may hold an exact copy only of a value that claim's own text holds: the request offers
-     each slot the exact values of its own claim, and a copy of another claim's value, such
+     may hold an exact copy only of a value that claim's own text holds. The request narrows
+     the exact values it lists to the slot's own claims, and an exact value is a claim of its
+     own, so a slot whose text states a value is offered none and the model types the value
+     from the source text. A copy of another claim's value, such
      as a success message in the criterion of a different requirement, is a defect of the
      criterion's text, not a repair of its claim. That defect takes the existing field-level
      value repair. The slot's own claim may hold several values; the rule compares exact

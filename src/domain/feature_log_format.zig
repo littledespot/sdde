@@ -318,23 +318,28 @@ pub fn validateEncodedRow(
         encoded.len > log_limits.max_record_bytes) return error.InvalidFeatureLogRecord;
     var cells: usize = 1;
     var escaped = false;
+    // The null marker is a whole cell, so it counts only where a cell begins: at the row's start or after a separator.
+    // An escaped `|` is cell text, never a separator.
+    var cell_start = true;
     var index: usize = 0;
     while (index + 1 < encoded.len) : (index += 1) {
         const byte = encoded[index];
+        const starts_cell = cell_start;
+        cell_start = false;
         if (escaped) {
             if (!(byte == '\\' or byte == '|' or byte == 'r' or byte == 'n')) {
                 return error.InvalidFeatureLogRecord;
             }
             escaped = false;
         } else if (byte == '\\') {
-            if (index + 1 < encoded.len - 1 and encoded[index + 1] == 'N' and
-                (index == 0 or encoded[index - 1] == '|') and
+            if (starts_cell and index + 1 < encoded.len - 1 and encoded[index + 1] == 'N' and
                 (index + 2 == encoded.len - 1 or encoded[index + 2] == '|'))
             {
                 index += 1;
             } else escaped = true;
         } else if (byte == '|') {
             cells += 1;
+            cell_start = true;
         } else if (byte == '\r' or byte == '\n') return error.InvalidFeatureLogRecord;
     }
     _ = allocator;
@@ -643,6 +648,19 @@ test "dialect rejects unknown dangling escapes and wrong width" {
     try std.testing.expectError(error.InvalidFeatureLogRecord, validateEncodedRow(std.testing.allocator, "a|b\\q\n", 2));
     try std.testing.expectError(error.InvalidFeatureLogRecord, validateEncodedRow(std.testing.allocator, "a|b\\\n", 2));
     try std.testing.expectError(error.InvalidFeatureLogRecord, validateEncodedRow(std.testing.allocator, "a|b\n", 3));
+}
+
+test "the null marker is a whole cell: it is accepted at a cell's start and never after an escaped separator or inside a cell" {
+    const allocator = std.testing.allocator;
+    // Accepted: a null cell first, between cells and last, and an escaped backslash followed by a letter that is not a marker.
+    try validateEncodedRow(allocator, "\\N|b\n", 2);
+    try validateEncodedRow(allocator, "a|\\N|c\n", 3);
+    try validateEncodedRow(allocator, "a|\\N\n", 2);
+    try validateEncodedRow(allocator, "a|\\\\N\n", 2);
+    // Rejected: the marker after an escaped `|` is not at a cell's start, nor is it in the middle of a cell or beside text.
+    try std.testing.expectError(error.InvalidFeatureLogRecord, validateEncodedRow(allocator, "a|x\\|\\N\n", 2));
+    try std.testing.expectError(error.InvalidFeatureLogRecord, validateEncodedRow(allocator, "a|x\\N\n", 2));
+    try std.testing.expectError(error.InvalidFeatureLogRecord, validateEncodedRow(allocator, "a|\\Nx\n", 2));
 }
 
 test "event rows reject the obsolete transaction column" {

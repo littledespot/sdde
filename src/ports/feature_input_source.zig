@@ -14,3 +14,15 @@ pub const Capturer = struct {
         return self.capture_fn(self.context, self.capability orelse return error.FeatureInputUnavailable, allocator, observed, paths);
     }
 };
+
+/// Reads the feature's published specification: the one file a later workflow takes from an earlier one's output. It is
+/// null when the feature has none.
+pub const SpecificationCapturer = struct {
+    context: *anyopaque,
+    capability: ?*const roots.FeatureInputReadCapability = null,
+    capture_fn: *const fn (*anyopaque, *const roots.FeatureInputReadCapability, std.mem.Allocator, directory.Directory, artifacts.FeaturePaths) Error!?[]const u8,
+
+    pub fn capture(self: SpecificationCapturer, allocator: std.mem.Allocator, observed: directory.Directory, paths: artifacts.FeaturePaths) Error!?[]const u8 {
+        return self.capture_fn(self.context, self.capability orelse return error.FeatureInputUnavailable, allocator, observed, paths);
+    }
+};

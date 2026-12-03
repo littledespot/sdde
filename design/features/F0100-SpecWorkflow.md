@@ -889,12 +889,9 @@ then applicable sections in this exact relative order:
 
 - The angle-bracketed display-name token above documents the renderer slot; it is not
   emitted literally.
-- `User Scenarios & Testing` and `Requirements` are always present.
-- Primary User Story, Acceptance Criteria and Functional Requirements are mandatory.
-- Other record families appear only when they contain supported content.
-- The scope parent appears only when at least one of its children is present.
-- `Key Entities` additionally requires the validated business-data applicability
-  decision.
+- Which sections are always present and which are omitted follows
+  [§17.6](../contracts/17-specify.md#176-rendering-and-commit); §5.4 adds the filler and
+  `Key Entities` rules.
 
 - The original template's execution flow and generation guidelines are workflow
   instructions, not specification content.
@@ -937,13 +934,13 @@ retaining separate typed values and engine-assigned identities:
 - **AC-002**: **When** <action>, **Then** <observable outcome>
 ```
 
-A criterion holds a `given` only where its sources state a starting situation for the
-requirement ([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3);
-one with none renders the second form, `**When**` then `**Then**`, and no empty `Given`.
-The labels, casing, separators and order are canonical. Missing, duplicate,
-reordered or foreign labels reject, and so does a `Given` label with no text; label-shaped
-bytes inside exact Markdown code spans remain inert content. Multiline exact values retain
-the shared continuation encoding.
+[§23.1](../contracts/23-rendering.md#231-canonical-byte-contract) owns the triplet and pair
+forms, the label order and separators, what readback rejects and the inertness of label-shaped
+bytes inside exact code spans
+([ADR 0038](../decisions/0038-record-claims-and-scenario-coverage.md) Decision 3);
+[§17.5](../contracts/17-specify.md#175-deterministic-specification-validation) rejects duplicate
+labels and any label outside the closed grammar. Multiline exact values retain §5.6's
+continuation encoding.
 
 ### 5.4 Empty and conditional collections
 
@@ -977,14 +974,14 @@ When required specification knowledge is missing, ambiguous, unsupported, or
 conflicting, the engine:
 
 1. returns the typed `clarification_needed` operation outcome;
-2. allocates or reuses the engine-owned `SNN` identity;
-3. renders the controlled form only beneath `<featureDir>/clarify/SNN.md`;
-4. validates and publishes the clarification registry and form under §§23.2 and 25;
-5. publishes a visibly incomplete `spec.md` with retained cited business content
-   and links to every open `SNN`, then returns `needs_user`. This is the distinct
+2. allocates or reuses the `SNN` identity and form path, and publishes the registry and form
+   with the incomplete `spec.md` as one output set, as
+   [§17.4](../contracts/17-specify.md#174-specification-clarification-behavior) states;
+3. makes that `spec.md` visibly incomplete, retaining cited business content and linking
+   every open `SNN`, then returns `needs_user`. This is the distinct
    pending projection in [ADR 0017](../decisions/0017-incomplete-specification-publication.md),
    not a partial completed `SpecificationIR`; and
-6. in a later run, after a current authenticated answer is accepted (held in memory and
+4. in a later run, after a current authenticated answer is accepted (held in memory and
    published only with that run's own publication,
    [ADR 0025](../decisions/0025-clarification-answer-authentication.md)) or an authority
    resolution applies, regenerates every specification unit before validation and

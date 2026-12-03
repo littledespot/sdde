@@ -16,8 +16,38 @@ pub fn scan(allocator: std.mem.Allocator, bytes: []const u8) std.mem.Allocator.E
     return result.toOwnedSlice(allocator);
 }
 
+/// One run of a line: the bytes between inline code spans, or a span's interior.
+pub const Piece = union(enum) { text: []const u8, code: []const u8 };
+
+/// What `pieces` rejects: `LineBreak` for bytes that hold a carriage return or a line feed, and `InvalidSpan` for a span
+/// that equal runs of backticks do not delimit on both sides, which no result of `scan` is.
+pub const PiecesError = std.mem.Allocator.Error || error{ LineBreak, InvalidSpan };
+
+/// The runs of one line, `bytes`, in order: each inline code span's interior as `code` and the bytes between spans as
+/// `text`, with the equal backtick runs that delimit a span in neither. A run of no bytes is no piece. The scan reads a
+/// carriage return or a line feed as the end of a line and lets a span cross it, so a line that holds one is rejected: a
+/// span could then print a break that opens a block. Every piece borrows `bytes`; only the returned slice is the caller's.
+pub fn pieces(allocator: std.mem.Allocator, bytes: []const u8) PiecesError![]const Piece {
+    if (std.mem.indexOfAny(u8, bytes, "\r\n") != null) return error.LineBreak;
+    const spans = try scan(allocator, bytes);
+    defer allocator.free(spans);
+    var result: std.ArrayList(Piece) = .empty;
+    errdefer result.deinit(allocator);
+    var offset: usize = 0;
+    for (spans) |span| {
+        // The scan's range is the span's interior; the run of backticks that follows it closes it, and an equal run opens it.
+        const delimiter = std.mem.indexOfNone(u8, bytes[span.end..], "`") orelse bytes.len - span.end;
+        if (delimiter == 0 or span.start < offset + delimiter or std.mem.indexOfNone(u8, bytes[span.start - delimiter .. span.start], "`") != null) return error.InvalidSpan;
+        if (span.start - delimiter > offset) try result.append(allocator, .{ .text = bytes[offset .. span.start - delimiter] });
+        try result.append(allocator, .{ .code = bytes[span.start..span.end] });
+        offset = span.end + delimiter;
+    }
+    if (offset < bytes.len) try result.append(allocator, .{ .text = bytes[offset..] });
+    return result.toOwnedSlice(allocator);
+}
+
 /// One source-coordinate scan owns opaque code regions and explicit link
-/// destinations. The inline-only operation above is a projection of this result.
+/// destinations. The inline-only operation, `scan`, is a projection of this result.
 pub fn scanAll(allocator: std.mem.Allocator, bytes: []const u8) std.mem.Allocator.Error![]const Range {
     return scanLines(allocator, bytes, null);
 }
@@ -678,4 +708,40 @@ test "line structure marks fence lines, table delimiter rows, breaks and underli
         // underline is a thematic break there.
         .{ .source = "- Item.\n---\n", .lines = ".M" },
     }) |case| try std.testing.expectEqualStrings(case.lines, try structureOf(a, case.source));
+}
+
+/// `pieces` of `bytes` as text: `t[...]` for each run of text and `c[...]` for each span's interior.
+fn piecesOf(a: std.mem.Allocator, bytes: []const u8) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(a);
+    for (try pieces(a, bytes)) |piece| switch (piece) {
+        .text => |text| try out.writer.print("t[{s}]", .{text}),
+        .code => |code| try out.writer.print("c[{s}]", .{code}),
+    };
+    return out.toOwnedSlice();
+}
+
+test "a line's pieces are its text and the interiors of its code spans, with the delimiter runs in neither" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { line: []const u8, expected: []const u8 }{
+        // Spans: one, two, one that fills the line, and one whose longer delimiter holds a backtick.
+        .{ .line = "Show `Loan renewed!` now", .expected = "t[Show ]c[Loan renewed!]t[ now]" },
+        .{ .line = "`a` and `b`", .expected = "c[a]t[ and ]c[b]" },
+        .{ .line = "`Only`", .expected = "c[Only]" },
+        .{ .line = "a ``x`y`` b", .expected = "t[a ]c[x`y]t[ b]" },
+        // The interior is exact, padding and markup included.
+        .{ .line = "` _x_ `", .expected = "c[ _x_ ]" },
+        // Text: no backtick, a backtick no equal run closes, an escaped one, runs of unequal length, and a fence line.
+        .{ .line = "Loan renewed!", .expected = "t[Loan renewed!]" },
+        .{ .line = "a ` b", .expected = "t[a ` b]" },
+        .{ .line = "a\\`b`", .expected = "t[a\\`b`]" },
+        .{ .line = "`a``", .expected = "t[`a``]" },
+        .{ .line = "```", .expected = "t[```]" },
+        // The tail of an escaped run opens a span that an equal run closes.
+        .{ .line = "\\``x`", .expected = "t[\\`]c[x]" },
+    }) |case| try std.testing.expectEqualStrings(case.expected, try piecesOf(a, case.line));
+    try std.testing.expectEqual(@as(usize, 0), (try pieces(a, "")).len);
+    // A line holds no carriage return or line feed: the scan lets a span cross one, and a span that does would print it.
+    for ([_][]const u8{ "`a\r- b`", "a\rb", "a\nb", "`a\r\nb`" }) |line| try std.testing.expectError(error.LineBreak, pieces(a, line));
 }
