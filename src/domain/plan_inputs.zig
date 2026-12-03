@@ -35,7 +35,7 @@ pub const Rejection = enum {
     clarification_unreadable,
     /// The specification has no record a plan covers.
     nothing_to_cover,
-    /// The specification has more covered records than one answer's choice set holds.
+    /// The specification has more records to design, or more to verify, than one list of the answer's choice set holds.
     too_many_records,
 };
 
@@ -87,9 +87,8 @@ pub fn gate(allocator: std.mem.Allocator, specification: ?[]const u8, captures: 
         try forms.append(allocator, .{ .id = try allocator.dupe(u8, label[0..3]), .question = regions.question, .options = regions.options, .answer = regions.answer });
         hash(&digest, capture.bytes);
     }
-    const covered = plan.count(document);
-    if (covered == 0) return .{ .rejected = .nothing_to_cover };
-    if (covered > plan.max_rows) return .{ .rejected = .too_many_records };
+    if (plan.count(document) == 0) return .{ .rejected = .nothing_to_cover };
+    if (!plan.fits(document)) return .{ .rejected = .too_many_records };
     const state = std.fmt.bytesToHex(digest.finalResult(), .lower);
     return .{ .ready = .{ .specification = document, .specification_bytes = bytes, .forms = try forms.toOwnedSlice(allocator), .state = state } };
 }
@@ -178,4 +177,14 @@ test "the gate rejects what a plan can't be made from, each with its cause" {
     // An unrelated specification with nothing to cover: scope only.
     const scope_only = "# Feature Specification: X\n\n## User Scenarios & Testing _(mandatory)_\n\n### Primary User Story\n\nA story.\n\n### Acceptance Criteria\n\n## Requirements _(mandatory)_\n\n### Functional Requirements";
     try testing.expectEqual(Rejection.nothing_to_cover, (try gate(a, scope_only, none)).rejected);
+    // One list of the answer holds at most 1,024 rows: more records to design, or to verify, are blocked, and the other kind
+    // does not make room for them.
+    for ([_]bool{ true, false }) |overflow_designs| {
+        var many: std.Io.Writer.Allocating = .init(a);
+        try many.writer.writeAll("# Feature Specification: X\n\n## User Scenarios & Testing _(mandatory)_\n\n### Primary User Story\n\nA story.\n\n### Acceptance Criteria\n\n");
+        if (!overflow_designs) for (1..plan.max_rows + 2) |n| try many.writer.print("- **AC-{d:0>3}**: **When** It runs. **Then** It works.\n", .{n});
+        try many.writer.writeAll("\n## Requirements _(mandatory)_\n\n### Functional Requirements\n\n");
+        if (overflow_designs) for (1..plan.max_rows + 2) |n| try many.writer.print("- **FR-{d:0>3}**: It works.\n", .{n});
+        try testing.expectEqual(Rejection.too_many_records, (try gate(a, many.written(), none)).rejected);
+    }
 }

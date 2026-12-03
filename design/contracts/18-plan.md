@@ -369,9 +369,8 @@ runs only after Spec and takes `--feature` and nothing else. It reads the publis
 the Spec clarification forms. Before any model request it blocks unless `spec.md` is complete and
 parses with every record identified, and no Spec question is unanswered. Each covered record has
 one coverage entry, a design for a requirement or a behaviour and a verification for a scenario,
-where §18.6 gives a business rule or a visible state both. Each captured principle file has one
-row too, the first form of §18.3's principle-consideration unit, without its exact source
-citations. It reads no reference, no `reference-context.md` and no `clarifications.json` for any decision, and it
+where §18.6 gives a business rule or a visible state both. Every captured principle file's text
+reaches the request as context, and §18.3's principle-consideration unit is not built. It reads no reference, no `reference-context.md` and no `clarifications.json` for any decision, and it
 compares `spec.md` with no stored specification. The stage gate of §18.1, the authority, edit and
 ledger clauses of §18.1 and §18.2, and the review and state clauses after them describe the full
 Plan and are not built.

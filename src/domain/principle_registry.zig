@@ -127,19 +127,6 @@ pub fn build(a: std.mem.Allocator, captured: Captured) Error!Registry {
     return result;
 }
 
-/// The path, under the principles root, of the file a captured source came from. `source` belongs to `value`, whose
-/// validation holds that its entry is one of the inventory's.
-pub fn sourcePath(value: Registry, source: Source) []const u8 {
-    return value.inventory.entries[source.entry - 1].descriptor.path;
-}
-
-/// The path of each captured principle file, in the registry's order: the toolchain layer is no principle file and has none.
-pub fn sourcePaths(a: std.mem.Allocator, value: Registry) std.mem.Allocator.Error![]const []const u8 {
-    const paths = try a.alloc([]const u8, value.sources.len);
-    for (value.sources, paths) |source, *path| path.* = sourcePath(value, source);
-    return paths;
-}
-
 pub fn validate(value: Registry) Error!void {
     try validateInventory(value.inventory);
     if (value.id.ordinal == 0 or value.id.revision == 0 or !value.id.root.eql(value.inventory.root.identity) or value.next_source == 0 or value.next_chunk == 0) return error.InvalidPrincipleRegistry;

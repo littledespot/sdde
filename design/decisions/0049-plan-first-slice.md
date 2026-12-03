@@ -11,21 +11,25 @@
   is a preflight, which Decision 2 records, and took PLAN01 PD18's split of the row by the
   record's role and the printed title and story ("action the above recommendations"), which
   Decision 3 records. On the same day the user accepted PLAN01 PD8 ("accept PD8 and amend ADR
-  0049"): a row for each captured principle file, which Decisions 3 and 4 record, and every
-  principle chunk in every Plan request, which Decision 7 records.
+  0049"): every principle chunk in every Plan request, which Decision 7 records, and a row for
+  each captured principle file, which the user then removed ("remove the principle rows from the
+  plan"; Decision 3). After the live Plan sets found a text of the wrong kind in a record's
+  slot, the user decided the answer's rows are typed by role ("implement the typed answer rows
+  by role"), which Decision 3 and derived choice 8 record. Live Plan sets then showed a
+  backslash before each backtick of a model's code span, and the user decided the span prints
+  as inline code ("amend ADR 0049 Decision 4 for the code spans"), which Decision 4 records.
 - **Amends:**
   - [18-plan.md](../contracts/18-plan.md) §18.1 for the first slice only, as PLAN01 PD4 lists:
     the inputs, the entry gate, no reference, no `reference-context.md`, no comparison with a
     stored specification. Its §18.6 coverage rules (:320-321) too: each covered record has one
     coverage entry, a design or a verification by its role (Decision 3).
-  - [18-plan.md](../contracts/18-plan.md) §18.3's principle-consideration unit (:174) and
-    [09-configuration.md](../contracts/09-configuration.md) item 8's principle compliance (:346),
-    for the first slice only: one row for each captured principle file, without the exact
-    citations those clauses name (Decision 3).
   - [ADR 0015](0015-specification-principle-review.md):18-19 and
     [09-configuration.md](../contracts/09-configuration.md):360-362, which name the Specify
     records request as the one request that carries the principles: the Plan request carries
-    them too (Decision 7), and shows the model no path (Decision 3).
+    them too, unnumbered and with no path, as Spec's does (Decision 7).
+  - [23-rendering.md](../contracts/23-rendering.md) §23.1 (:110-111), which makes passive and
+    exact segments the inline code of a view: a Plan view's model text also holds the inline
+    code spans that the shared scan finds in it, as display only (Decision 4).
   - [ADR 0031](0031-stage-actions.md): steps shared by two stages (Decision 6).
   - [§13](../design.md#13-action-catalogue): the six Plan actions, entered in
     [13.2](../contracts/actions/13-02-invocation-stage-gates.md) and
@@ -54,7 +58,8 @@ whether a plan built this way is any good. The slice is the path, not Plan.
    - `spec.md` is missing, doesn't parse, or has a record with no ID;
    - a form of the specification's questions requests `open`, a deferral included, or can't be
      read as a form;
-   - the specification has no record a plan covers, or more than 1,024 (one choice set).
+   - the specification has no record a plan covers, or more than 1,024 to design or more than
+     1,024 to verify (one choice set for each list of the answer, Decision 3).
 
    **Amended 3 December 2026** (user: "plan will always run after spec workflow"; "if a spec is
    incomplete or has unanswered spec clarification is must stop and not execute, this must be a
@@ -69,7 +74,7 @@ whether a plan built this way is any good. The slice is the path, not Plan.
    covered record: a design for a requirement or a behaviour, a verification for a scenario.
    The record's role in the specification codec (`Kind.role`) decides which, never the model, so
    a statement and the scenario written for it no longer each get both. The request names a
-   record by its position among the covered records, never by path or ID, and an `exact_members`
+   record by its position among the records of its list, never by path or ID, and an `exact_members`
    restriction makes a missing, repeated or foreign number a rejected answer. A covered record
    is an acceptance criterion, edge case, functional requirement, business rule, user-visible
    outcome or prohibited behaviour. Assumptions, non-goals and entities state no behaviour. The
@@ -81,27 +86,40 @@ whether a plan built this way is any good. The slice is the path, not Plan.
    [PLAN01](../../fixes/PLAN01.md) PD18 records): this replaces a design and a verification for
    every record.
 
-   **Amended 3 December 2026** (user: "accept PD8 and amend ADR 0049", on PLAN01 PD8): the
-   answer also holds one row for each principle file the registry captured, numbered on from the
-   last covered record in the registry's order, and held by the records' `exact_members`
-   mechanism (derived choice 8 says how). The request shows each file's text, never its path. The model writes how the feature meets that
-   file and how a reviewer will check it, or why the file doesn't apply. The file stays the one
-   authority for its rules: the plan records the feature's answer to it, never its text. The
-   toolchain layer is no principle file and has no row, and a project with no principle file
-   answers for its records alone. The records and the files together are at most one choice
-   set; more ends the run `failed` before any model request, because the request isn't built
-   (derived choice 8). This first form cites no chunk or line of a file.
+   **Amended 3 December 2026** (user: "implement the typed answer rows by role", on the
+   pairing and wrong-kind texts the live Plan sets found, [PLAN01](../../fixes/PLAN01.md) §9): the
+   answer is an approach and two lists, `designs` and `verifications`, and the request offers
+   the records to design and the records to verify under the same names. Each list numbers its
+   items from one, in document order, so the kind of a text is the name of the list it is in,
+   and a record carries no mark of its own. A text written for a record of the other kind is a
+   row in the wrong list: a missing row in one and a foreign or extra row in the other. This
+   replaces one list of rows numbered across the records.
+
+   **Amended 3 December 2026** (user: "remove the principle rows from the plan", because the
+   principle files are already in the principles folder, their one authority, and no stage reads
+   a row for one; [PLAN01](../../fixes/PLAN01.md) PD8): the answer holds no row for a principle
+   file, and the model is given the files as context (Decision 7). This removes the row that
+   PLAN01 PD8 added.
 4. **Rendering.** The engine renders `plan.md`: the approach, a design section and a
    verification section. Each covered record appears once, in the section of what is written
    for it, exactly as the specification prints it, source lines included, followed by the
-   model's text, which is escaped, one paragraph per line. Records keep document order within a
-   section, and a section no record belongs to isn't written. Identical input renders identical
-   bytes.
+   model's text, printed as the amendment below states, one paragraph per line. Records keep
+   document order within a section, and a section no record belongs to isn't written. Identical
+   input renders identical bytes.
 
-   **Amended 3 December 2026** (PD8): a principle section follows the record sections. Each
-   principle file appears once, in the registry's order, as its path under the principles root
-   in inline code followed by the model's text, escaped as above; the file's own text isn't printed. A project with no
-   principle file has no principle section.
+   **Amended 3 December 2026** (user: "amend ADR 0049 Decision 4 for the code spans", on the
+   backslash that printed before each backtick of a model's code span in 3 of 6 plans of a live
+   Plan set, [PLAN01](../../fixes/PLAN01.md) §9): a line of the model's text ends at a carriage
+   return, a line feed or both, as Markdown reads a line, and is printed by the two rules that
+   [ADR 0017](0017-incomplete-specification-publication.md) sets for a claim's reading in the
+   incomplete `spec.md`, without that view's NFC step. Each inline code span in the line, as the
+   shared code-span scan finds it (`markdown_code_spans.pieces`), is written as an engine code
+   span of its interior bytes, and every other byte goes through the §23.1 escape table. A
+   backtick that no equal run closes is text and is escaped. The scan reads Markdown's own syntax
+   and judges no meaning, as [ADR 0036](0036-source-quoted-claims.md) Decision 6 holds of its
+   backtick rule. The model's text is plain text (derived choice 5), so a span is display only:
+   it carries no identity, is no exact copy, binds nothing and is never a link. This replaces
+   Decision 4's first form, which escaped every byte of the model's text, a backtick included.
 5. **Publication.** The generic output writer publishes `plan.md`. Its read precondition is the
    clarification inputs and the exact `spec.md` bytes the gate read, rechecked before the
    writer writes, before each file and just before each replace, and a `plan.md` output that
@@ -113,10 +131,9 @@ whether a plan built this way is any good. The slice is the path, not Plan.
    file still lists every step. ADR 0031's rule that a step using a port lives in the stage's own
    file holds for every other step.
 7. **Principles.** The Plan request carries the project's principle files through the same
-   carrier module as the Spec records request (`specification_principles`), so the architecture
-   rule on who builds a principle-carrying request lists two builders. **Amended 3 December
-   2026** (PD8): the Spec request carries them unnumbered (`carry`), so no record can cite one;
-   the Plan request numbers each with its row (`carryNumbered`). Every Plan model request, in
+   carrier module and the same `carry` as the Spec records request (`specification_principles`),
+   each as its text and no path, so the architecture rule on who builds a principle-carrying
+   request lists two builders. **Amended 3 December 2026** (PD8): every Plan model request, in
    this definition and a later Plan one, carries every chunk of every captured principle file
    while a run's requests stay well within its token budget (PD8); a narrower binding is decided
    only on a measured set. This replaces the principle selection of
@@ -163,18 +180,16 @@ whether a plan built this way is any good. The slice is the path, not Plan.
      already reflects the outcome. A first answer to a paused run that Spec hasn't accepted yet
      leaves the paused run's incomplete `spec.md` in place until Spec runs again, so it blocks as
      an incomplete specification.
-8. **One answer set.** The records and the principle files share one `exact_members` choice,
-   records first. A second set for the files would bind an empty member set when a project holds
-   no file, which the schema layer rejects. The 1,024-member bound is the sum, so only the
-   request builder can check it: the gate runs before the registry is captured and counts the
-   records alone. A project whose files would overflow the set ends the run `failed` at
-   `build-plan-input`, with `InvalidPlan`, before any model call. An answer with a missing,
-   repeated or foreign number ends `failed` too, once the request's bounded retries are spent; a
-   blank text in an otherwise complete answer ends `invalid`.
-9. **A principle file that changes during the run isn't rechecked.** The rows answer for the
-   registry the run captured. The writer's recheck stays the clarification inputs and `spec.md`
-   (Decision 5) and a plan keeps no state, so a principle file edited between capture and
-   publication goes unnoticed until the next run recaptures (PD4).
+8. **One choice for each list.** Each list of the answer has its own `exact_members` choice over
+   its own numbers, so each list is bounded by one choice set (1,024) on its own, and a choice
+   says what kind a text is by the list it binds. The gate counts the records of each role,
+   so more than 1,024 to design, or to verify, ends the run `blocked` as `too_many_records`.
+   A list nothing belongs to (a specification of only scenarios or only requirements) binds
+   nothing and admits only `[]` (ADR 0046): its choice has no members and no `exact_members`
+   rule, as the disposition request's empty assignment has. An answer with a missing, repeated
+   or foreign number in any list, or a list the request doesn't offer, ends `failed` once the
+   request's bounded retries are spent; a blank text in an otherwise complete answer ends
+   `invalid`.
 
 ## Consequences
 
@@ -185,8 +200,8 @@ whether a plan built this way is any good. The slice is the path, not Plan.
 - **Not built.** Plan state and staleness after publication, discovery and repository facts,
   policy descriptors, `PNN` forms and their pause, model review, approval and
   `plan_review_pending`, the Tasks gate (the first-slice table in PLAN01 §9 lists them with
-  their decisions), Plan run measures, and the exact citations and justified deviations a
-  principle row would carry (18-plan.md:174; 09-configuration.md:346). The
+  their decisions), Plan run measures, and §18.3's principle-consideration unit
+  (18-plan.md:174; 09-configuration.md:346). The
   [Plan E2E harness](../harness/e2e.md#live-plan-e2e-test), its rubric, its adjudication and its
   calibration panel are built.
 - **Revisited on evidence.** Whether a form's reason for asking should reach the model, and

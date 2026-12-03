@@ -10,9 +10,9 @@ user decided on 29 November 2026, and PD17's input, decided on 30 November 2026 
 decisions of the first slice the user had built ahead of the phases (§9), and the user's
 decisions of 3 December 2026: that Plan always runs after Spec and that its gate is a preflight
 (Decision 2), the row split by the record's role and the printed title and story (Decision 3;
-PD18), and PD8, a row for each principle file and every principle chunk in every Plan request
-(Decisions 3, 4 and 7). Every other recommendation stays undecided until the Plan ADR (§9 Phase
-0) records it.
+PD18), and PD8, every principle chunk in every Plan request (Decision 7), whose row for each
+principle file was built and then removed at the user's request (Decision 3). Every other
+recommendation stays undecided until the Plan ADR (§9 Phase 0) records it.
 
 ## 1. Intent
 
@@ -69,11 +69,11 @@ path end to end, offline and live, with no change to Spec's model input.
   existing files the model sees.
 - **The slice and its first live set exposed gaps no decision covered (§5).** An obligation
   that two records state is designed twice, and the model never sees the records a plan
-  doesn't cover (PD18, PD4). A principle that no record states had no place in
-  the plan (PD8). Text the user edits reaches the model outside §26's untrusted-data rule
-  (PD20). No clause says which repository facts the later gates compare (PD12). Nothing on
-  disk says which `spec.md` a plan was made from (PD6). PD18's structure for the duplicated
-  obligation and PD8's for the principles are decided (ADR 0049 Decisions 3 and 4).
+  doesn't cover (PD18, PD4). A principle that no record states has no place in
+  the plan; PD8's row for it was built and removed. Text the user edits reaches the model
+  outside §26's untrusted-data rule (PD20). No clause says which repository facts the later
+  gates compare (PD12). Nothing on disk says which `spec.md` a plan was made from (PD6). PD18's
+  structure for the duplicated obligation is decided (ADR 0049 Decision 3).
 - **Much of the plan could be computed (§6, recommended).** Repository facts, IDs, paths, the
   rows of coverage and quickstart, `data-model.md` applicability and every restated requirement
   could be engine-built, leaving the model the design choices, their rationale and the
@@ -288,7 +288,7 @@ column says what is still closed:
       so `principles/toolchain.yaml` reaches no Plan request, and nothing reads the project's
       source code (`design/workflows/plan.workflow.yaml`; Phases 2 and 3).
     - Not every record reaches the model. The request offers the covered records, the title
-      and the story (`src/domain/plan_request.zig:50-74`), so assumptions, non-goals and
+      and the story (`src/domain/plan_request.zig:53-96`), so assumptions, non-goals and
       entities are never shown, and a plan can contradict one unseen. No decision says whether
       the records a plan doesn't cover are context for it (PD18).
     - The story and title reach the model as `spec.md` prints them, as each record does
@@ -385,9 +385,9 @@ column says what is still closed:
       replaces only its own workflow's outputs (23-rendering.md:316-317).
     - **In the slice** nothing on disk says which `spec.md` a `plan.md` was made from. The gate
       computes a digest of the specification and its closed forms
-      (`src/domain/plan_inputs.zig:93`), which owns the model request and is written nowhere;
-      `plan.md` is rendered from the document, the principle paths and the answer alone
-      (`src/domain/plan.zig:103`).
+      (`src/domain/plan_inputs.zig:92`), which owns the model request and is written nowhere;
+      `plan.md` is rendered from the document and the answer alone
+      (`src/domain/plan.zig:138`).
       Until this state exists, a change to a covered record is found only by reading each
       printed record against `spec.md`, and a change to the story, an assumption, a non-goal
       or an entity, none of which `plan.md` prints, isn't found at all.
@@ -560,43 +560,29 @@ column says what is still closed:
     the specification, so a principle-only obligation would get no required task or test, but
     §18 says no independently required policy decision may disappear from Plan's ledger
     (18-plan.md:38-39), which PD12 doesn't settle. §18 gives the plan a principle-consideration
-    unit (18-plan.md:174), which the slice lacked until the principle rows below.
+    unit (18-plan.md:174), which the slice lacks.
   - **Decided for what a request carries:** every chunk, to every Plan model request (accepted
     3 December 2026; ADR 0049 Decision 7). That holds only while the request count stays well
     under that bound, so it is settled with PD18's split. The measured sets report the tokens,
     and a narrower per-step binding is decided only on a measured set. It replaced the
     "selection" wording of 18-plan.md:128-129 and :152.
-  - **Decided for where a plan addresses the principles: one coverage row for each captured
-    principle file** (recommended 3 December 2026, weighed on the user's criteria, quality
-    first and always less brittleness and duplicate authority; accepted the same day, ADR 0049
-    Decisions 3 and 4). The rows use the record rows' `exact_members` mechanism, not a second
-    one; the build put both in one set (ADR 0049 derived choice 8). The engine prints the
-    file's identity, and the model writes how the feature meets that file and how that is
-    checked, or why it doesn't apply. The file stays the one authority for its rules: the plan
-    records the feature's answer to it, never its text. It gives
-    18-plan.md:174 a first form that defers its "exact source citations" and
-    09-configuration.md:346's "exact principle citations" to a later form (§6).
-    - **Why the file.** It is the only unit that is the project's own: the engine guesses no
-      meaning from a filename or body, requires no structure and never parses principle prose
-      (09-configuration.md:340-341, :348-349). A chunk is a transport size (:342), so a row
-      for each chunk would tie the plan's shape to it, and a row for each rule needs the parse
-      the design forbids.
-    - **The prompt** asks for a principle's text (`design/workflows/plan/plan.prompt.md:4`),
-      and its "Do not add requirements, conditions or behavior the records do not state" (:5)
-      applies to that text too, since a principle row is not a record.
-    - **Risks.** The approach already paraphrases principles, so the rows add another place
-      that states them; the approach narrows to the solution's shape, which the prompt can ask
-      and no check enforces. A principle row invites designing behaviour the specification
-      doesn't define, such as what an invalid request returns; no run has filed an
-      `unsupported_addition`, and the typed block for such a gap isn't built (PD5). A row for a
-      whole file can still skip one rule.
-    - **Expected.** Speculative. With the principles only present in the request, the same
-      obligation was filed as dropped in four of six runs and left out unfiled in a fifth,
-      while one run stated it; whether a named row recovers it is for a judged set to show.
-    - **Rejected.** Leaving it likely keeps dropping the obligation. A prompt sentence alone is held
-      by no check and depends on the model. A row for each chunk or rule fails as above.
-      Treating a principle-only obligation as no part of a plan rests on later stages noticing
-      it in the same raw text, and means the rubric stops counting the omission.
+  - **A row for each captured principle file was built and removed** (built 3 December 2026,
+    ADR 0049 Decisions 3 and 4; removed the same day at the user's request, "remove the
+    principle rows from the plan", Decision 3). The model wrote how the feature met a file and
+    how that was checked, or why it didn't apply, and the plan printed it under the file's
+    path. The principle files stay the one authority for their rules, in the principles
+    folder, and the plan holds no row for one.
+    - **What the rows showed.** Judged runs filed a `principle_breach` in 11 of 12 runs before
+      the rows and in 0 to 3 of 6 per set after (§9), a judge's count and not a gain in a plan
+      that a later stage builds from. Principle texts made up 8 of the 11 `contradiction`
+      filings of the two sets before the removal: a text said a reviewer checks more than the
+      principle file states, against a design.
+    - **Why they were removed.** The principle files are already in the principles folder, a
+      row restated them, and no stage reads a row: whether a later stage would require a
+      principle-only obligation is "likely no, not shown" (above).
+    - **What is left open.** A principle that no record states has no entry in the plan, as in
+      the first live set, where four of six judged runs filed the single error report on an
+      unexpected failure as dropped. The model is still given every chunk (Decision 7).
   - **Staleness, settled by PD4:** a specification generated under an older principle registry
     is not stale at Plan's gate. Spec state stores the registry it captured
     (`specification_state.zig:21-23`), but Plan reads no Spec state. Plan recaptures the
@@ -714,8 +700,8 @@ column says what is still closed:
       question, which serves only a `missing` or `stale` gap (13-05:32-38). In the first slice
       either one ends the run `blocked`, not in a `PNN` (PD5).
     - Principle compliance stays a cited, model-assisted judgment (09-configuration.md:346)
-      that adjudication scores. PD8's principle rows defer the citations
-      (18-plan.md:174; 09-configuration.md:346) to a later form.
+      that adjudication scores. The first slice cites no principle chunk (18-plan.md:174;
+      09-configuration.md:346); the request carries the files (ADR 0049 Decision 7).
     - A new requirement kind brings its schema, ownership entry, reconciliation policy,
       fixtures and stage-gate tests (12-model-boundary.md:720).
 
@@ -756,7 +742,7 @@ column says what is still closed:
   - §18 leaves open how many quickstart scenarios there are (18-plan.md:317), makes coverage
     mappings and quickstart scenarios separate model units (:177-178), and lets the model
     restate requirement text.
-  - The split also sets the request count, which PD8's principle cost multiplies. Of the six
+  - The split also sets the request count. Of the six
     runs of 22 November 2026 whose evaluations keep the published text
     (`evaluations/e2e/2026-11-22T06-*/specification.numbered.txt`, three per case; their run
     directories are gone), the three loan-renewal specifications each hold five `AC` and one
@@ -883,8 +869,9 @@ column says what is still closed:
   - **Two findings on what the request offers** (first live set; not decided):
     - Records a plan doesn't cover are not sent (PD4), so the entity list PD16 reads and the
       non-goals are unseen by the model.
-    - The prompt calls a requirement a "numbered record" (`design/workflows/plan/plan.prompt.md:2-4`),
-      and one run published "records" (`engine_vocabulary_leak`, origin `prompt_or_schema`).
+    - The prompt called a requirement a "numbered record" (`design/workflows/plan/plan.prompt.md:2`,
+      reworded on 3 December 2026 to name the answer's lists), and one run published "records"
+      (`engine_vocabulary_leak`, origin `prompt_or_schema`).
       AGENTS.md bars engine vocabulary in a prompt; one filing in six runs decides no prompt
       change (AGENTS.md "Code review rules", Prose heuristic).
   - **Size has no rule.** One request holds every covered record and every principle chunk.
@@ -901,13 +888,14 @@ column says what is still closed:
     available tools, paths, or policy" (26-security.md:8-11). Under PD4 Plan reads no
     reference. It sends the model text a user edits between runs: `spec.md`'s records, story
     and title, and a closed form's question, options and answer. The slice sends each as a
-    data value in the request (`plan_request.zig:70-74`), and the engine escapes the model's
-    own text when it renders `plan.md` (ADR 0049 Decision 4).
+    data value in the request (`plan_request.zig:85-91`), and the engine prints the model's
+    own text when it renders `plan.md`, its code spans as inline code and every other byte
+    escaped (ADR 0049 Decision 4).
   - No clause gives that text the reference's two rules, or says what the engine does with a
     credential-shaped value in it; §26 redacts only the run's own credentials
     (26-security.md:138-142). PD15 extends the rule to paths and names, and leaves these
     inputs out. The principle files differ: the model is told to follow them
-    (`design/workflows/plan/plan.prompt.md:5`), so only the second rule applies to them.
+    (`design/workflows/plan/plan.prompt.md:4`), so only the second rule applies to them.
   - The exposure is narrow in the slice: the model's output chooses no path and runs no
     command, and every covered record is printed from `spec.md`, never from the answer. It
     widens when a model answer selects file IDs, name sources and commands (Phases 2 to 6),
@@ -921,7 +909,7 @@ column says what is still closed:
 **Still to settle, though live Plan runs have been made:** PD17's acceptance bar (§8), which is
 in use and which the user hasn't reviewed; its input is decided.
 
-## 6. Recommended split between engine and model (PD18, PD8; built where §6 says)
+## 6. Recommended split between engine and model (PD18; built where §6 says)
 
 The operating rule is "if a validator can answer from typed data or executable evidence, do not
 ask the LLM to answer it" (design.md:257). Applied to §18 with the mechanisms that exist:
@@ -937,7 +925,7 @@ ask the LLM to answer it" (design.md:257). Applied to §18 with the mechanisms t
 | Requirement text in plan views: criteria, exact copy, values | Rendered from the specification record by ID | Never restated | 18-plan.md:236-237, :322; ADR 0047; ADR 0038 Decision 7 |
 | `data-model.md` applicability; `contracts/` | Computed (PD16) | The data model's content | ADR 0038 Decision 6 |
 | Research decisions | IDs; fact and source links checked | Decision, rationale, alternatives | 18-plan.md:313 |
-| Principle consideration: one row for each captured principle file (PD8) | Rows listed from the registry's files | How the feature meets the file and how that is checked, or why it doesn't apply | `exact_members`; compliance stays a model-assisted judgment (09-configuration.md:346). Chunk citations (18-plan.md:174) are not in this first form |
+| Principle compliance | The request carries each captured principle file's text (ADR 0049 Decision 7) | Follows them in the approach, designs and verifications | Compliance stays a model-assisted judgment (09-configuration.md:346). Chunk citations (18-plan.md:174) are not in this first form |
 | Approach, minimal change, task-generation approach | Nothing | All of it | 21-validation.md:119 |
 
 - **Restated text is rendered, not generated.** A model that restates a requirement drops or
@@ -948,11 +936,12 @@ ask the LLM to answer it" (design.md:257). Applied to §18 with the mechanisms t
 - **Coverage and quickstart share one answer per scenario record,** rendered twice, so they
   can't disagree and nothing is asked twice; a requirement or behaviour record has a design and
   no quickstart. PD18's role split keeps an obligation from being designed in two records.
-- **Built so far:** the coverage rows split by the record's role, a row for each principle
-  file, the requirement text, the title and story as `spec.md` prints them, and the approach,
-  as the slice's one request. The slice differs from this table: the model writes prose where
-  the table has ID selections, nothing corrects an answer beyond the schema, and there is no
-  quickstart (PD18, PD8).
+- **Built so far:** the answer's lists by the record's role (a design for a requirement or a
+  behaviour, a verification for a scenario), each numbered within itself, the requirement
+  text, the title and story as `spec.md` prints them, the principle files' text as context,
+  and the approach, as the slice's one request. The slice differs from this table: the model
+  writes prose where the table has ID selections, nothing corrects an answer beyond the
+  schema, and there is no quickstart (PD18).
 
 ## 7. Sequencing
 
@@ -1036,10 +1025,11 @@ What each engine-track item means for Plan; its status is its owner's.
       rubric, which the user hasn't reviewed. A Plan evaluation case still declares no grading
       qualification.
     - **Skill changed since.** The panels measured skill `70a27802…`. On 3 December 2026 the
-      skill was changed to score the principle texts (ADR 0049 Decision 3; now
-      `d5b8d6fa…`), and no panel specimen has a principle section, so the panels' repeat and
-      discrimination figures are for the earlier skill and plan shape and nothing is measured
-      for the current one. Sets scored under the two skills aren't compared (SKILL.md section 5).
+      skill was changed to score the principle texts (ADR 0049 Decision 3), and the same day
+      changed again when the rows were removed, so its principle-text rules are gone. No panel
+      specimen has a principle section, so the panels' repeat and discrimination figures are
+      for the plan shape the current skill scores, and the skill's own text is not what they
+      measured. Sets scored under different skills aren't compared (SKILL.md section 5).
   - The judge labelled each defect's origin, and the same kind of defect got different origins
     across runs (PD18), so an origin count isn't shown to repeat either.
 - **The conflict case has no live run.** The seven live runs are hello-world's and
@@ -1448,7 +1438,7 @@ after publication (only the writer's recheck before it writes).
   `design/workflows/plan/`; the profile `core.plan-output@1`.
 - **Contract:** [ADR 0049](../design/decisions/0049-plan-first-slice.md) (Accepted) records the
   slice's decisions: the form reading, what blocks and what fails, the row by the record's
-  role, the printed title and story, the principle rows, the writer's recheck, shared steps and
+  role, the printed title and story, the code spans, the writer's recheck, shared steps and
   the principle carrier. Its actions are in §13.2 and §13.5 of the catalogue.
 - **Shown offline:** a request projection taken before the slice equals one taken after (the Spec
   guard), and a scripted run through the production composition publishes `plan.md` for each
@@ -1505,17 +1495,87 @@ after publication (only the writer's recheck before it writes).
     judged by a second set against this one (AGENTS.md "Model output, prompts and evidence").
   - **Changes to the slice, in order.** Built on 3 December 2026: the row split by record role
     and the printed title and story (PD18; ADR 0049 Decision 3), with rubric revision 2 and the
-    calibration panel (§8). Accepted and built the same day: a row for each principle file (PD8;
-    ADR 0049 Decisions 3 and 4). Each takes its own build and its own judged set, so each effect is
-    read alone. The split removes one field from each row and the principle rows add entries, so
-    the second is measured on the cleaner base. The split's own set is the first measure of the
-    first change, against the first live set above, on a changed build and a revised rubric.
-    **The result that would reject the split:** a set on both development cases that files no
-    fewer `unspecific_design` defects by class than the first set and shows a requirement or
-    behaviour design thinner than the criterion rows were. **The result that would reject the
-    principle rows:** a set whose plans still omit a principle's obligation, or that files an
-    `unsupported_addition` the rows invited. A set is read by its criterion minimums and its
-    defects by class, not its aggregate, which moved by up to 10.71 points between two
-    scorings of one plan (§8).
+    calibration panel (§8). The split's own set is the first measure of that change, against the
+    first live set above, on a changed build and a revised rubric. **The result that would
+    reject the split:** a set on both development cases that files no fewer `unspecific_design`
+    defects by class than the first set and shows a requirement or behaviour design thinner
+    than the criterion rows were. A set is read by its criterion minimums and its defects by
+    class, not its aggregate, which moved by up to 10.71 points between two scorings of one
+    plan (§8). A row for each principle file was built the same day and removed (PD8).
+  - **Sets after the split and the principle rows** (3 December 2026, at the user's request;
+    `evaluations/plan-e2e/2026-12-02T2*` and `2026-12-03T05-*`):
+    - **Two sets of six on the split's build,** without principle rows (source hashes
+      `76feaf80…` and `4501fbb3…`, which differ by one sentence of e2e.md): all 12 accepted,
+      82.14 to 92.86%. `principle_breach` was filed in 11 of the 12 runs (13 filings), the
+      obligation being the failure-behaviour rule and a rejected operation's unchanged state.
+      `unspecific_design` was filed 3 and 2 times a set, against 6 in the first set, so the
+      split isn't rejected by the test above.
+    - **One set of six with the principle rows** (source `695d7fd6…`, skill `d5b8d6fa…`): all
+      6 accepted, 82.14 to 96.43%, no critical failure. `principle_breach` was filed in 2 of 6
+      runs (2 filings) and no `unsupported_addition`, so the test above doesn't reject the rows.
+      The set was judged under a different skill version, which charges a principle text that
+      only restates its file as `unspecific_design` (8 filings, against 5 over the earlier 12)
+      and is stricter on principle compliance; `ambiguity` was 9, against 8. An exact message
+      lost its code span in every loan-renewal run of that build (ADR 0049 Decision 4's first
+      form).
+    - **A new defect the set found.** In 4 of the 6 plans every record's text holds a design
+      and a verification, whatever the record is marked for, so the Design section carries
+      verification text and the reverse. None of the 8 earlier plans that carry labels did.
+      The principle rows' own form, a meeting and a check in one text, is the likely cause, as
+      is the prompt's single line defining both kinds; neither is tested. A prompt that says
+      a record's text is only its marked kind and a principle's text, unlike a record's, holds
+      both was tried in the next set.
+    - **One set of six on that prompt** (source `66c2e416…`, skill `d5b8d6fa…`): 5 accepted and
+      1 failed, 85.71 to 92.86%. `principle_breach` was filed in 0 of 6 runs and
+      `unsupported_addition` once, in a principle row. The pairing fell from 4 of 6 plans to
+      1 of 6 (run 5, all six record texts), and one plan carried a design as a scenario's
+      verification: AC-001's text begins "Design:" and names no check, so
+      `verification-adequacy` scored 2 and the run failed adjudication, the first Plan run to
+      fail. A fault of the record's kind therefore remained in 2 of 6 plans and decided a
+      verdict, where the answer rows said nothing of a record's kind but the request's mark.
+    - **Typed answer rows, built 3 December 2026** (user: "implement the typed answer rows by
+      role"; ADR 0049 Decision 3): the answer is `{approach, designs, verifications}` and the
+      request offers the two lists, each numbered from one, with an `exact_members` choice on
+      each list's numbers and no choice members for an empty list. The kind of a text is the
+      name of its list, so a text of the other kind is a missing row in one list and an extra
+      row in the other, rejected natively. The prompt names the lists. Spec's request is
+      unchanged: the request-projection freezes before and after the build are
+      byte-identical. The build the next set measured also had a third list, of principle
+      rows, removed below.
+    - **One set of six on the typed rows** (source `0a3d30cb…`, skill `d5b8d6fa…`): all 6
+      accepted, 82.14 to 96.43%, no critical failure. None of the 24 verification texts was a
+      design, where the set before had one in 6 plans; typing fixes the list a text is in and
+      not what it says, so that is a measure, not a guarantee. `principle_breach` was filed in
+      3 of 6 runs (4 filings, all minor), and `contradiction` in 4 runs, three of them a
+      principle text that overstates a reviewer check against a design. `internal-consistency`
+      scored its minimum, 3, in 4 of 6 plans. `rendering_artefact` was filed in 3 of 6 plans, on
+      both cases: the backslash that Decision 4's escape printed before each backtick of a
+      model's code span.
+    - **Code spans in the model's text, decided 3 December 2026** (user: "amend ADR 0049
+      Decision 4 for the code spans"; ADR 0049 Decision 4): the text prints its inline code
+      spans, as the shared scan finds them, as inline code and escapes every other byte, as the
+      incomplete `spec.md` prints a claim's reading (ADR 0017). The request and the prompt are
+      unchanged.
+    - **One set of six on that build** (source `98957997…`, skill `d5b8d6fa…`): 4 accepted and 2
+      failed, 85.71 to 92.86%. Both failures are hello-world runs whose `internal-consistency`
+      scored 2: the approach has one domain function return both output lines, where the
+      designs and the first scenario's verification have it return the greeting alone. Each
+      case's request is byte-identical to the typed-rows set's, so the build changed the
+      printing only, and the failures are sampling under that request. `rendering_artefact` was
+      filed in 0 of 6 plans, and 2 plans held model code spans, which printed as inline code.
+      None of the 24 verification texts was a design. One loan-renewal run's first answer was
+      rejected at `/designs` for its row count and corrected by the protocol retry, in 2 calls
+      and 31,744 tokens, against 1 call and about 14,000 in the other runs. By class:
+      `contradiction` 6 filings in 6 runs, `ambiguity` 7 in 5, `principle_breach` 3 in 3,
+      `unspecific_design` 2 in 2, `vacuous_verification` none.
+    - **Principle rows removed, 3 December 2026** (user: "remove the principle rows from the
+      plan"; ADR 0049 Decision 3, PD8 above): the answer is `{approach, designs,
+      verifications}`, the plan has no Principles section, and the request still carries every
+      principle file's text, through Spec's carrier and with no path. No live set ran on this
+      build. Every set above that has a principles section, and the panels, measured the
+      build with rows; the evaluation skill's principle-text scoring rules were deleted with
+      them, so sets scored before and after aren't compared (SKILL.md section 5).
   - **The Spec guard.** The freezes compared for the slice (above) were deleted, so none is
-    retained for this build's source, and no live Spec set ran on it.
+    retained for this build's source, and no live Spec set ran on it. The request projection
+    taken before and after the row removal is byte-identical (`diff -r`, empty), and was
+    deleted after the comparison.

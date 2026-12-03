@@ -30,25 +30,57 @@ fn accepted(a: std.mem.Allocator, selected: *const model_result_schema.Schema, b
     return payload.validateValue(@import("domain/model_envelope.zig").value(&value.value), selected.root()) == null;
 }
 
-test "the plan's answer is restricted to exactly one row for each covered record's number" {
+/// An answer with the given rows in each list, each a JSON array body, and `approach` as its approach.
+fn answer(a: std.mem.Allocator, approach: []const u8, designs: []const u8, verifications: []const u8) ![]const u8 {
+    return std.fmt.allocPrint(a, "{{\"approach\":\"{s}\",\"designs\":[{s}],\"verifications\":[{s}]}}", .{ approach, designs, verifications });
+}
+
+const one = "{\"number\":1,\"text\":\"T\"}";
+const two = "{\"number\":2,\"text\":\"T\"}";
+const three = "{\"number\":3,\"text\":\"T\"}";
+
+test "the plan's answer is restricted to exactly one row for each number of each list, and a list nothing belongs to admits none" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     const canonical = try compileShipped(a);
-    const restricted = try model_result_schema.restrict(a, canonical.select(request.definition).?, &.{}, &.{try request.numberChoice(a, 2)});
+    // Two records to design and one to verify.
+    const restricted = try model_result_schema.restrict(a, canonical.select(request.definition).?, &.{}, &.{
+        try request.numberChoice(a, .designs, 2),
+        try request.numberChoice(a, .verifications, 1),
+    });
     defer restricted.release();
     const selected = restricted.selected();
-    const row = "{\"number\":%d,\"text\":\"T\"}";
-    const first = try std.mem.replaceOwned(u8, a, row, "%d", "1");
-    const second = try std.mem.replaceOwned(u8, a, row, "%d", "2");
-    const third = try std.mem.replaceOwned(u8, a, row, "%d", "3");
-    // Accepted: both numbers, once each, in either order.
-    try std.testing.expect(try accepted(a, selected, try std.fmt.allocPrint(a, "{{\"approach\":\"A\",\"coverage\":[{s},{s}]}}", .{ first, second })));
-    try std.testing.expect(try accepted(a, selected, try std.fmt.allocPrint(a, "{{\"approach\":\"A\",\"coverage\":[{s},{s}]}}", .{ second, first })));
-    // Rejected: a missing row, a repeated row, a foreign number.
-    try std.testing.expect(!try accepted(a, selected, try std.fmt.allocPrint(a, "{{\"approach\":\"A\",\"coverage\":[{s}]}}", .{first})));
-    try std.testing.expect(!try accepted(a, selected, try std.fmt.allocPrint(a, "{{\"approach\":\"A\",\"coverage\":[{s},{s}]}}", .{ first, first })));
-    try std.testing.expect(!try accepted(a, selected, try std.fmt.allocPrint(a, "{{\"approach\":\"A\",\"coverage\":[{s},{s}]}}", .{ first, third })));
-    // A blank approach is no text the shipped schema admits.
-    try std.testing.expect(!try accepted(a, selected, try std.fmt.allocPrint(a, "{{\"approach\":\"\",\"coverage\":[{s},{s}]}}", .{ first, second })));
+    // Accepted: each list's numbers once each, in either order.
+    try std.testing.expect(try accepted(a, selected, try answer(a, "A", one ++ "," ++ two, one)));
+    try std.testing.expect(try accepted(a, selected, try answer(a, "A", two ++ "," ++ one, one)));
+    // Rejected: a missing row, a repeated row and a foreign number in a list of designs.
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "A", one, one)));
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "A", one ++ "," ++ one, one)));
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "A", one ++ "," ++ three, one)));
+    // The same faults in the list of verifications, where a number the designs hold is foreign, and a design written as a
+    // verification leaves the designs short.
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "A", one ++ "," ++ two, "")));
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "A", one ++ "," ++ two, two)));
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "A", one ++ "," ++ two, one ++ "," ++ one)));
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "A", one, one ++ "," ++ two)));
+    // A blank approach, and a list the answer holds that the request doesn't offer.
+    try std.testing.expect(!try accepted(a, selected, try answer(a, "", one ++ "," ++ two, one)));
+    try std.testing.expect(!try accepted(a, selected, "{\"approach\":\"A\",\"designs\":[" ++ one ++ "," ++ two ++ "],\"verifications\":[" ++ one ++ "],\"principles\":[" ++ one ++ "]}"));
+    // A list nothing belongs to is no list the answer may skip, and it admits none: a specification of only scenarios has no
+    // design to write, and one of only requirements has no verification.
+    const scenarios_only = try model_result_schema.restrict(a, canonical.select(request.definition).?, &.{}, &.{
+        try request.numberChoice(a, .designs, 0),
+        try request.numberChoice(a, .verifications, 1),
+    });
+    defer scenarios_only.release();
+    try std.testing.expect(try accepted(a, scenarios_only.selected(), try answer(a, "A", "", one)));
+    try std.testing.expect(!try accepted(a, scenarios_only.selected(), try answer(a, "A", one, one)));
+    const requirements_only = try model_result_schema.restrict(a, canonical.select(request.definition).?, &.{}, &.{
+        try request.numberChoice(a, .designs, 1),
+        try request.numberChoice(a, .verifications, 0),
+    });
+    defer requirements_only.release();
+    try std.testing.expect(try accepted(a, requirements_only.selected(), try answer(a, "A", one, "")));
+    try std.testing.expect(!try accepted(a, requirements_only.selected(), try answer(a, "A", one, one)));
 }

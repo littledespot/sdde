@@ -59,19 +59,3 @@ test "principle chunks cover every captured byte and every run numbers them afre
     missing.chunks = missing.chunks[1..];
     try std.testing.expectError(error.InvalidPrincipleRegistry, r.validate(missing));
 }
-test "each captured principle file has its path, in the registry's order, and the toolchain layer has none" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    const registry = try fixture.registryOf(a, &.{ "One.", "Two.", "Three." });
-    // The inventory holds a fourth entry, the toolchain layer, which captures no source.
-    try std.testing.expectEqual(@as(usize, 4), registry.inventory.entries.len);
-    const paths = try r.sourcePaths(a, registry);
-    try std.testing.expectEqual(@as(usize, 3), paths.len);
-    for ([_][]const u8{ "core.md", "p0001.md", "p0002.md" }, paths, registry.sources) |wanted, path, source| {
-        try std.testing.expectEqualStrings(wanted, path);
-        try std.testing.expectEqualStrings(wanted, r.sourcePath(registry, source));
-    }
-    // A project with no principle file has no path to give.
-    try std.testing.expectEqual(@as(usize, 0), (try r.sourcePaths(a, try fixture.registry(a, null))).len);
-}

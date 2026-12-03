@@ -7,7 +7,7 @@
 const std = @import("std");
 const schema = @import("model_result_schema.zig");
 
-/// `plan.schema.json`: the plan, which is an approach and one text for each covered record and each principle file.
+/// `plan.schema.json`: the plan, which is an approach, a list of designs and a list of verifications.
 pub const Plan = enum {
     plan,
 

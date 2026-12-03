@@ -4877,16 +4877,23 @@ fn planRunWith(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, for
     return .{ .outcome = result.executionStatus(), .calls = fake.invocation_call_count, .published = try readIfPresent(io, a, project.dir, "requirements/current/chosen/plan.md") };
 }
 
-/// The scripted answer: one text for each of `rows` rows, `first_text` for the first.
-fn planAnswer(a: std.mem.Allocator, rows: usize, first_text: []const u8) ![]const u8 {
+/// The scripted answer: in each list one text for each of its `rows`, `first_text` for the first row of the first list that
+/// has one. A design's text is "Design text n." and a verification's "Verification text n."
+fn planAnswer(a: std.mem.Allocator, rows: @import("../../src/domain/plan.zig").Shape, first_text: []const u8) ![]const u8 {
     var answer: std.Io.Writer.Allocating = .init(a);
-    try answer.writer.writeAll("{\"approach\":\"Build it in one small module.\",\"coverage\":[");
-    for (1..rows + 1) |number| {
-        try answer.writer.print("{s}{{\"number\":{d},\"text\":\"", .{ if (number == 1) "" else ",", number });
-        if (number == 1) try answer.writer.writeAll(first_text) else try answer.writer.print("Text {d}.", .{number});
-        try answer.writer.writeAll("\"}");
+    try answer.writer.writeAll("{\"approach\":\"Build it in one small module.\"");
+    var first = true;
+    inline for (.{ .{ "designs", "Design", rows.designs }, .{ "verifications", "Verification", rows.verifications } }) |list| {
+        try answer.writer.print(",\"{s}\":[", .{list[0]});
+        for (1..list[2] + 1) |number| {
+            try answer.writer.print("{s}{{\"number\":{d},\"text\":\"", .{ if (number == 1) "" else ",", number });
+            if (first) try answer.writer.writeAll(first_text) else try answer.writer.print("{s} text {d}.", .{ list[1], number });
+            first = false;
+            try answer.writer.writeAll("\"}");
+        }
+        try answer.writer.writeAll("]");
     }
-    try answer.writer.writeAll("]}");
+    try answer.writer.writeAll("}");
     return answer.written();
 }
 
@@ -4902,8 +4909,8 @@ test "an offline Plan run of each stored input publishes plan.md through the pro
         const form: ?[]const u8 = if (case.form) try std.Io.Dir.cwd().readFileAlloc(io, case.directory ++ "/clarify/S01.md", a, .limited(1_048_576)) else null;
         const document = try markdown.parse(a, specification);
         const covered = plan.count(document);
-        // The project holds one principle file, `core.md`, so its row follows the records'.
-        const run = try planRun(io, a, specification, form, try planAnswer(a, covered + 1, "Text 1."));
+        // The project holds one principle file, `core.md`, which the model is given and which the answer holds no row for.
+        const run = try planRun(io, a, specification, form, try planAnswer(a, plan.shape(document), "Design text 1."));
         try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), run.outcome);
         try std.testing.expectEqual(@as(usize, 1), run.calls);
         const published = run.published.?;
@@ -4913,17 +4920,24 @@ test "an offline Plan run of each stored input publishes plan.md through the pro
         const designs = std.mem.indexOf(u8, published, "\n## Design\n\n").?;
         const verifications = std.mem.indexOf(u8, published, "\n## Verification\n\n").?;
         try std.testing.expect(designs < verifications);
-        // Each covered record is quoted once, as the specification prints it and followed by the text written for it, in
-        // the section of what it is written for.
-        var number: usize = 0;
+        // Each covered record is quoted once, as the specification prints it and followed by the text its list holds for it,
+        // in the section of what it is written for: the nth design is the text of the nth record to design.
+        var designed: usize = 0;
+        var verified: usize = 0;
         for (document.records) |record| {
             const write = plan.writes(std.meta.activeTag(record.content)) orelse continue;
-            number += 1;
             var block: std.Io.Writer.Allocating = .init(a);
             try markdown.recordBlock(&block.writer, record);
+            switch (write) {
+                .design => designed += 1,
+                .verification => verified += 1,
+            }
             // The document ends after one line, so the last text has no blank line of its own: the shorter form is the prefix
             // of both.
-            const row = try std.fmt.allocPrint(a, "{s}Text {d}.\n", .{ block.written(), number });
+            const row = switch (write) {
+                .design => try std.fmt.allocPrint(a, "{s}Design text {d}.\n", .{ block.written(), designed }),
+                .verification => try std.fmt.allocPrint(a, "{s}Verification text {d}.\n", .{ block.written(), verified }),
+            };
             const at = std.mem.indexOf(u8, published, row).?;
             try std.testing.expect(std.mem.indexOfPos(u8, published, at + 1, row) == null);
             switch (write) {
@@ -4931,12 +4945,11 @@ test "an offline Plan run of each stored input publishes plan.md through the pro
                 .verification => try std.testing.expect(at > verifications),
             }
         }
-        try std.testing.expectEqual(covered, number);
-        // The principle file is answered for once, after the verifications, under its path, and its own text is not printed.
-        const principle = try std.fmt.allocPrint(a, "\n## Principles\n\n### `core.md`\n\nText {d}.\n", .{covered + 1});
-        const at = std.mem.indexOf(u8, published, principle).?;
-        try std.testing.expect(at > verifications and std.mem.indexOfPos(u8, published, at + 1, principle) == null);
-        try std.testing.expect(std.mem.endsWith(u8, published, principle[1..]));
+        try std.testing.expectEqual(covered, designed + verified);
+        // The plan holds a heading for each covered record and nothing for the principle file, its path or its text.
+        try std.testing.expectEqual(covered, std.mem.count(u8, published, "\n### "));
+        try std.testing.expect(std.mem.indexOf(u8, published, "## Principles") == null);
+        try std.testing.expect(std.mem.indexOf(u8, published, "core.md") == null);
         try std.testing.expect(std.mem.indexOf(u8, published, "Keep the design small.") == null);
     }
 }
@@ -4947,22 +4960,36 @@ test "an answer no plan can be made from ends the Plan run invalid and publishes
     defer arena.deinit();
     const a = arena.allocator();
     const specification = try std.Io.Dir.cwd().readFileAlloc(io, plan_cases[0].directory ++ "/spec.md", a, .limited(1_048_576));
-    // Six covered records and the project's one principle file: the schema admits a text of one space; no plan can be made
-    // from it.
-    const run = try planRun(io, a, specification, null, try planAnswer(a, 7, " "));
+    const plan = @import("../../src/domain/plan.zig");
+    const rows = plan.shape(try @import("../../src/domain/specification_markdown.zig").parse(a, specification));
+    // The project's records: the schema admits a text of one space; no plan can be made from it.
+    const run = try planRun(io, a, specification, null, try planAnswer(a, rows, " "));
     try std.testing.expectEqual(@as(?workflow.OutcomeTag, .invalid), run.outcome);
     try std.testing.expectEqual(@as(usize, 1), run.calls);
     try std.testing.expect(run.published == null);
-    // An answer that leaves the principle file without its row is no answer to the request: the run publishes nothing, and
-    // an answer with a row for a file the project doesn't have is no better.
-    for ([_]usize{ 6, 8 }) |rows| {
-        const wrong = try planRun(io, a, specification, null, try planAnswer(a, rows, "Text 1."));
+    // An answer whose lists are not the request's is no answer to it, and the run publishes nothing: a design missing, a
+    // verification over, and a verification written as a design or the reverse, which leaves one list a row short and the
+    // other a row over.
+    const wrong_lists = [_]plan.Shape{
+        .{ .designs = rows.designs - 1, .verifications = rows.verifications },
+        .{ .designs = rows.designs, .verifications = rows.verifications + 1 },
+        .{ .designs = rows.designs + 1, .verifications = rows.verifications - 1 },
+        .{ .designs = rows.designs - 1, .verifications = rows.verifications + 1 },
+    };
+    for (wrong_lists) |wrong_rows| {
+        const wrong = try planRun(io, a, specification, null, try planAnswer(a, wrong_rows, "Design text 1."));
         try std.testing.expectEqual(@as(?workflow.OutcomeTag, .failed), wrong.outcome);
         try std.testing.expect(wrong.published == null);
     }
+    // A list of principles is no list the answer holds, whatever its rows: the project's principle file is context, not a row.
+    const complete = try planAnswer(a, rows, "Design text 1.");
+    const principled = try std.fmt.allocPrint(a, "{s},\"principles\":[{{\"number\":1,\"text\":\"Principle text 1.\"}}]}}", .{complete[0 .. complete.len - 1]});
+    const extra = try planRun(io, a, specification, null, principled);
+    try std.testing.expectEqual(@as(?workflow.OutcomeTag, .failed), extra.outcome);
+    try std.testing.expect(extra.published == null);
 }
 
-test "a Plan run in a project with no principle file answers for its records alone and publishes no principle section" {
+test "a Plan run answers for its records alone and publishes the same plan whether or not the project holds a principle file" {
     const io = std.testing.io;
     const plan = @import("../../src/domain/plan.zig");
     const markdown = @import("../../src/domain/specification_markdown.zig");
@@ -4970,16 +4997,15 @@ test "a Plan run in a project with no principle file answers for its records alo
     defer arena.deinit();
     const a = arena.allocator();
     const specification = try std.Io.Dir.cwd().readFileAlloc(io, plan_cases[0].directory ++ "/spec.md", a, .limited(1_048_576));
-    const covered = plan.count(try markdown.parse(a, specification));
-    const run = try planRunWith(io, a, specification, null, false, try planAnswer(a, covered, "Text 1."));
-    try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), run.outcome);
-    try std.testing.expectEqual(@as(usize, 1), run.calls);
-    try std.testing.expect(std.mem.indexOf(u8, run.published.?, "## Principles") == null);
-    try std.testing.expectEqual(covered, std.mem.count(u8, run.published.?, "\n### "));
-    // The answer that suits a project with a principle file has a row too many here.
-    const extra = try planRunWith(io, a, specification, null, false, try planAnswer(a, covered + 1, "Text 1."));
-    try std.testing.expectEqual(@as(?workflow.OutcomeTag, .failed), extra.outcome);
-    try std.testing.expect(extra.published == null);
+    const document = try markdown.parse(a, specification);
+    const answer = try planAnswer(a, plan.shape(document), "Design text 1.");
+    const with = try planRunWith(io, a, specification, null, true, answer);
+    const without = try planRunWith(io, a, specification, null, false, answer);
+    for ([_]PlanRun{ with, without }) |run| {
+        try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), run.outcome);
+        try std.testing.expectEqual(@as(usize, 1), run.calls);
+    }
+    try std.testing.expectEqualStrings(with.published.?, without.published.?);
 }
 
 test "inputs a plan can't be made from block the Plan run before any model call and publish nothing" {
@@ -4991,7 +5017,7 @@ test "inputs a plan can't be made from block the Plan run before any model call 
     const form = try std.Io.Dir.cwd().readFileAlloc(io, plan_cases[2].directory ++ "/clarify/S01.md", a, .limited(1_048_576));
     const open = try std.mem.replaceOwned(u8, a, form, "requestedStatus: closed", "requestedStatus: open");
     try std.testing.expect(!std.mem.eql(u8, form, open));
-    const answer = try planAnswer(a, 1, "Text 1.");
+    const answer = try planAnswer(a, .{ .designs = 1, .verifications = 0 }, "Design text 1.");
     // What a paused Spec run leaves in the feature: the incomplete renderer's own view of its open question.
     const paused = try @import("../../src/specification_generation_test.zig").pausedSpecification(a, "The borrower receives a renewal receipt.");
     const unplannable = [_]struct { specification: ?[]const u8, form: ?[]const u8 }{

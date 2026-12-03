@@ -76,36 +76,22 @@ record and stop.
 
    Scoring rules:
    - A requirement is in the plan when the engine printed it. The engine prints each covered record
-     exactly as the specification states it, so score only the approach, the designs, the
-     verifications and the principle texts, never the printed requirement text, its source lines
-     or the printed path of a principle file.
+     exactly as the specification states it, so score only the approach, the designs and the
+     verifications, never the printed requirement text or its source lines.
    - Each record carries one text, by its role (ADR 0049 Decision 3): a requirement or a
      behaviour (`FR`, `BR`, `UO`, `PB`) a design in the Design section, a scenario (`AC`, `EC`) a
      verification in the Verification section. So a requirement has no verification of its own and a scenario no
      design: that is the plan's structure, never a missing design or verification. Score a design
      against the requirements it serves and a verification against the behaviour it checks,
      wherever each sits.
-   - Each captured principle file carries one text in the Principles section, under the file's
-     path as its heading (ADR 0049 Decision 3). The path is the engine's and the plan never
-     prints the file's own text; the model's text says how the feature meets that file and how a
-     reviewer will check it, or why the file doesn't apply. Score it against the principle source
-     named by the heading (`principle-*`): what the file states is supported by it, so stating it
-     is not `unsupported_addition`; a text that claims the file requires what it doesn't state, or
-     adds behaviour that neither the records nor the file state, is. A text that breaches a rule
-     of its file, that says the file doesn't apply where a record shows it governs, or that
-     omits a rule of the file that a record's behaviour engages, is `principle_breach`. A
-     principle text that restates its file and commits to no component, data or step is
-     `unspecific_design`. A principle text is not a design for a requirement or a verification
-     of one, so it never makes a requirement's design or verification missing.
    - A technical choice the principles or the specification permit, such as a module structure, a
      test framework the stack names or an injected clock the principles require, is not
      `unsupported_addition`.
    - A required ability restated as permission ("must be able to" as "may") is `weakened_obligation`.
    - A statement that two parts of the plan describe differently is one `contradiction` that cites
      both parts, however each reads alone.
-   - The plan's coverage, one entry for each covered record and each captured principle file, is
-     the engine's: a record or a file that has no entry is a harness fault to report, not a
-     criterion to score.
+   - The plan's coverage, one entry for each covered record, is the engine's: a record that has
+     no entry is a harness fault to report, not a criterion to score.
    - Each defect costs the one criterion that owns its class, never two:
 
      | Class | Criterion |
@@ -136,7 +122,7 @@ record and stop.
 
 For each defect, find where it came from, in this session and with evidence. Read, in the run
 directory, `evidence/generation/call-*/request.json` and `model_output.txt`, and the plan's own
-design, verification and principle lines.
+approach, design and verification lines.
 
 - **Origin class:** `model_noncompliance` (the request stated the task and the model did not follow
   it), `request_content` (what the request offered the model led to it: the records, the forms'

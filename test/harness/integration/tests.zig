@@ -3562,27 +3562,21 @@ test "an answer repaired once publishes, and a repair that never converges fails
     }
 }
 
-/// The answer a model gives for a plan of `rows` rows, one for each covered record and each principle file: an approach and
-/// one text for each.
-fn planAnswer(a: std.mem.Allocator, rows: usize) ![]const u8 {
+/// The answer a model gives for a plan whose lists have the given `rows`: an approach and, in each list, one text for each
+/// of its numbers.
+fn planAnswer(a: std.mem.Allocator, rows: @import("../../../src/domain/plan.zig").Shape) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(a);
-    try out.writer.writeAll("{\"approach\":\"Build it in one module.\",\"coverage\":[");
-    for (1..rows + 1) |number| {
-        if (number > 1) try out.writer.writeAll(",");
-        try out.writer.print("{{\"number\":{d},\"text\":\"Text {d}.\"}}", .{ number, number });
+    try out.writer.writeAll("{\"approach\":\"Build it in one module.\"");
+    inline for (.{ .{ "designs", rows.designs }, .{ "verifications", rows.verifications } }) |list| {
+        try out.writer.print(",\"{s}\":[", .{list[0]});
+        for (1..list[1] + 1) |number| {
+            if (number > 1) try out.writer.writeAll(",");
+            try out.writer.print("{{\"number\":{d},\"text\":\"Text {d}.\"}}", .{ number, number });
+        }
+        try out.writer.writeAll("]");
     }
-    try out.writer.writeAll("]}");
+    try out.writer.writeAll("}");
     return out.toOwnedSlice();
-}
-
-/// How many principle files a captured project installs: the Markdown files under its principles root, not the toolchain layer.
-fn principleFiles(files: []const fixture.CapturedFile) usize {
-    var found: usize = 0;
-    for (files) |file| {
-        const destination = file.mapping.destination;
-        if (std.mem.indexOf(u8, destination, "/principles/") != null and std.mem.endsWith(u8, destination, ".md")) found += 1;
-    }
-    return found;
 }
 
 /// One offline Plan run of a stored case through the harness's `plan_run.run` and the production composition, with only the
@@ -3596,9 +3590,8 @@ const OfflinePlan = struct {
     evaluation: fixture.Evaluation,
     report: c.Report,
     plan: ?[]const u8,
-    covered: usize,
-    /// The principle files the case installs, which the plan answers for after its records.
-    principles: usize,
+    /// The rows of each list of the answer the case's specification calls for.
+    rows: @import("../../../src/domain/plan.zig").Shape,
 
     const credential = "offline-anthropic-credential";
 
@@ -3616,12 +3609,12 @@ const OfflinePlan = struct {
         self.evidence = std.testing.tmpDir(.{});
         self.report = .{ .started_at_utc = "2026-12-02T00:00:00Z", .status = .input_invalid, .execution_id = "MOCK-plan-run", .evaluation_case_id = self.evaluation.case.id };
         self.plan = null;
-        // What the project's specification covers, as the engine counts it.
+        // What the project's specification calls for, as the engine counts it.
         const specification = for (self.captured.files) |file| {
             if (std.mem.endsWith(u8, file.mapping.destination, "/spec.md")) break file.bytes;
         } else return error.NoSpecification;
-        self.covered = @import("../../../src/domain/plan.zig").count(try @import("../../../src/domain/specification_markdown.zig").parse(a, specification));
-        self.principles = principleFiles(self.captured.files);
+        const document = try @import("../../../src/domain/specification_markdown.zig").parse(a, specification);
+        self.rows = @import("../../../src/domain/plan.zig").shape(document);
     }
 
     fn deinit(self: *OfflinePlan) void {
@@ -3651,9 +3644,8 @@ test "an offline Plan run of each stored case publishes plan.md through the harn
         try offline.init(io, path);
         defer offline.deinit();
         const a = offline.arena.allocator();
-        // A case installs principle files, so the answer holds a row for each after the records'.
-        try std.testing.expect(offline.principles != 0);
-        var wire: MessagesWire = .{ .text = try planAnswer(a, offline.covered + offline.principles) };
+        // A case installs principle files, which the model is given and which the answer holds no row for.
+        var wire: MessagesWire = .{ .text = try planAnswer(a, offline.rows) };
         defer wire.deinit();
         try offline.run(io, &wire);
         // One request, answered once, and a plan the oracle found on disk exactly as the engine confirmed it.
@@ -3662,10 +3654,9 @@ test "an offline Plan run of each stored case publishes plan.md through the harn
         try std.testing.expectEqual(c.PublicationCheck.passed, offline.report.publication_check);
         try std.testing.expectEqual(@as(usize, 1), offline.report.model_calls);
         const published = try offline.project.dir.readFileAlloc(io, offline.plan.?, a, .limited(4 * 1024 * 1024));
-        // A heading for each covered record and each principle file, and each file's path once, in inline code.
-        try std.testing.expectEqual(offline.covered + offline.principles, std.mem.count(u8, published, "\n### "));
-        try std.testing.expectEqual(offline.principles, std.mem.count(u8, published, "\n### `"));
-        try std.testing.expect(std.mem.indexOf(u8, published, "\n## Principles\n\n### `") != null);
+        // A heading for each covered record and no principle section.
+        try std.testing.expectEqual(offline.rows.designs + offline.rows.verifications, std.mem.count(u8, published, "\n### "));
+        try std.testing.expect(std.mem.indexOf(u8, published, "## Principles") == null);
         // The report names the plan and nothing of a specification, and its terminal text says no plan is accepted.
         const projected = @import("../e2e/plan_report.zig").Report.project(offline.report, offline.plan);
         try std.testing.expectEqualStrings(offline.plan.?, projected.plan.?);
@@ -3718,7 +3709,7 @@ test "an offline Plan run whose project holds no specification ends blocked befo
     const a = offline.arena.allocator();
     const feature = offline.selected.feature;
     try offline.project.dir.deleteFile(io, try std.fmt.allocPrint(a, "specs/{s}/spec.md", .{feature}));
-    var wire: MessagesWire = .{ .text = try planAnswer(a, offline.covered + offline.principles) };
+    var wire: MessagesWire = .{ .text = try planAnswer(a, offline.rows) };
     defer wire.deinit();
     try offline.run(io, &wire);
     try std.testing.expectEqual(@as(usize, 0), wire.calls);
@@ -3790,16 +3781,15 @@ test "a Plan run beside the logs of the Spec run that published its specificatio
         const plan_resources = comptime @import("../../../src/test_fixtures/workflow_resources.zig").paths(@embedFile("../../../design/workflows/plan.workflow.yaml"));
         try std.testing.expectEqual(1 + plan_resources.len, installed);
 
-        const covered = @import("../../../src/domain/plan.zig").count(try @import("../../../src/domain/specification_markdown.zig").parse(a, specification));
+        const document = try @import("../../../src/domain/specification_markdown.zig").parse(a, specification);
+        const covered = @import("../../../src/domain/plan.zig").count(document);
         var plan_evidence = std.testing.tmpDir(.{});
         defer plan_evidence.cleanup();
         var plan_report: c.Report = .{ .started_at_utc = "2026-12-03T00:00:00Z", .status = .input_invalid };
         var keys: @import("../environment.zig").GenerationKeys = .initFill(null);
         keys.set(.anthropic, OfflineRun.credential);
         const store: @import("../evidence.zig").Store = .{ .io = io, .allocator = a, .run = plan_evidence.dir, .secrets = &.{OfflineRun.credential} };
-        // The project is the Spec run's, so its principle files are the ones the Plan run captures.
-        const principles = principleFiles(offline.captured.files);
-        var plan_wire: MessagesWire = .{ .text = try planAnswer(a, covered + principles) };
+        var plan_wire: MessagesWire = .{ .text = try planAnswer(a, @import("../../../src/domain/plan.zig").shape(document)) };
         defer plan_wire.deinit();
         const plan = try @import("../e2e/plan_run.zig").run(io, a, offline.project.dir, plan_choice, plan_project, keys, store, &plan_report, .{ .transport = plan_wire.port() });
         // The run found Spec's history and went on: it was not blocked by the log sink, and it published the plan.
@@ -3807,7 +3797,7 @@ test "a Plan run beside the logs of the Spec run that published its specificatio
         try std.testing.expectEqual(c.Status.generated, plan_report.status);
         try std.testing.expectEqual(c.PublicationCheck.passed, plan_report.publication_check);
         try std.testing.expectEqual(@as(usize, 1), plan_wire.calls);
-        try std.testing.expectEqual(covered + principles, std.mem.count(u8, (plan orelse return error.PlanNotPublished).bytes, "\n### "));
+        try std.testing.expectEqual(covered, std.mem.count(u8, (plan orelse return error.PlanNotPublished).bytes, "\n### "));
         // Each workflow's history is its own: Spec's stays whole beside Plan's, and Plan closed its own streams.
         const after_plan = try loggedRuns(io, a, offline.project.dir, "PLAN");
         try std.testing.expectEqual(@as(usize, 1), after_plan.started);

@@ -162,7 +162,8 @@ One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with seven in
      reads each `S` form through `clarification_form.read` (a closed form must also hold
      the template's question, reason, options and instruction regions and one non-empty answer
      region that ends the form); and requires at least one covered
-     record and at most 1,024. The result is `plan_inputs`: the parsed specification, its
+     record, at most 1,024 to design and at most 1,024 to verify (a list of the answer holds
+     at most one choice set). The result is `plan_inputs`: the parsed specification, its
      bytes, each closed form's question, options and answer
      (`clarification_form.answered`) and a digest of the specification and the closed forms. A
      result that is not ready carries one rejection, which is the stage's `blocked` outcome:
