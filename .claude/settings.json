@@ -51,7 +51,6 @@
       "Skill(live-e2e)",
       "Skill(live-e2e *)",
       "Bash(git restore*)",
-      "Bash(*scripts/e2e-plan.sh*)",
       "Bash(*scripts/e2e-call.sh*)",
       "Bash(*scripts/provider-compatibility.sh*)",
       "Bash(*scripts/baseline.sh*)",

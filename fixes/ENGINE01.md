@@ -203,7 +203,7 @@ received no call in either run, and why was not traced.
   It doesn't change with the size of the source.
 - The engine doesn't count, predict or narrow a request (ADR 0011:52-53, :132-133; design.md:216-217), so a
   workload that can't fit is found only after its tokens are spent.
-- 128 request-assignment counters per execution (22-repair.md:773-774), which Z_SPEC01:3771-3776 puts at
+- 128 request-assignment counters per execution (22-repair.md:773-774), which Z_SPEC01:3861-3865 puts at
   about 30 groups with source review and ten exact values.
 - Ingestion limits: 1 MiB a file, 8 MiB a corpus, 1,024 blocks a file (`reference_ingestion.zig:7-16`).
 - The provider's context window. Past it the call returns `context_limit` (ADR 0028:138). The largest
@@ -212,7 +212,7 @@ received no call in either run, and why was not traced.
 **Authority for the shape.**
 
 - One subject per review request: 12-model-boundary.md:388-390, and the user's standing rule "Never batch or
-  group source-review subjects" (SPEC01:537-538).
+  group source-review subjects" (SPEC02:692-693).
 - The whole source and the whole reference in a packet follow ADR 0013's default: "Complete evidence is
   retained when no deterministic rule proves a smaller scope" (:94-96). ADR 0016 adds that "Higher input token
   counts are acceptable; existing execution-budget enforcement remains" (:6-7) and that contexts "cannot filter
@@ -410,13 +410,13 @@ The practices are from Anthropic's guidance on
 
 | Practice | The engine today | What governs |
 | --- | --- | --- |
-| Send each call the evidence its decision needs | Extraction and reconciliation do. Every later call gets every source's full text, and review gets the whole reference; a conflict subject is told not to assess "unrelated generated fields or collections" and is still sent them | ADR 0013:94-96 allows a smaller scope only on a deterministic rule; SPEC01:525 bars truncating required evidence. **Decision** (§10 item 7) |
+| Send each call the evidence its decision needs | Extraction and reconciliation do. Every later call gets every source's full text, and review gets the whole reference; a conflict subject is told not to assess "unrelated generated fields or collections" and is still sent them | ADR 0013:94-96 allows a smaller scope only on a deterministic rule; SPEC02:680 bars truncating required evidence. **Decision** (§10 item 7) |
 | Ask each question once | One contradiction becomes 2 or 3 review subjects, one per conflict kind | ADR 0022:136-137. **Decision** (§10 item 3) |
 | Put the stable part first and cache it | Not used. The stable part is 89% of review characters, but the varying subject comes first in the payload | ADR 0028:116-117 and :181-183 put caching out of scope; cached tokens count in full, so the budget wouldn't move. Cost only (AGENTS.md "Model output, prompts and evidence") |
-| Several decisions over one context in one call | Not done | Ruled out for source review: SPEC01:537-538; 12-model-boundary.md:388-390 |
+| Several decisions over one context in one call | Not done | Ruled out for source review: SPEC02:692-693; 12-model-boundary.md:388-390 |
 | Reduce a large corpus in levels | Done for reconciliation (groups of 8, then summaries). Not for review or record generation | 16-reference-ingestion.md:265 |
-| Count before sending | Not done | Ruled out: ADR 0011:52-53, :132-133; design.md:216-217; SPEC01:524 |
-| A limit that tracks the work | One fixed total per project | ADR 0011; "no larger token budget: a budget failure is fixed at its cause, such as review cost" (SPEC01:523-525) |
+| Count before sending | Not done | Ruled out: ADR 0011:52-53, :132-133; design.md:216-217; SPEC02:679 |
+| A limit that tracks the work | One fixed total per project | ADR 0011; "no larger token budget: a budget failure is fixed at its cause, such as review cost" (SPEC02:678-680) |
 | Don't re-send fixed context with every call | The principle files ride every record-generation call, and every schema is sent twice | D17.1 (ADR 0015); 12-model-boundary.md:194-197. **Decision** (§10 item 4 reverted; item 6 dropped) |
 | Keep instructions, evidence and the question apart, with the question last | Instructions sit in up to eight places and the review payload opens with the question (§7) | F0100 §3.10 (support findings); ADRs 0016 and 0023. **Decision** (§10 item 5) |
 | Half-price asynchronous batches | Not used; each step needs the previous step's result | ADR 0028:181-183. Cost only |
@@ -485,7 +485,7 @@ status line so the references above still hold; its build and review record was 
 
 1. **Prompt-only mode is removed.** Built 25 November 2026 (Phase 1). Closed.
 2. **The defect class for review-cost work. Recommended, not decided:** completion of a clarification-expected run.
-   E7's measure is the conflict case's complete-publication rate (SPEC01:406-408), still zero; finding-type accuracy and
+   E7's measure is the conflict case's complete-publication rate (SPEC02:350-352), still zero; finding-type accuracy and
    the two development cases' accuracy counts are the guards. Item 9 used it. For any other review-path change it stays a
    recommendation, and while item 13 stands such a change has no live proof route (§11 finding 3).
 3. **Change A: one review subject for each conflicting claim group.** Built 25 November 2026 (Phase 2); ADR 0022
@@ -542,7 +542,7 @@ status line so the references above still hold; its build and review record was 
      "a deterministic rule proves a smaller scope", and no clause defines that rule. design.md:34-35,
      design.md:112 and 12-model-boundary.md:49 ask for the relevant evidence only. Neither side is quantified.
    - **Why a local reading is unsafe:** either reading changes every review, generation and scenario request,
-     and SPEC01:525 bars truncating required evidence.
+     and SPEC02:680 bars truncating required evidence.
    - **Smallest decision:** whether the claims the engine assigns to a call, with their validated citations,
      are that deterministic rule, so that a call for one group or one subject carries the source chunks and
      derived evidence those claims cite, and a feature-wide call keeps the whole reference
@@ -1120,6 +1120,10 @@ status line so the references above still hold; its build and review record was 
       loan-renewal (approved), then repeated runs of both development cases and the conflict case on one recorded source
       hash. ADR 0046's own evidence ("adding definitions didn't help", harm 1 in 40 replays for repair requests) is the
       reason it follows rather than leads.
+      **Deferred 3 December 2026** (user: "update documentation with recommendations for N7"): the ADR 0046 decision stands
+      and the build waits. Change 8 removed the stop it targets: none of the 15 first-leg launches on builds that carry
+      change 8 ended `blocked` on the mismatch, and none stopped on it after a correction (§13). The change would save a
+      correction, which is cost and no reason for a change (AGENTS.md). Build it when a launch stops on the mismatch again.
     - **Where the 27 runs ended** (tabulated on 27 November 2026 from the retained reports and model outputs): the token
       budget in a full first-pass review, 5 (before conflicts first); the token budget in a dependent pass, 1;
       `repair-source` on an overlapping false group, 8 (7 first legs and 1 second leg, all before A and T1); a second
@@ -1251,8 +1255,8 @@ status line so the references above still hold; its build and review record was 
 
 **Not proposed.**
 
-- A larger budget (SPEC01:523-525), batching review subjects (SPEC01:537-538), token ceilings or pre-call
-  counting (ADR 0011), and any model change (SPEC01:521).
+- A larger budget (SPEC02:678-680), batching review subjects (SPEC02:692-693), token ceilings or pre-call
+  counting (ADR 0011), and any model change (SPEC02:676).
 - Prompt caching, while it changes no accounted token and no output. If it is ever taken up, it needs an ADR
   0028 amendment and a payload whose shared members come before the subject.
 - Removing the length limits from the engine. They stay in the complete schema as the acceptance check.
@@ -1311,8 +1315,12 @@ replay and screen results); the live set that followed is under `evaluations/e2e
 fifth change, closing a form an applied answer dropped, was built the same day (§10 item 15, change 5), and a sixth, the
 harness answering the one open form that offers the key (change 6), and a seventh, answers to both overlapping forms
 applying together (change 7), and an eighth, the group/disposition agreement at admission (change 8, kept after its live
-set; item 10). Decided and not built: change 9, its presentation. The order that follows is change 9 behind its paired
-dispositions replays from that set's v23 captures (see change 8), then proposals 4 and 5 one at a time.
+set; item 10). Decided and not built: change 9, its presentation, which waits for its defect (change 9, **Deferred 3
+December 2026**). The order that follows is decided (3 December 2026, user: "update documentation with recommendations for
+N7"): proposal 4 first, the only change aimed at a stop the current build shows (§13, "Conflict case since change 8"); change
+9 and proposal 5 wait until a launch shows the stop each targets, a mismatch stop for change 9 and a kept open question for
+proposal 5 (no retained specification has an "Answered Questions" section). Proposal 4 needs `/preflight`, and its live proof
+on the conflict case needs the same ruling as A and T1 (item 13, "Proof route ruled"); that is not assumed.
 
 Any later phase follows SPEC01 §2: `/preflight`; offline tests at the owning boundary; `zig build verify`; one
 change set for each measured build, on a committed, unmodified build; each replay batch, launch and set approved
@@ -1367,3 +1375,18 @@ each run's evaluation stays under `evaluations/e2e/<run>/`.
   - Semantic benefit on the target criterion: not demonstrated. The `repair-source` stop on an overlapping group did not
     recur in the one launch that drew it. Evaluations: `evaluations/e2e/2026-11-27T08-49-21Z-*`, `08-53-01Z-*` and
     `08-58-09Z-*`. The proposal that follows from this set is §10 item 15.
+- **Conflict case since change 8** (3 December 2026; one-off reads of the retained reports and correction requests under
+  `zig-out/e2e-spec/`, so indicative and no keep decision). Builds that carry change 8: `7d3d60d9…` (28 November, from
+  `2026-11-28T06-38-22Z`), `f1d031e2…`, `47a3d4e2…` and `d243758f…`. Of 15 first-leg launches (the HTTP 401 at
+  `2026-11-28T06-36-39Z` excluded as in the change 8 set): 12 published, 1 second leg paused on a form (`06-45-05Z`, the
+  signal-subject shape of change 5, still one sample), 2 ended `invalid` at `repair-source` (`2026-11-28T21-15-32Z` and
+  `2026-11-29T22-55-48Z`), none `blocked`. In both `invalid` runs the review judged the false group `inconclusive`; before change
+  8, `2026-11-28T00-52-32Z` judged it `supported`. The mismatch stop of item 10 (`blocked` at `authorize-dispositions-repair`)
+  occurred in 3 of the 4 launches of 28 November before change 8 and in none of the 15.
+  - **Corrections.** 30 retained correction requests, counted by the diagnostic each names: 22 `disagreeing_items` (all at call
+    2, the retry of the first extraction call; the limit recorded under item 15, "Recorded limits, not proposed"), 6
+    `group_member_not_conflicting` (change 8's rule), 1 `duplicate_member` and 1 `string_length`. 29 are in conflict-case runs.
+  - **A corrected response.** In `2026-11-29T23-02-42Z` the dispositions answer held claim 1 `retained` beside the false group
+    `[1,5]` (call 4); the correction (call 5) made it consistent by relabelling claims 1 and 4 `conflicting` and keeping both
+    groups. It did not drop the group, the opposite of the risk change 8 recorded. The leg published, with claim 1 stated in
+    FR-003.

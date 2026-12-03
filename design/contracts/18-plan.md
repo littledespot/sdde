@@ -125,8 +125,8 @@ Before an LLM design call, actions perform a bounded project-file discovery and 
 - Each fact stores its value, value ID, evidence source, and gate policy; the registry itself
   receives an engine state ID, not a digest.
 - `PlanInputAuthorityState` persists that fact registry, baseline file registry, configured
-  research registry, exact specification/provenance/passive/reference bindings, and principle
-  selection before generation.
+  research registry, exact specification/provenance/passive/reference bindings, and the
+  captured principle registry before generation; every Plan model request carries its chunk text.
 - `PlanState` binds the input state and persists the successor sole file registry alongside
   `PlanIR`.
 - `PlanIR` stores only `touchedFileIds` and `proposedFileIds`, never duplicate `FileRecord`
@@ -149,7 +149,7 @@ Before an LLM design call, actions perform a bounded project-file discovery and 
 - This is value comparison, not hashing or fingerprinting.
 
 - Phase-0 “research” is grounded only in the supplied reference snapshot, repository facts,
-  compiled presets, selected raw project-principle spans, and evidence from version-pinned
+  compiled presets, every captured raw project-principle span, and evidence from version-pinned
   read-only registry adapters already configured and validated at bootstrap.
 - The default engine performs no open-web research and defines no ad hoc evidence-import
   channel.
@@ -365,9 +365,13 @@ Validators enforce:
 ### First slice
 
 [ADR 0049](../decisions/0049-plan-first-slice.md) amends §18.1 for the built Plan workflow. It
-takes `--feature` and nothing else. It reads the published `spec.md` and the Spec clarification
-forms, and gates on a `spec.md` that parses with every record identified and no open form. It
-reads no reference, no `reference-context.md` and no `clarifications.json` for any decision, and it
+runs only after Spec and takes `--feature` and nothing else. It reads the published `spec.md` and
+the Spec clarification forms. Before any model request it blocks unless `spec.md` is complete and
+parses with every record identified, and no Spec question is unanswered. Each covered record has
+one coverage entry, a design for a requirement or a behaviour and a verification for a scenario,
+where §18.6 gives a business rule or a visible state both. Each captured principle file has one
+row too, the first form of §18.3's principle-consideration unit, without its exact source
+citations. It reads no reference, no `reference-context.md` and no `clarifications.json` for any decision, and it
 compares `spec.md` with no stored specification. The stage gate of §18.1, the authority, edit and
 ledger clauses of §18.1 and §18.2, and the review and state clauses after them describe the full
 Plan and are not built.

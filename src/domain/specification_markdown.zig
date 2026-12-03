@@ -21,7 +21,7 @@ pub fn render(allocator: std.mem.Allocator, document: spec.CapturedDocument) Err
     try write(w, "\n\n");
     try line(w, scenarios);
     try line(w, story);
-    try scalar(w, document.primary_user_story, .block_start, .text);
+    try storyText(w, document.primary_user_story);
     try write(w, "\n\n");
     inline for (comptime std.meta.tags(spec.Kind)) |kind| {
         if (kind == .functional_requirement) try line(w, requirements);
@@ -110,6 +110,13 @@ pub fn recordBlock(w: *std.Io.Writer, record: spec.CapturedRecord) Error!void {
 /// from ending the heading.
 pub fn headingText(w: *std.Io.Writer, value: spec.Scalar) Error!void {
     try scalar(w, value, .inline_text, .heading);
+}
+
+/// The primary story as `spec.md` prints it under its heading: its literal runs escaped, its exact spans as inline code,
+/// and a first run that could open a heading or a list kept from doing so. A view that shows the story calls this, so its
+/// text can't differ from the specification's.
+pub fn storyText(w: *std.Io.Writer, value: spec.Scalar) Error!void {
+    try scalar(w, value, .block_start, .text);
 }
 
 /// Caller-owned arena retains the complete captured value on every path.

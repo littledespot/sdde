@@ -1,17 +1,20 @@
-"""Hook helper for the user's approval of a set of live Spec runs.
+"""Hook helper for the user's approval of a set of live Spec or Plan runs.
 
 record (UserPromptSubmit, and PostToolUse on Skill): the user's next message ends any
 earlier approval; a prompt the harness delivers itself (a finished background task, a
 subagent's report) is not the user's message and changes nothing. A typed
-`/live-e2e <case>... [--repeat <n>] [--no-evaluate]` line, or a live-e2e Skill call the
-user confirmed at its prompt, records the runs it names: each case's workflow.case.json
-path and how many runs of it remain. A case is a path, or a name equal to one directory
-name of exactly one case path, with or without that directory's `wf-NNN-` prefix. Any
-argument that doesn't parse, or a second `--repeat`, records nothing.
+`/live-e2e [--plan] <case>... [--repeat <n>] [--no-evaluate]` line, or a live-e2e Skill call the
+user confirmed at its prompt, records the runs it names: each case's case-file path and how
+many runs of it remain. Without `--plan` the cases are Spec cases (workflow.case.json); with
+it they are Plan cases (plan.case.json), and one call names one kind. A case is a path, or a
+name equal to one directory name of exactly one case path of that kind, with or without that
+directory's `wf-NNN-` prefix. Any argument that doesn't parse, or a second `--repeat`, records
+nothing.
 
-consume (from guard-bash.sh): exits 0 and counts one run only for exactly
-`./scripts/e2e-spec.sh --case <path>` from the repository root, with a run of that path
-remaining; otherwise exits 1, and the guard asks.
+consume (from guard-bash.sh): exits 0 and counts one run only for exactly the launcher of the
+case's kind, `./scripts/e2e-spec.sh --case <path>` for a Spec case or
+`./scripts/e2e-plan.sh --case <path>` for a Plan case, from the repository root, with a run of
+that path remaining; otherwise exits 1, and the guard asks.
 
 check (PreToolUse on Skill): denies a live-e2e Skill call whose arguments name no runs, and says
 which case forms are valid, so the user is never asked to confirm a call that would record no
@@ -28,10 +31,15 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 APPROVALS = os.path.join(ROOT, ".claude", "live-e2e-approvals")
-CASE_FILE = "workflow.case.json"
-LAUNCHER = "./scripts/e2e-spec.sh --case "
+SPEC_CASE = "workflow.case.json"
+PLAN_CASE = "plan.case.json"
+# A case file's name says which launcher runs it.
+LAUNCHERS = {
+    SPEC_CASE: "./scripts/e2e-spec.sh --case ",
+    PLAN_CASE: "./scripts/e2e-plan.sh --case ",
+}
 SESSION = re.compile(r"[A-Za-z0-9-]+")
-CASE_PATH = re.compile(r"test/e2e/[A-Za-z0-9_./-]+/workflow\.case\.json")
+CASE_PATH = re.compile(r"test/e2e/[A-Za-z0-9_./-]+/(?:" + "|".join(re.escape(n) for n in LAUNCHERS) + ")")
 COUNT = re.compile(r"[1-9][0-9]*")
 CASE_PREFIX = re.compile(r"wf-[0-9]+-")
 # The editor may add a one-line note naming the open file to the prompt; it is removed. A
@@ -61,11 +69,17 @@ def valid_case(path):
             and ".." not in path and os.path.isfile(os.path.join(ROOT, path)))
 
 
-def case_paths():
+def launcher_of(path):
+    """The launcher command prefix of a valid case path, by its case file's name."""
+    return LAUNCHERS[os.path.basename(path)]
+
+
+def case_paths(case_file):
+    """The paths of every case file of one kind under test/e2e."""
     found = []
     for directory, _, names in os.walk(os.path.join(ROOT, "test", "e2e")):
-        if CASE_FILE in names:
-            found.append(os.path.relpath(os.path.join(directory, CASE_FILE), ROOT))
+        if case_file in names:
+            found.append(os.path.relpath(os.path.join(directory, case_file), ROOT))
     return found
 
 
@@ -81,8 +95,8 @@ def names(path):
 
 def parse(arguments):
     """Return {case path: runs} for a /live-e2e argument string, or None."""
-    paths = case_paths()
     tokens = arguments.split()
+    paths = case_paths(PLAN_CASE if "--plan" in tokens else SPEC_CASE)
     repeat, cases, i = None, [], 0
     while i < len(tokens):
         token = tokens[i]
@@ -91,7 +105,7 @@ def parse(arguments):
                 return None
             repeat, i = int(tokens[i + 1]), i + 2
             continue
-        if token != "--no-evaluate":
+        if token not in ("--no-evaluate", "--plan"):
             name = token.removeprefix("./")
             named = [name] if name in paths else [path for path in paths if name in names(path)]
             if len(named) != 1 or not valid_case(named[0]):
@@ -168,10 +182,13 @@ def check(hook):
     reason = (
         "These /live-e2e arguments name no runs the approval hook can record, so confirming them "
         "would approve nothing and every launcher run would still prompt. Each case is one of the "
-        "workflow.case.json paths below, or a name equal to one directory name of exactly one of "
-        "them (with or without its wf-NNN- prefix), optionally with --repeat <n> and --no-evaluate. "
-        "Invoke the skill again with the case paths. Case paths: "
-        + ", ".join(sorted(case_paths())))
+        "case-file paths below, or a name equal to one directory name of exactly one of them "
+        "(with or without its wf-NNN- prefix), optionally with --repeat <n> and --no-evaluate. "
+        "A call names cases of one kind: Spec cases by default, Plan cases when --plan is given. "
+        "Invoke the skill again with the case paths. Spec case paths: "
+        + ", ".join(sorted(case_paths(SPEC_CASE)))
+        + ". Plan case paths: "
+        + ", ".join(sorted(case_paths(PLAN_CASE))) + ".")
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
@@ -181,11 +198,13 @@ def check(hook):
 def consume(hook, approval):
     command = (hook.get("tool_input") or {}).get("command")
     cwd = hook.get("cwd")
-    if (not isinstance(command, str) or not command.startswith(LAUNCHER)
-            or not isinstance(cwd, str) or os.path.realpath(cwd) != os.path.realpath(ROOT)):
+    if (not isinstance(command, str) or not isinstance(cwd, str)
+            or os.path.realpath(cwd) != os.path.realpath(ROOT)):
         return False
-    path = command[len(LAUNCHER):]
-    if not valid_case(path) or not os.path.isfile(approval):
+    path = next((command[len(launcher):] for launcher in LAUNCHERS.values()
+                 if command.startswith(launcher)), None)
+    if (path is None or not valid_case(path) or command != launcher_of(path) + path
+            or not os.path.isfile(approval)):
         return False
     with locked():
         return count(approval, path)

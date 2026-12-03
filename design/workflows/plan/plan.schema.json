@@ -17,17 +17,13 @@
         "number": {
           "$ref": "#/$defs/ordinal"
         },
-        "design": {
-          "$ref": "#/$defs/text"
-        },
-        "verification": {
+        "text": {
           "$ref": "#/$defs/text"
         }
       },
       "required": [
         "number",
-        "design",
-        "verification"
+        "text"
       ],
       "additionalProperties": false
     },

@@ -510,35 +510,44 @@ The actions of the first Plan workflow, after `prepare-plan-inputs`
 - **Owner:** [`src/actions/plan/build_plan_input.zig`](../../../src/actions/plan/build_plan_input.zig)
   (domain [`plan_request.zig`](../../../src/domain/plan_request.zig))
 - **Reads:** `plan_inputs`, `principle_registry` · **Writes:** `model_input_packet` · **Side effect:** `none`
-- **Does:** Build the plan's one request: the specification's title and story, each covered
-  record numbered from one in document order with its ID and text as the specification prints
-  it, each closed form's question, options and answer, and the project's principle files. The result definition is
-  restricted by an `exact_members` choice over the numbers, so one row for each number is the
-  only answer the response schema admits.
+- **Does:** Build the plan's one request: the specification's title value and story as `spec.md`
+  prints them, each covered record numbered from one in document order with its ID, its text as
+  the specification prints it and what it is written for (`design` for a requirement or a
+  behaviour, `verification` for a scenario, by the record's role), each closed form's question,
+  options and answer, and the text of each principle file the registry captured, numbered on from
+  the records in the registry's order, with no path. The result definition is restricted by an
+  `exact_members` choice over the numbers, so one row for each number is the only answer the
+  response schema admits.
 - **Rejects:** `plan_request.Error`.
 
 ## `AdmitPlanAction` (`admit-plan`)
 
 - **Owner:** [`src/actions/plan/admit_plan.zig`](../../../src/actions/plan/admit_plan.zig)
   (domain [`plan.zig`](../../../src/domain/plan.zig))
-- **Reads:** `plan_inputs`, `model_request_identity_ledger`, `prepared_model_request`,
-  `model_input_packet`, `model_payload_schema_result` · **Writes:** `plan_document` ·
-  **Side effect:** `none`
+- **Reads:** `plan_inputs`, `principle_registry`, `model_request_identity_ledger`,
+  `prepared_model_request`, `model_input_packet`, `model_payload_schema_result` · **Writes:**
+  `plan_document` · **Side effect:** `none`
 - **Does:** Read the admitted answer as a closed shape and require one row for each covered
-  record, each number once in any order, and written text in the approach and in every design
-  and verification. An answer that breaks one is the result `invalid`, never a repair or a retry
-  here: the binding ends the run `invalid` with `InvalidPlan` and nothing is published.
+  record and each captured principle file, each number once in any order, and written text in the approach and in every row. An
+  answer that breaks one is the result `invalid`, never a repair or a retry here: the binding
+  ends the run `invalid` with `InvalidPlan` and nothing is published.
 - **Rejects:** none; the result carries the rejection.
 
 ## `RenderPlanAction` (`render-plan`)
 
 - **Owner:** [`src/actions/plan/render_plan.zig`](../../../src/actions/plan/render_plan.zig)
-- **Reads:** `plan_inputs`, `plan_document` · **Writes:** `rendered_plan` · **Side effect:** `none`
-- **Does:** Render `plan.md`: the title, the approach and, for each covered record, a `### ID`
-  heading, the record exactly as `specification_markdown.recordBlock` prints it, then its design
-  and verification. The model's text is escaped one paragraph per line. Identical input renders
-  identical bytes.
-- **Rejects:** `InvalidPlan` for rows that don't match the covered records or a blank approach.
+- **Reads:** `plan_inputs`, `principle_registry`, `plan_document` · **Writes:** `rendered_plan` ·
+  **Side effect:** `none`
+- **Does:** Render `plan.md`: the title, the approach, a `## Design` section, a `## Verification`
+  section and a `## Principles` section. Each covered record appears once, in the section of what
+  it is written for, with a `### ID` heading, the record exactly as
+  `specification_markdown.recordBlock` prints it, then the text written for it, in document
+  order. Each principle file appears once, in the registry's order, with its path under the
+  principles root in inline code as the `###` heading, then the text written for it; the file's own text isn't printed. A section
+  nothing belongs to is not written. The model's text is escaped one paragraph per line. Identical
+  input renders identical bytes.
+- **Rejects:** `InvalidPlan` for rows that don't match the covered records and principle files,
+  or a blank approach.
 
 ## `PreparePlanOutputAction` (`prepare-plan-output`)
 

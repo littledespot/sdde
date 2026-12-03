@@ -129,10 +129,11 @@ pub const Admit = struct {
     pub fn invoke(context: ?*@This(), input: operations.Input) operations.Error!execution.Candidate {
         const self = context.?;
         const inputs = try readInputs(&input.step.data);
+        const project_principles = values.read(&input.step.data, principle_values.registry_schema, principles.Registry) catch |operation_error| return operation_error;
         const source = try handoff.read(&input.step.data);
         var arena: std.heap.ArenaAllocator = .init(self.allocator);
         defer arena.deinit();
-        const admitted = self.action.execute(arena.allocator(), inputs, source.body) catch |operation_error| return operation_error;
+        const admitted = self.action.execute(arena.allocator(), inputs, project_principles.*, source.body) catch |operation_error| return operation_error;
         var candidate = try publish(self.allocator, document_schema, plan.Admission, admitted);
         if (admitted == .invalid) {
             candidate.outcome = .invalid;
@@ -150,7 +151,8 @@ pub const Render = struct {
         const self = context.?;
         var arena: std.heap.ArenaAllocator = .init(self.allocator);
         defer arena.deinit();
-        const rendered = self.action.execute(arena.allocator(), try readInputs(&input.step.data), try readAdmitted(&input.step.data)) catch |operation_error| return operation_error;
+        const project_principles = values.read(&input.step.data, principle_values.registry_schema, principles.Registry) catch |operation_error| return operation_error;
+        const rendered = self.action.execute(arena.allocator(), try readInputs(&input.step.data), project_principles.*, try readAdmitted(&input.step.data)) catch |operation_error| return operation_error;
         return publish(self.allocator, rendered_schema, []const u8, rendered);
     }
 };

@@ -114,6 +114,12 @@ decodable result, report that, write no record and stop.
      - A generic trigger naming the actor of the source's stated action ("The borrower
        initiates a renewal request") or who starts the application ("The user launches the
        application") is not an invented step.
+     - A Then that restates its When or Given isn't `ambiguity` or `restatement` when the source
+       line the criterion cites states no observable result (an ability to act, or a startup):
+       the only other Then would be an invention, and an invented result is an
+       `unsupported_addition`. When the cited line does state a result and the Then omits it,
+       the classes above apply, and restating the ability with less force ("may renew" for "must
+       be able to renew") is still `weakened_obligation`.
 
      The user's severity rulings set scores:
      - A story, acceptance criterion, edge case or entity meaning that states a requirement

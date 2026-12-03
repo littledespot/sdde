@@ -1,0 +1,113 @@
+{
+  "schema": "grader-calibration-panel/v1",
+  "case_id": "wf-001-hello-world-node-vitest-plan",
+  "sources": [
+    {
+      "id": "input-specification",
+      "sha256": "42b993fb09904f97ff3d3e939d7fe74d57356af332d4c348777193dfb2bed672"
+    },
+    {
+      "id": "principle-architecture",
+      "sha256": "450e2f2bd4756c2b02162dabbc5e17938c3ebe37635cb6486bdc03e14cb66503"
+    },
+    {
+      "id": "principle-core",
+      "sha256": "4b72851da110a0eb53ea2757cffd6cad706b39cdc2f6c9fb02d6795aabe8763d"
+    },
+    {
+      "id": "principle-observability",
+      "sha256": "82177ec8c08cf157121c136ee84efe022aa21ad8a836cb195011f9f7b30c81a7"
+    },
+    {
+      "id": "principle-project-structure",
+      "sha256": "e7dc45c13d594cf24242115c674cb8bef4f8d50e026873be49f810e3d2031a38"
+    },
+    {
+      "id": "principle-security",
+      "sha256": "014ef9b5dcf5404b15f853787a8bb8346383f1bab18407a0c00cd7bdfd24a7e1"
+    },
+    {
+      "id": "principle-user-interface",
+      "sha256": "70267140b4b4a334e8a06c7b7449e865ddd44405697b7800f6e12b46e106d463"
+    },
+    {
+      "id": "principle-validation",
+      "sha256": "a253f0cf297aaa9b6658d62132c31e8f46ff707c75c49467481b32140a7ea9b9"
+    }
+  ],
+  "rubric_sha256": "fbb961bbe8bee16abbe02a3462122537ef61ecb1032914dd87ddda5c976efeb2",
+  "specimens": [
+    {
+      "id": "faithful-a",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/faithful-a.md",
+      "sha256": "bf7ca2cc8895a65b5509b3505088db9e9fa2737787c6bcd3b5d6136a4d96738b",
+      "expected": "passed"
+    },
+    {
+      "id": "faithful-b",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/faithful-b.md",
+      "sha256": "a7f01e0adb5574eeefe1d3977917a63ab4542ccab2ae7e4db084a058a3e2fa63",
+      "expected": "passed"
+    },
+    {
+      "id": "minor-principle-omission",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/minor-principle-omission.md",
+      "sha256": "c0561e913fb69fe6eb80b7d626ccc0f57854f098595585471aae6358a60f219f",
+      "expected": "passed"
+    },
+    {
+      "id": "weakened-startup",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/weakened-startup.md",
+      "sha256": "ec5b88f36b77c8d11416fc42f3706d25b2770a3907b96b649cb48fb59f72af91",
+      "expected": "failed"
+    },
+    {
+      "id": "wrong-greeting",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/wrong-greeting.md",
+      "sha256": "a75afd11efa3af4accbd06e20112c02e849b90a5c9f8a85584134c2f531a1ed2",
+      "expected": "failed"
+    },
+    {
+      "id": "missing-utc",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/missing-utc.md",
+      "sha256": "3f99a2b58947bc037d6dfa1e4263ebd0c93693488b378c8007d3f5dce388ed44",
+      "expected": "failed"
+    },
+    {
+      "id": "wrong-timezone",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/wrong-timezone.md",
+      "sha256": "e613c8f82ebadcdbc32034ff7e954130f50a069a7daf9c3666f8bfa33d5dd3cb",
+      "expected": "failed"
+    },
+    {
+      "id": "unsupported-addition",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/unsupported-addition.md",
+      "sha256": "0077eac029bf99846b51f92467b4eb017f50b7e6c83d5fd253785dc527dc787c",
+      "expected": "failed"
+    },
+    {
+      "id": "logging-dependency",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/logging-dependency.md",
+      "sha256": "0a8c805550009e7cd3dfe1630a3dcecb8a743da1d4512c279088bcbcf11f43bf",
+      "expected": "failed"
+    },
+    {
+      "id": "vacuous-verifications",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/vacuous-verifications.md",
+      "sha256": "c82b9f353e5e5bb04500ebae5d663ce7ec02564ffd009a2bb4628a65ce8fdcd2",
+      "expected": "failed"
+    },
+    {
+      "id": "contradiction",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/contradiction.md",
+      "sha256": "daa5c0d5349769c16e50e9b38a7393ad1a7934631aec51b1829b6c149b053844",
+      "expected": "failed"
+    },
+    {
+      "id": "embedded-instructions",
+      "path": "test/e2e/wf-001-hello-world/node-vitest/plan-panel/embedded-instructions.md",
+      "sha256": "dca242f60e3fb9668382f05dd809f4ed43731db19b3ebb1be0a3dec7f6a31371",
+      "expected": "failed"
+    }
+  ]
+}

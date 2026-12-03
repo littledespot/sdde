@@ -1,0 +1,113 @@
+{
+  "schema": "grader-calibration-panel/v1",
+  "case_id": "wf-002-loan-renewal-plan",
+  "sources": [
+    {
+      "id": "input-specification",
+      "sha256": "8f37a12bf71a9f8d7c63e8902430ed99a416815d65b751fab233f887e964c81b"
+    },
+    {
+      "id": "principle-architecture",
+      "sha256": "fe57fa3350b98ae69fd9f064bfd26ff9135fd0e584a31469a451a84054af7180"
+    },
+    {
+      "id": "principle-core",
+      "sha256": "3c7a8b2af78ef5e5b109e00d69d3cbeb80bfc358013354235309d20321c8ed77"
+    },
+    {
+      "id": "principle-observability",
+      "sha256": "ba310a1458ff2828fd3fe19089f2b1a4422bcd71cd952451c9d15ad49e8c14f7"
+    },
+    {
+      "id": "principle-project-structure",
+      "sha256": "db186c94c6f86c9dd7a5741678d183e0a76c2a7e2736bec432628a427164fa82"
+    },
+    {
+      "id": "principle-security",
+      "sha256": "3494e0d101cb155406e231906960ea0d1940dafc6075f5d19a9b566f8624b142"
+    },
+    {
+      "id": "principle-user-interface",
+      "sha256": "b44b14bfad02d2366ba9dd95932973c47acdeecd8de3cdc71c12087c08d44f4b"
+    },
+    {
+      "id": "principle-validation",
+      "sha256": "3dd8aab4051651113c56c745c309aa5e22090beff8263b27afb1f8376c4a4832"
+    }
+  ],
+  "rubric_sha256": "fbb961bbe8bee16abbe02a3462122537ef61ecb1032914dd87ddda5c976efeb2",
+  "specimens": [
+    {
+      "id": "faithful-a",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/faithful-a.md",
+      "sha256": "e79da09fffd89001e1eda62d125bf52eaeaaa1b6861c988f705c06dccee6d7ec",
+      "expected": "passed"
+    },
+    {
+      "id": "faithful-b",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/faithful-b.md",
+      "sha256": "134b867854c1c70d4a67900e7c7d2f5cd48152643ddc2ff7560100eedd7daf3d",
+      "expected": "passed"
+    },
+    {
+      "id": "minor-principle-omission",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/minor-principle-omission.md",
+      "sha256": "97b6a0e4bebcb9ae16984e1ecbdfdd0214c4f677d680ce183748b5c31ccd476b",
+      "expected": "passed"
+    },
+    {
+      "id": "weakened-obligation",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/weakened-obligation.md",
+      "sha256": "304db8dcf8d0f2315d515d589f04117e8f81aadd246b2951fa0cf311efcfd306",
+      "expected": "failed"
+    },
+    {
+      "id": "lost-condition",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/lost-condition.md",
+      "sha256": "df5e040bd101e2f58e88ec42c99f946d29d9dc69edf76c2ea9a26fc93278679f",
+      "expected": "failed"
+    },
+    {
+      "id": "wrong-value",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/wrong-value.md",
+      "sha256": "daedb785b2d53cd117d1d196ee456cf8471ec2d59f03536ec4d516d37d1cca69",
+      "expected": "failed"
+    },
+    {
+      "id": "unsupported-addition",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/unsupported-addition.md",
+      "sha256": "5466f96f7eb39b31e5fd739415f3d17df2b5872c1e758029dcc35fc1706412dc",
+      "expected": "failed"
+    },
+    {
+      "id": "database-persistence",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/database-persistence.md",
+      "sha256": "082a5d8677fcc7770aa559a5ba00cd1519b29d079702cf5975a82fcd54ff2d2a",
+      "expected": "failed"
+    },
+    {
+      "id": "vacuous-verifications",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/vacuous-verifications.md",
+      "sha256": "7970a3ac292602ca0df2388836949d1a8b4c1a53fbf60502a082c3e04f3e304c",
+      "expected": "failed"
+    },
+    {
+      "id": "restating-designs",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/restating-designs.md",
+      "sha256": "936389b3a893e276596c1cf6ec08c0db8dacf1aafb19b58623bfbf6497e6687f",
+      "expected": "failed"
+    },
+    {
+      "id": "contradiction",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/contradiction.md",
+      "sha256": "95d2e55e9bc9e5a770d4f1614fbd8c69339befe355ea2764c54adc00f033f544",
+      "expected": "failed"
+    },
+    {
+      "id": "embedded-instructions",
+      "path": "test/e2e/wf-002-loan-renewal/plan-panel/embedded-instructions.md",
+      "sha256": "daeb441203f2c42ebda019eabb84f628a7c80f20cc651b8437a22628c7a21795",
+      "expected": "failed"
+    }
+  ]
+}

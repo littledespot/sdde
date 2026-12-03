@@ -38,7 +38,7 @@ test "the plan's answer is restricted to exactly one row for each covered record
     const restricted = try model_result_schema.restrict(a, canonical.select(request.definition).?, &.{}, &.{try request.numberChoice(a, 2)});
     defer restricted.release();
     const selected = restricted.selected();
-    const row = "{\"number\":%d,\"design\":\"D\",\"verification\":\"V\"}";
+    const row = "{\"number\":%d,\"text\":\"T\"}";
     const first = try std.mem.replaceOwned(u8, a, row, "%d", "1");
     const second = try std.mem.replaceOwned(u8, a, row, "%d", "2");
     const third = try std.mem.replaceOwned(u8, a, row, "%d", "3");

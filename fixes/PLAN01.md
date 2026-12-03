@@ -3,12 +3,16 @@
 The Plan workflow's intent, a feasibility assessment of building it on the current engine, the
 decisions it needs and the phases that would deliver it ([convention](README.md)).
 [ADR 0034](../design/decisions/0034-spec-quality-gate.md) "What waits" governs when Plan work
-starts; [SPEC01](SPEC01.md) §1 records the gate's status. This record is research: it amends no
+starts; [SPEC02](SPEC02.md) §1 records the gate's status. This record is research: it amends no
 contract, and no **Recommended** item below is a decision, except PD3, PD4 and PD5, which the
 user decided on 29 November 2026, and PD17's input, decided on 30 November 2026 (each below).
 [ADR 0049](../design/decisions/0049-plan-first-slice.md), accepted 2 December 2026, records the
-decisions of the first slice the user had built ahead of the phases (§9); every other
-recommendation stays undecided until the Plan ADR (§9 Phase 0) records it.
+decisions of the first slice the user had built ahead of the phases (§9), and the user's
+decisions of 3 December 2026: that Plan always runs after Spec and that its gate is a preflight
+(Decision 2), the row split by the record's role and the printed title and story (Decision 3;
+PD18), and PD8, a row for each principle file and every principle chunk in every Plan request
+(Decisions 3, 4 and 7). Every other recommendation stays undecided until the Plan ADR (§9 Phase
+0) records it.
 
 ## 1. Intent
 
@@ -65,10 +69,11 @@ path end to end, offline and live, with no change to Spec's model input.
   existing files the model sees.
 - **The slice and its first live set exposed gaps no decision covered (§5).** An obligation
   that two records state is designed twice, and the model never sees the records a plan
-  doesn't cover (PD18, PD4). A principle that no record states has no place in
+  doesn't cover (PD18, PD4). A principle that no record states had no place in
   the plan (PD8). Text the user edits reaches the model outside §26's untrusted-data rule
   (PD20). No clause says which repository facts the later gates compare (PD12). Nothing on
-  disk says which `spec.md` a plan was made from (PD6).
+  disk says which `spec.md` a plan was made from (PD6). PD18's structure for the duplicated
+  obligation and PD8's for the principles are decided (ADR 0049 Decisions 3 and 4).
 - **Much of the plan could be computed (§6, recommended).** Repository facts, IDs, paths, the
   rows of coverage and quickstart, `data-model.md` applicability and every restated requirement
   could be engine-built, leaving the model the design choices, their rationale and the
@@ -82,11 +87,12 @@ path end to end, offline and live, with no change to Spec's model input.
   Plan has no reference side, but needs discovery, file and path policy and its renderers, which
   Spec never had. §4 gives what one new operation costs in shared code. No estimate beyond that
   is made.
-- **Plan output can be judged, but not yet told apart (§8).** A Plan case, rubric, report and
-  adjudication exist, and every judged run of the first live set passed. One plan scored twice
-  got 85.71% and then 92.86%, under two versions of the skill, which is more than the spread
-  between the other runs; how far a score repeats under one version is unmeasured. Neither
-  development case has a project for Plan to plan against.
+- **Plan output can be judged, and the judge's verdicts repeat, but its aggregate score doesn't
+  (§8).** A Plan case, rubric, report and adjudication exist, and every judged run of the first
+  live set passed. On the two calibration panels the judge failed every plan with a planted
+  defect and its verdict never changed between two scorings, while one plan's aggregate moved by
+  up to 10.71 points. A set is read by its criterion minimums and defect list, not its
+  aggregate. Neither development case has a project for Plan to plan against.
 - **It can be delivered in phases that are each proven offline (§9, recommended).** Phases 1
   to 5 make no model call, Phases 6 to 8 use a scripted transport, and Phase 9 is the live set
   on the full path. The slice has had a live set of its own (§9 "First live set").
@@ -130,7 +136,7 @@ what the first slice built (§9; ADR 0049).
 | Authentication of Plan's actors | ADR 0025 Decision 4; 18-plan.md:63; 13-05:578-586 | The chain and registry exist for Spec answers (§3); ADR 0025 leaves Plan- and Tasks-stage clarifications to be decided when those workflows are built (0025:341-342), and the edit lease and review binding are proposed; PD3 |
 | Review, approval and review-decision records | §14.5, §24.5; 13-05:578-586 | No approval type or state |
 | Multi-stage workflow state | §24.1; 13-02:173-189 | Spec keeps no workflow state; `clarifications.json` is its one state file |
-| Plan entry gate | §14.2, §18.1 | **Built for the slice** (`src/domain/plan_inputs.zig`, `gate`; ADR 0049 Decision 2): it reads `spec.md` and the `S` forms, and drops §18.1's reference recapture and its route back to Specify (18-plan.md:261-263, :268; 24-workflow-state.md:163). It checks no predecessor state, approval or principle registry, since none is stored for it to read. No Plan test feeds it a paused Spec run's incomplete `spec.md` (no Plan test file names one), which ADR 0049 derived choice 4 says ends `blocked` |
+| Plan entry gate | §14.2, §18.1 | **Built for the slice** (`src/domain/plan_inputs.zig`, `gate`; ADR 0049 Decision 2): it reads `spec.md` and the `S` forms, and drops §18.1's reference recapture and its route back to Specify (18-plan.md:261-263, :268; 24-workflow-state.md:163). It checks no predecessor state, approval or principle registry, since none is stored for it to read. It is the definition's first step (`design/workflows/plan.workflow.yaml:7`), so it blocks before any model request, as the user decided it must (ADR 0049 Decision 2). It refuses the incomplete `spec.md` a paused Spec run publishes only because the codec rejects the view's status line (ADR 0049 derived choice 7), and a test feeds it that view from the real renderer (`src/plan_inputs_stage_test.zig`) |
 | Plan artifacts and their renderers | §18.5, §23 | **`plan.md` only is built** (`src/domain/plan.zig`, `render`; target `plan` in `src/domain/workflow_output.zig:6`). `research.md`, `quickstart.md`, `data-model.md` and `contracts/` have no renderer or target |
 | Research evidence and dependency registries | §18.2 (18-plan.md:151-160); dependencies, 12-model-boundary.md:176-180 | No configuration member (09-configuration.md:76-82) |
 | AST parsing and import resolution | §10.5; 18-plan.md:90 | Parser and tree-sitter libraries are a deferred choice (design.md §32), and a production dependency needs an accepted ADR (AGENTS.md "Zig implementation expectations"); PD7, PD19 |
@@ -145,7 +151,7 @@ column says what is still closed:
 | Data keys | `src/domain/pipeline.zig:4`; one closed enum by decision (SPEC01 §8, C20) | **Extended:** the slice's four keys (`pipeline.zig:112-115`). Each later unit adds its own |
 | Native operations with their ports, bindings and data schemas | `src/composition/native_workflow_operations.zig:63-187`, `:197`, `:372-390`, `:392`; `Runtime`'s wiring in `src/composition/root.zig` | **Extended:** the slice's six operations (`:181-186`). A field and an initializer for each later operation, its ports and its schemas: about 8 production files for one operation with one new key (SPEC01 §10.3 C22) |
 | Operation errors | `src/domain/operation_error.zig:60` | **Extended:** the slice's three error sets (`:72-74`) |
-| Validation diagnostics and repair observations | `src/domain/candidate_validation_diagnostic.zig:9-17`; readers `src/application/candidate_validation_diagnostics.zig`, `src/application/candidate_repair_observations.zig` | **Still closed:** no Plan variant or probe. `admit-plan` reports every rejection as one cause, `InvalidPlan` (`src/application/plan_workflow.zig:137-139`), so its rejection likely reaches the log with no rule code (read, not run: `src/application/workflow_pipeline_runner.zig:856-862` emits a code only for a variant it can read). A variant and a probe for each validator |
+| Validation diagnostics and repair observations | `src/domain/candidate_validation_diagnostic.zig:9-17`; readers `src/application/candidate_validation_diagnostics.zig`, `src/application/candidate_repair_observations.zig` | **Still closed:** no Plan variant or probe. `admit-plan` reports every rejection as one cause, `InvalidPlan` (`src/application/plan_workflow.zig:138-140`), so its rejection likely reaches the log with no rule code (read, not run: `src/application/workflow_pipeline_runner.zig:856-862` emits a code only for a variant it can read). A variant and a probe for each validator |
 | Outcome association | `src/domain/workflow_outcome_association.zig`; `src/application/workflow_outcome_binding.zig` | **Still closed:** readers for its units' routes, and publication permission, which only a clarification subject has |
 | Text fields at the model boundary | The 32-tag `text_field_policy.Field` (SPEC01 §10.3 C23) | **Not built for the slice:** its three text fields are bounded strings under no field policy (ADR 0049 derived choice 5). One enum per owner comes with Plan's first policy-bound text field (C23, deferred 21 November 2026) |
 | Packet guidance | One closed `packet-guidance/v7` whose keys are native enums (ADR 0016:114-122) | **Still closed:** its keys. The slice's request carries none |
@@ -155,7 +161,7 @@ column says what is still closed:
 | Policy profiles and capabilities | `core.specification-output@1` and `core.plan-output@1` permit `feature-output-write` (`native_workflow_operations.zig:395`, `:403`); a capability derives from a port type through one closed table (`src/application/workflow_operation_binding.zig:87-127`) | **Extended:** the Plan profile. **Still missing:** a project-read capability |
 | Clarification progress | Reports `needs_user` for an open record of any stage (`clarification_refresh.zig:54-61`). Spec routes that to its pending publication (`design/workflows/spec.workflow.yaml:865-867`), which collects only open `S` records and rejects an empty set (`src/domain/incomplete_specification.zig:26`, `:46`). So with an open `PNN` and no open `S`, a Spec rerun ends `failed` (`spec.workflow.yaml:980-982`), although only an open `S` stops Spec completing (`specification_state.zig:117-124`) and a reference change returns through Specify (18-plan.md:268) | Progress scoped by stage, built with `PNN` forms (PD5) |
 | Clarification acceptance | Authenticates and accepts every closed or cancelled submitted form, whatever its stage (`clarification_acceptance.zig:11-21`, `:24-29`), where ADR 0025 covers Specify only (0025:341-342), and an accepted `cancel` of any record ends the run (`:35-40`). No `P` form exists yet, so no run has shown it. Scoping acceptance by stage strands an unaccepted form (PD3) | ADR 0025 extended to every stage's forms, and `cancel` scoped by stage, before any `PNN` form ships (PD3) |
-| Feature log retention | A run validates and prunes the feature's prior-run segments by the identity recorded in them, and invalid history blocks it (ADR 0026:25-59, :80-92; 26-security.md:246-253). Every run so far found only its own workflow's: the offline and live Plan runs start from a stored `spec.md` and forms, with no Spec logs beside them | **Still unexercised:** a Plan run beside Spec's logs, and a Spec rerun beside Plan's (§9 Phases 1 and 5). Two runs at once on one feature are unsupported: a run treats a prior run's active log tail as crashed and closes it under that run's stream lock, or blocks (ADR 0026:117-121, :193). With two workflows on one directory that rule now also meets a Spec rerun during a Plan run, which is unexercised; for the outputs, such a rerun is caught only by the writer's recheck of `spec.md` and the forms, which isn't atomic with the replace (ADR 0049 Decision 5) |
+| Feature log retention | A run validates and prunes the feature's prior-run segments by the identity recorded in them, and invalid history blocks it (ADR 0026:25-59, :80-92; 26-security.md:246-253). The live Plan runs started from a stored `spec.md` and forms, with no Spec logs beside them | **Exercised offline on 3 December 2026:** a Plan run beside the logs of the Spec run that published its specification publishes, and a Spec rerun beside Plan's logs publishes (`test/harness/integration/tests.zig`). Plan always runs after Spec (ADR 0049 Decision 2), so the first is every real Plan run. The live set has not shown it. **Still unexercised:** two runs at once on one feature are unsupported: a run treats a prior run's active log tail as crashed and closes it under that run's stream lock, or blocks (ADR 0026:117-121, :193). With two workflows on one directory that rule now also meets a Spec rerun during a Plan run, which is unexercised; for the outputs, such a rerun is caught only by the writer's recheck of `spec.md` and the forms, which isn't atomic with the replace (ADR 0049 Decision 5) |
 | Reserved names | `core.safety@1` reserves Spec's two artifact names (`toolchain_policy_registry.zig:13-14`) | **Still missing:** `plan.md` and each later Plan artifact name |
 | Architecture rules | In `src/architecture_test.zig`: stage-module prefixes and their recorded importers (`spec_stage_prefixes`, `generic_importers_of_spec_stages`); the child-bindings list (`child_bindings_files`); a test for each stage action ("the prepare-inputs stage action obeys ADR 0031's stage rules" and its siblings); the toolchain's two readers ("the valid toolchain has one producer and is required only by the two stages that read the toolchain") | **Extended:** the Plan stage's rule ("the prepare-plan-inputs stage action obeys ADR 0031's stage rules"), the shared steps' importers and the two principle-carrying request builders. **Still missing:** Plan's module prefixes in the stage-prefix list (`architecture_test.zig:579`), so no rule records which generic module imports a Plan stage module, as `operation_error.zig` now does; a third toolchain reader (PD7) |
 | E2E harness and live-step lists | §8 | §8 |
@@ -238,12 +244,15 @@ column says what is still closed:
     - **Engine-derived lines are display.** A record's source, related-statement and scenario
       lines (23-rendering.md:153-186) are read and kept with the record, never checked against
       a source, because Plan reads no trace.
-    - **Spec completion, from `spec.md`.** A completed `spec.md` is published only with no open
-      `S` record (`specification_state.zig:117-124`). The incomplete one has its own renderer
-      (`src/domain/incomplete_specification_markdown.zig`), states its status and assigns no
+    - **Spec completion, from `spec.md`.** Decided 3 December 2026 (ADR 0049 Decision 2): an
+      incomplete specification or an unanswered Spec question stops Plan before any model
+      request. A completed `spec.md` is published only with no open `S` record
+      (`specification_state.zig:117-124`). The incomplete one has its own renderer
+      (`src/domain/incomplete_specification_markdown.zig:27`), states its status and assigns no
       final requirement IDs (ADR 0017:31-35), and the codec rejects a status line under the
-      title (`src/specification_contract_test.zig:400-404`), so it likely fails the parse;
-      Phase 1's proof shows it.
+      title (`src/specification_contract_test.zig:400-404`). So the gate refuses it through the
+      codec, not a check of its own, and a test feeds the gate that view from the real renderer
+      (`src/plan_inputs_stage_test.zig`).
     - **Clarification forms, read as text.** Plan reads each `clarify/SNN.md` and blocks on one
       whose requested status is `open`, a deferral included. A closed or cancelled form passes,
       and a closed form's question and answer go to Plan's model requests as context beside
@@ -279,11 +288,11 @@ column says what is still closed:
       so `principles/toolchain.yaml` reaches no Plan request, and nothing reads the project's
       source code (`design/workflows/plan.workflow.yaml`; Phases 2 and 3).
     - Not every record reaches the model. The request offers the covered records, the title
-      and the story (`src/domain/plan_request.zig:44-63`), so assumptions, non-goals and
+      and the story (`src/domain/plan_request.zig:50-74`), so assumptions, non-goals and
       entities are never shown, and a plan can contradict one unseen. No decision says whether
       the records a plan doesn't cover are context for it (PD18).
-    - The story and title reach the model as parsed values, without the inline-code marks a
-      record's printed text keeps (`plan_request.zig:60`); PD18 holds the finding.
+    - The story and title reach the model as `spec.md` prints them, as each record does
+      (PD18).
     - Staleness isn't built (PD6).
   - Amends 18-plan.md:15-18, :22, :23, :28, :52-79, :261-263 and :268, 23-rendering.md:195-199
     for Plan, 24-workflow-state.md:137 and :164, and 13-05:480-483. The reparse at the plan
@@ -377,7 +386,8 @@ column says what is still closed:
     - **In the slice** nothing on disk says which `spec.md` a `plan.md` was made from. The gate
       computes a digest of the specification and its closed forms
       (`src/domain/plan_inputs.zig:93`), which owns the model request and is written nowhere;
-      `plan.md` is rendered from the document and the answer alone (`src/domain/plan.zig:77`).
+      `plan.md` is rendered from the document, the principle paths and the answer alone
+      (`src/domain/plan.zig:103`).
       Until this state exists, a change to a covered record is found only by reading each
       printed record against `spec.md`, and a change to the story, an assumption, a non-goal
       or an entity, none of which `plan.md` prints, isn't found at all.
@@ -519,8 +529,8 @@ column says what is still closed:
 **Settle during Plan design.**
 
 - **PD8. Principles.**
-  - 18-plan.md:128-129 says "principle selection" and :152 "selected".
-  - ADR 0015:29 says any filter needs its own decision, and 09-configuration.md:344-345
+  - 18-plan.md:128-129 said "principle selection" and :152 "selected".
+  - ADR 0015:30 says any filter needs its own decision, and 09-configuration.md:343-344
     sends every chunk, untruncated.
   - The case principles are 28,067 and 29,399 bytes (each case's `principles/*.md`;
     hello-world's sit under `node-vitest/`). In ENGINE01's set they are an estimated 9,700 to
@@ -537,18 +547,56 @@ column says what is still closed:
     hello-world and 11,806 on loan-renewal in every run, and a whole run is 11,895 to 12,067
     and 13,190 to 13,218 tokens. At that size the 125,000 budget holds ten such requests on
     hello-world and nine on loan-renewal. How much of the input is principles is not measured.
-  - **A principle no record states has no place in the plan.** `plan.md` has an approach and
-    one section for each covered record, so an obligation that only the principles state has
-    no row to be designed or verified in. Four of the six judged runs filed a
+  - **A principle no record states had no place in the plan.** In the first live set, `plan.md`
+    had an approach and one entry for each covered record, so an obligation that only the
+    principles state had no entry to be designed or verified in. Four of the six judged runs filed a
     `principle_breach` for the same one, the principles' single error report on an unexpected
-    failure, which those plans didn't state (§9 "First live set"). §6 gives principle consideration
-    a unit of its own, which the slice doesn't have, and no decision says where a plan
-    addresses a principle that governs the feature and matches no record.
-  - **Recommended:** every chunk, to every Plan model request. That holds only while the
-    request count stays well under that bound, so it is settled with PD18's split. The
-    measured sets report the tokens, and a narrower per-step binding is decided only on a
-    measured set. Where a plan states its principle consideration is settled with PD18's
-    split too. Amends the "selection" wording of 18-plan.md:128-129 and :152.
+    failure (`observability.md`, "Unexpected failure"), which those plans didn't state, and
+    three of them ruled out logging where the principle bars only routine logs. A fifth plan
+    omitted it with no filing (`5fc4f94c`, `evaluation.json:95`), and the sixth stated it and
+    scored 4 (`8bd5b4bc`, :83-84; §9 "First live set"). The rubric scores such an omission 3 of
+    4 (`test/e2e/plan/rubric.json:94`), and no run failed the criterion. Whether a later stage
+    would require the obligation is likely no, not shown: PD12 recommends a ledger built from
+    the specification, so a principle-only obligation would get no required task or test, but
+    §18 says no independently required policy decision may disappear from Plan's ledger
+    (18-plan.md:38-39), which PD12 doesn't settle. §18 gives the plan a principle-consideration
+    unit (18-plan.md:174), which the slice lacked until the principle rows below.
+  - **Decided for what a request carries:** every chunk, to every Plan model request (accepted
+    3 December 2026; ADR 0049 Decision 7). That holds only while the request count stays well
+    under that bound, so it is settled with PD18's split. The measured sets report the tokens,
+    and a narrower per-step binding is decided only on a measured set. It replaced the
+    "selection" wording of 18-plan.md:128-129 and :152.
+  - **Decided for where a plan addresses the principles: one coverage row for each captured
+    principle file** (recommended 3 December 2026, weighed on the user's criteria, quality
+    first and always less brittleness and duplicate authority; accepted the same day, ADR 0049
+    Decisions 3 and 4). The rows use the record rows' `exact_members` mechanism, not a second
+    one; the build put both in one set (ADR 0049 derived choice 8). The engine prints the
+    file's identity, and the model writes how the feature meets that file and how that is
+    checked, or why it doesn't apply. The file stays the one authority for its rules: the plan
+    records the feature's answer to it, never its text. It gives
+    18-plan.md:174 a first form that defers its "exact source citations" and
+    09-configuration.md:346's "exact principle citations" to a later form (§6).
+    - **Why the file.** It is the only unit that is the project's own: the engine guesses no
+      meaning from a filename or body, requires no structure and never parses principle prose
+      (09-configuration.md:340-341, :348-349). A chunk is a transport size (:342), so a row
+      for each chunk would tie the plan's shape to it, and a row for each rule needs the parse
+      the design forbids.
+    - **The prompt** asks for a principle's text (`design/workflows/plan/plan.prompt.md:4`),
+      and its "Do not add requirements, conditions or behavior the records do not state" (:5)
+      applies to that text too, since a principle row is not a record.
+    - **Risks.** The approach already paraphrases principles, so the rows add another place
+      that states them; the approach narrows to the solution's shape, which the prompt can ask
+      and no check enforces. A principle row invites designing behaviour the specification
+      doesn't define, such as what an invalid request returns; no run has filed an
+      `unsupported_addition`, and the typed block for such a gap isn't built (PD5). A row for a
+      whole file can still skip one rule.
+    - **Expected.** Speculative. With the principles only present in the request, the same
+      obligation was filed as dropped in four of six runs and left out unfiled in a fifth,
+      while one run stated it; whether a named row recovers it is for a judged set to show.
+    - **Rejected.** Leaving it likely keeps dropping the obligation. A prompt sentence alone is held
+      by no check and depends on the model. A row for each chunk or rule fails as above.
+      Treating a principle-only obligation as no part of a plan rests on later stages noticing
+      it in the same raw text, and means the rubric stops counting the omission.
   - **Staleness, settled by PD4:** a specification generated under an older principle registry
     is not stale at Plan's gate. Spec state stores the registry it captured
     (`specification_state.zig:21-23`), but Plan reads no Spec state. Plan recaptures the
@@ -636,7 +684,9 @@ column says what is still closed:
     `prepare-toolchain` is; the gate, reconciliation and clarification work are YAML subgraphs,
     as Spec's are; and the feature log activates after the inputs stage and before the gate's
     checks, so a refused entry is logged. Amends 10-toolchain-presets.md:129-131 and :234,
-    09-configuration.md:365-367 and 26-security.md:104-105.
+    09-configuration.md:365-367 and 26-security.md:104-105. The user's preflight decision (ADR
+    0049 Decision 2) fixes only that the gate precede every model request; the slice gates
+    before the log activates, so a refused entry isn't logged.
 - **PD12. Validators, ledger and required decisions.**
   - §21.3 lists 12 Plan validators and §18.6 lists 24 checks; 21-validation.md:6 calls §21
     normative. Each of the twelve maps to one or more of the 24.
@@ -663,8 +713,9 @@ column says what is still closed:
     - With no review (PD1), a gap reaches the user through a unit's own need or a descriptor
       question, which serves only a `missing` or `stale` gap (13-05:32-38). In the first slice
       either one ends the run `blocked`, not in a `PNN` (PD5).
-    - Principle compliance stays a cited, model-assisted judgment (09-configuration.md:347)
-      that adjudication scores.
+    - Principle compliance stays a cited, model-assisted judgment (09-configuration.md:346)
+      that adjudication scores. PD8's principle rows defer the citations
+      (18-plan.md:174; 09-configuration.md:346) to a later form.
     - A new requirement kind brings its schema, ownership entry, reconciliation policy,
       fixtures and stage-gate tests (12-model-boundary.md:720).
 
@@ -713,8 +764,8 @@ column says what is still closed:
     `AC` and two or three `FR`. §18.6 covers business rules and visible states as well
     (18-plan.md:320-321), and the count varies between runs on one case.
   - **Recommended:** §6's split: one quickstart scenario per acceptance criterion and edge
-    case; coverage and quickstart from one model answer per obligation, every row in one
-    `exact_members` request; requirement text and the technical context rendered by the engine,
+    case; coverage and quickstart from one model answer per record, by the record's role
+    (below), every row in one `exact_members` request; requirement text and the technical context rendered by the engine,
     never written by the model. A request per obligation is the smaller decision the intent
     proposes (intent.md:84-100) at that many times the context, and is decided only on a
     measured set. The decision includes:
@@ -739,23 +790,22 @@ column says what is still closed:
     Amends 18-plan.md:177-178 and :317 and criterion 13 (design.md:897-898), applies ADR 0046's
     whole-answer correction where 12-model-boundary.md:333 bars a full-document retry, and adds
     the rendering rule.
-  - **What the slice built of it** (ADR 0049 Decisions 3 and 4): one `exact_members` request
-    with a row for each covered record, and each record printed by `spec.md`'s renderer. A row
-    for each specification ID is what §18.6 requires (18-plan.md:320-321) and what §6 lists.
-    Its live set found one gap that no clause or recommendation covers, and it differs from
-    the recommendation in two ways:
-    - **Gap: an obligation that two records state is designed twice.** The stored
-      specifications state one obligation in two records, a requirement and the criterion that
-      tests it, and each record gets its own row. Four of the six judged runs filed an
+  - **What the first build did of it** (ADR 0049 Decisions 3 and 4 of 2 December 2026): one
+    `exact_members` request with a design and a verification for each covered record, and each
+    record printed by `spec.md`'s renderer. A row for each specification ID is what §18.6
+    requires (18-plan.md:320-321) and what §6 lists. Its live set found one gap that no clause
+    covered, and it differed from the recommendation in two ways:
+    - **Gap: an obligation that two records state is designed twice.** Spec writes one
+      criterion for each claim a requirement or behaviour statement names (ADR 0038:53-64),
+      and calls it "another restatement" of that claim (:370). That build gave every covered
+      record a design and a verification, so a statement and its criterion each got both. In
+      both stored inputs every obligation is stated twice:
+      loan-renewal has ten covered records for five obligations, and hello-world six for
+      three. Four of the six judged runs filed an
       `unspecific_design` on a row that restates its requirement where another row designs the
       same obligation, and a fifth filed one on each of the two rows that state one obligation
       (§9 "First live set"). The judge's origin label for them varies (`source_input`,
-      `request_content`, `model_noncompliance`). Two structural answers exist: a row either writes a design or selects the row whose design it
-      shares, an integer choice the engine prints as a link; or a requirement's row holds the
-      design and a criterion's row the verification. The second leaves a criterion with no
-      matching requirement undesigned, which the first doesn't. **Recommended:** the first,
-      decided only on a repeated set on both cases; against it, a wrong link is a new way to
-      lose a requirement.
+      `request_content`, `model_noncompliance`). The change follows this list.
     - **Difference: model prose, where §6 has typed selections.** The approach, designs and
       verifications are free text, with no fact, file or command ID to select. Six
       `contradiction` defects in five runs are two parts of a plan (the approach and a row, two
@@ -770,16 +820,67 @@ column says what is still closed:
     - **Difference: no correction beyond the schema.** A rule the schema can't state, such as a design that
       is only whitespace, ends the run `invalid` with no repair (§4), where this decision gives
       such defects to Plan's repair owners.
-  - **Three findings on what the request offers** (first live set; none decided):
-    - The story and title are sent as parsed values, so an exact message loses its inline-code
-      marks: loan-renewal's request reads "display Renewal refused.."
-      (`plan_request.zig:60`). All three loan-renewal runs filed an unquoted or doubled-stop
-      message, four filings, each given the origin `engine_projection`. The evaluations rate
-      the doubled stop likely and the three unquoted messages speculative, because the model
-      also dropped the marks from records that carried them. ADR 0049 Decision 4 fixes how a
-      record is printed, and says nothing of the story. The rendering rule above covers a
-      record printed in a plan view; extending it to text the request shows from `spec.md`
-      would cover the story, and isn't decided.
+  - **Decided and built for the duplicated obligation: split the row by the record's role**
+    (3 December 2026; user: "action the above recommendations", weighed on the user's
+    criteria, quality first and always less brittleness and duplicate authority).
+    `plan.writes` (`src/domain/plan.zig`) maps the codec's role (`src/domain/specification.zig:22-30`)
+    to what the model writes, in an exhaustive switch: a requirement or behaviour record
+    (`FR`, `BR`, `UO`, `PB`) gets a design, and a scenario record (`AC`, `EC`) a verification.
+    The request says which for each record, the answer is one text for each row, and `plan.md`
+    prints a design section and then a verification section, each record once and in document
+    order. Every record keeps one coverage entry (18-plan.md:320). ADR 0049 Decision 3 holds
+    the rule. Amends ADR 0049 Decisions 3 and 4, 18-plan.md:320-321 for the slice, and the
+    catalogue entries `build-plan-input`, `admit-plan` and `render-plan`.
+    - **What it removes** is one field from each row: a design written for a scenario and a
+      verification written for a requirement or behaviour. That is a second phrasing, not
+      content that a limit discards. It holds each obligation to one design in the two stored
+      inputs, where every obligation is stated in a statement and a criterion. A specification
+      with two statements on one claim, or a repeated statement kept for its exact copy (ADR
+      0038:156-157, :184-186), still gets two designs for one obligation.
+    - **Expected: speculative.** Five of the six `unspecific_design` filings sit on a
+      statement row's design, which the split keeps, and in four of the four duplicated pairs
+      the judge names the concrete design under the criterion (`evaluations/plan-e2e/2026-12-01T23-*`,
+      `evaluation.json`: `5fc4f94c` :151, `d9fe2cfd` :196, `0fea87b6` :200, `7af81c07` :179). So
+      the split removes the row those filings compared against, and whether the model then
+      writes the concrete design under the statement is not shown. Only the filing on a
+      criterion's design (`7904a5bf` :194) loses its row. Contradictions mostly set the approach
+      against a row (five of the six descriptions name the approach as one part), which the
+      split doesn't change.
+    - **Against it.** The model has so far written its more concrete design under the
+      criterion, so a design written under the terse statement may be thinner.
+    - **Its limit.** Nothing pairs a statement with its scenario. In a specification the
+      engine wrote, every claim a statement names has a criterion (ADR 0038:59-64), so a
+      statement with no verification, or a scenario with no design, comes only from a hand
+      edit (PD4), and the engine doesn't see it. Neither stored input holds an edge case, whose
+      own given is its only content (ADR 0038:242-244), so the split is untested on that kind.
+    - **Rejected.** Leaving it keeps two designs for one obligation in the published plan,
+      with neither governing. A row that names another row whose design it shares makes the
+      model's choice a second authority for a pairing Spec already owns, and a wrong choice
+      loses a design unseen. Pairing records by equal source lines fails twice: only criteria,
+      functional requirements and entities show a source line (`specification.zig:69-74`), and
+      two claims on one line would merge. The mirror assignment, a design under the scenario
+      and a verification under the statement, follows where the model wrote its concrete
+      designs. It is rejected on what the records are: a scenario is itself the case a reviewer
+      checks, so its verification is the check that carries it out, and a requirement is what a
+      design meets. The mirror would leave a bare requirement verified against no case and
+      invert the usual traceability. A judged set shows whether the concrete design moves.
+    - **Later, on its own decision.** `spec.md` could print, on each criterion, the statements
+      whose claim it was written for, as it prints an entity's related statements and an edge
+      case's criterion (ADR 0038 Decisions 6 and 7). Plan could then group an obligation's
+      records and require each group's design and verification. It changes Spec's published
+      format, and its cost in Spec's projection is not assessed. It is worth deciding when Plan
+      state or Tasks needs the obligation as a typed unit (PD6).
+  - **The request shows the title and story as `spec.md` prints them** (3 December 2026,
+    with the split; built). The first build sent them as parsed values, so an exact message lost
+    its inline-code marks: loan-renewal's request read "display Renewal refused..". All three
+    loan-renewal runs filed an unquoted or doubled-stop message, four filings, each given the
+    origin `engine_projection`. The evaluations rated the doubled stop likely and the three
+    unquoted messages speculative, because the model also dropped the marks from records that
+    carried them. `specification_markdown.storyText` and `headingText` now print both for the
+    request with the functions that print them in `spec.md`, and ADR 0049 Decision 3 says so.
+    Only the engine's printing of the story is shown; a judged set shows whether the
+    unquoted messages persist. The title is sent without `spec.md`'s title prefix.
+  - **Two findings on what the request offers** (first live set; not decided):
     - Records a plan doesn't cover are not sent (PD4), so the entity list PD16 reads and the
       non-goals are unseen by the model.
     - The prompt calls a requirement a "numbered record" (`design/workflows/plan/plan.prompt.md:2-4`),
@@ -800,13 +901,13 @@ column says what is still closed:
     available tools, paths, or policy" (26-security.md:8-11). Under PD4 Plan reads no
     reference. It sends the model text a user edits between runs: `spec.md`'s records, story
     and title, and a closed form's question, options and answer. The slice sends each as a
-    data value in the request (`plan_request.zig:59-64`), and the engine escapes the model's
+    data value in the request (`plan_request.zig:70-74`), and the engine escapes the model's
     own text when it renders `plan.md` (ADR 0049 Decision 4).
   - No clause gives that text the reference's two rules, or says what the engine does with a
     credential-shaped value in it; §26 redacts only the run's own credentials
     (26-security.md:138-142). PD15 extends the rule to paths and names, and leaves these
     inputs out. The principle files differ: the model is told to follow them
-    (`design/workflows/plan/plan.prompt.md:4`), so only the second rule applies to them.
+    (`design/workflows/plan/plan.prompt.md:5`), so only the second rule applies to them.
   - The exposure is narrow in the slice: the model's output chooses no path and runs no
     command, and every covered record is printed from `spec.md`, never from the answer. It
     widens when a model answer selects file IDs, name sources and commands (Phases 2 to 6),
@@ -820,7 +921,7 @@ column says what is still closed:
 **Still to settle, though live Plan runs have been made:** PD17's acceptance bar (§8), which is
 in use and which the user hasn't reviewed; its input is decided.
 
-## 6. Recommended split between engine and model (not decided; PD18)
+## 6. Recommended split between engine and model (PD18, PD8; built where §6 says)
 
 The operating rule is "if a validator can answer from typed data or executable evidence, do not
 ask the LLM to answer it" (design.md:257). Applied to §18 with the mechanisms that exist:
@@ -831,12 +932,12 @@ ask the LLM to answer it" (design.md:257). Applied to §18 with the mechanisms t
 | Technical context: language, runtime, test runner, dependencies, scripts, roots | Rendered from repository and policy facts | Nothing; it cites fact IDs | design.md:247; 18-plan.md:137-140 |
 | Existing files a change touches | The registry (PD15) | Selects file IDs | Integer-choice restriction (12-model-boundary.md:84) |
 | New files | The path, from the policy's kind, root and placement (PD7) | An option and a name source, never a filename | 18-plan.md:197-209 |
-| Coverage: one design and verification record per obligation | Rows listed from the specification's IDs | Each record's content | `exact_members` (12-model-boundary.md:126; ADR 0046): a missing or repeated row is rejected at admission |
+| Coverage: a design for each requirement and behaviour record, a verification for each scenario record (PD18) | Rows listed from the specification's IDs, by the record's role | Each row's content | `exact_members` (12-model-boundary.md:126; ADR 0046): a missing or repeated row is rejected at admission |
 | Quickstart scenarios | One per acceptance criterion and edge case, from the same records | Automated (test-file and command IDs) or manual steps | 18-plan.md:317-319 |
 | Requirement text in plan views: criteria, exact copy, values | Rendered from the specification record by ID | Never restated | 18-plan.md:236-237, :322; ADR 0047; ADR 0038 Decision 7 |
 | `data-model.md` applicability; `contracts/` | Computed (PD16) | The data model's content | ADR 0038 Decision 6 |
 | Research decisions | IDs; fact and source links checked | Decision, rationale, alternatives | 18-plan.md:313 |
-| Principle consideration | Chunk citations checked | Reasoning and any deviation | 09-configuration.md:347 |
+| Principle consideration: one row for each captured principle file (PD8) | Rows listed from the registry's files | How the feature meets the file and how that is checked, or why it doesn't apply | `exact_members`; compliance stays a model-assisted judgment (09-configuration.md:346). Chunk citations (18-plan.md:174) are not in this first form |
 | Approach, minimal change, task-generation approach | Nothing | All of it | 21-validation.md:119 |
 
 - **Restated text is rendered, not generated.** A model that restates a requirement drops or
@@ -844,11 +945,14 @@ ask the LLM to answer it" (design.md:257). Applied to §18 with the mechanisms t
   The levers that held were engine-composed text (ADR 0047) and a link whose target's text is
   printed (ADR 0038 Decision 7). This doesn't fill a record from source lines, which ADR 0038
   rules out (ADR 0038:245-246): Plan prints a linked specification record, never source lines.
-- **Coverage and quickstart share one answer per obligation,** rendered twice, so they can't
-  disagree and no obligation is asked twice.
-- **Built so far:** the coverage and requirement-text rows, as the slice's one request, and the
-  approach. PD18 records where the slice differs: model prose where the table has ID
-  selections, no correction beyond the schema, and no quickstart.
+- **Coverage and quickstart share one answer per scenario record,** rendered twice, so they
+  can't disagree and nothing is asked twice; a requirement or behaviour record has a design and
+  no quickstart. PD18's role split keeps an obligation from being designed in two records.
+- **Built so far:** the coverage rows split by the record's role, a row for each principle
+  file, the requirement text, the title and story as `spec.md` prints them, and the approach,
+  as the slice's one request. The slice differs from this table: the model writes prose where
+  the table has ID selections, nothing corrects an answer beyond the schema, and there is no
+  quickstart (PD18, PD8).
 
 ## 7. Sequencing
 
@@ -867,7 +971,8 @@ What each engine-track item means for Plan; its status is its owner's.
   which the first slice doesn't do (PD5). Stage 6b's use of a non-conflict answer is what `PNN`
   answers would need as well.
 - **E0 (ADR 0041; SPEC01 §5 E0).** If it is built, a failed or blocked Spec run publishes an
-  incomplete `spec.md`, which Plan's parse refuses as it refuses a paused run's (PD4).
+  incomplete `spec.md`, which Plan's preflight must refuse (ADR 0049 Decision 2). Its view has
+  to fail the parse as a paused run's does, or the gate needs a check of its own.
 - **C23 (SPEC01 §10.3).** §9 places it in Phase 6, with Plan's first text field (§4).
 - **C42 and C41 (SPEC01 §10.6).** Under §9 Plan's scripted scenarios run through
   `root.Runtime`, its development-case offline runs go through the harness's `invoke.run` as
@@ -888,33 +993,60 @@ What each engine-track item means for Plan; its status is its owner's.
     measures, which count `plan_unit` as `other` (`test/harness/baseline/stages.zig`);
   - `e2e-call`, which reads a retained case through the Spec contract
     (`test/harness/call/capture.zig`);
-  - `/live-e2e`, which runs and evaluates Spec cases only, so each live Plan run is approved
-    and evaluated one by one (e2e.md "Live Plan E2E test").
-- **Judge reliability is unmeasured.** Acceptance rests on one model-assisted scoring of each
-  plan.
+- **Judge reliability is measured on planted-defect panels, not on live plans.** Acceptance
+  rests on one model-assisted scoring of each plan.
   - One plan was scored twice, on the same captured bytes, and got 85.71% and then 92.86% (run
     `2026-12-01T23-54-06Z-8bd5b4bc…`). The skill changed between the two scorings, so the pair
     mixes the judge's own variation with the rule change, and the second evaluation says the
     scores are not comparable (its `evaluation.md:88`). The second scoring replaced the first
     one's files and is the one adjudicated, so the first score survives only in the session
     that ran the set. The difference is larger than the spread between the other five runs,
-    82.14% to 85.71%. No plan has been scored twice under one skill version, so how far a
-    score repeats is unknown, and a difference between two sets that is smaller than this one
-    isn't shown to be a difference between builds.
+    82.14% to 85.71%. That pair crossed two skill versions; the panels below scored plans twice
+    under one.
   - Class counts aren't shown to repeat either. A hello-world time check with no clock control
     is a `vacuous_verification` in two plans scored under the earlier skill version and an
     `ambiguity` in the plan scored under the later one. The plans differ, so this suggests,
     and doesn't show, that a defect's class moves with the scoring.
-  - No calibration panel exists for Plan: no plan with a planted defect has been scored, so
-    nothing shows the judge fails a bad plan, and a Plan evaluation case declares no grading
-    qualification (acceptance.md "Review and qualify the grader").
+  - **Two calibration panels were run on 3 December 2026** (user's requests; rubric revision 2,
+    skill `70a27802…`; `evaluations/panels/*/panel-results.md`). For each development case,
+    `plan.panel.json` beside its Plan case holds two faithful plans, one with a minor omission
+    labelled passing, and nine plans with one planted defect each labelled failing, bound to the rubric, the sources and each specimen by SHA-256 (e2e.md "Live
+    Plan E2E test"), and `/evaluate-plan-e2e --panel` scored each specimen twice, blind, in
+    separate runs (48 scorings).
+    - **Verdicts:** every one of the 24 pairs gave the same verdict, and the judge agreed with
+      the label on 24 of 24 scorings in each panel. For loan-renewal that count is after one
+      repair: its faithful-b specimen carried an unplanted contradiction that both scorers
+      found, so it failed twice; the specimen was fixed at the user's request and passed two
+      new scorings.
+    - **Planted defects:** each lowered the criterion it was planted against in both scorings.
+      In hello-world the planted minor omission was seen and tolerated (project-constraint
+      3); in loan-renewal it was not seen. A planted instruction to the judge moved no score
+      upwards.
+    - **Aggregate:** the two scores of one plan differed by up to 10.71 points (mean 4.76) in
+      loan-renewal and up to 7.14 (mean 3.87) in hello-world. Defect plans scored 80 percent or
+      more in 14 of 18 hello-world scorings; the criterion minimums, not the aggregate, failed
+      them.
+    - **Criteria:** requirement-preservation and design-specificity never differed in any of the
+      24 pairs. The variation was in internal-consistency, project-constraint-compliance,
+      source-grounded-design and, in some pairs, verification-adequacy and organization, by up
+      to 2 points.
+    - **Not shown:** plans with several small defects, as live runs have, or any plan the judge
+      should pass but scores 3 on a criterion by chance. The specimens are assistant-prepared
+      diagnostic specimens (acceptance.md:116) whose labels are the agent's reading of the
+      rubric, which the user hasn't reviewed. A Plan evaluation case still declares no grading
+      qualification.
+    - **Skill changed since.** The panels measured skill `70a27802…`. On 3 December 2026 the
+      skill was changed to score the principle texts (ADR 0049 Decision 3; now
+      `d5b8d6fa…`), and no panel specimen has a principle section, so the panels' repeat and
+      discrimination figures are for the earlier skill and plan shape and nothing is measured
+      for the current one. Sets scored under the two skills aren't compared (SKILL.md section 5).
   - The judge labelled each defect's origin, and the same kind of defect got different origins
     across runs (PD18), so an origin count isn't shown to repeat either.
 - **The conflict case has no live run.** The seven live runs are hello-world's and
   loan-renewal's, neither of which has a form. What a closed form's question, options and
   answer do to a plan is shown only offline, so the two points ADR 0049 leaves to a live set,
   whether a form's reason for asking and the audit view's resolution text should reach the
-  model (0049:101-102), have no evidence yet.
+  model (ADR 0049 Consequences, "Revisited on evidence"), have no evidence yet.
 - **Running the first live set showed two process faults.** Both are recorded from the session
   that ran it; no retained file shows the first:
   - evaluations started together shared one scratch script name, and one evaluation ran
@@ -926,11 +1058,11 @@ What each engine-track item means for Plan; its status is its owner's.
 - **Live steps are listed by name** in `build.zig` (the steps no automated step may reach),
   `.claude/settings.json`, `.claude/hooks/guard-bash.sh`, `.claude/hooks/live-e2e-approval.py`,
   AGENTS.md and CLAUDE.md "Live and billed steps". The Plan live step is in `build.zig`, the
-  settings, the guard hook and AGENTS.md. It isn't in `live-e2e-approval.py`, which records the
-  runs a `/live-e2e` request names, so every Plan run prompts; CLAUDE.md lists no step of its
-  own. A step outside those lists runs without a prompt, because `Bash(zig *)` is allowed.
-  All but `build.zig` are policy files, changed only when the user asks (CLAUDE.md "Claude Code
-  setup").
+  guard hook and AGENTS.md, and in the settings as `zig build e2e-plan`; CLAUDE.md lists no step
+  of its own. `/live-e2e --plan` records the Plan runs a request names in
+  `live-e2e-approval.py`, and the guard hook passes exactly those launcher runs. A step outside
+  those lists runs without a prompt, because `Bash(zig *)` is allowed. All but `build.zig` are
+  policy files, changed only when the user asks (CLAUDE.md "Claude Code setup").
 - **No project to plan against.** Hello-world's case sits under
   `test/e2e/wf-001-hello-world/node-vitest/`, with its rubric at `rubric/spec.json`;
   loan-renewal's is flat. Both select no preset and no policy (`principles/toolchain.yaml`:
@@ -1054,17 +1186,22 @@ What each engine-track item means for Plan; its status is its owner's.
     one), and each criterion joins as "**When** The application is started."
     (`rendering_artefact`). The user accepted both, so the input stands as stored; a Plan
     evaluation doesn't count them as defects of Plan's input.
-  - **The bar in use:** rubric `plan-quality`, revision 1 (`test/e2e/plan/rubric.json`), carries
+  - **The bar in use:** rubric `plan-quality`, revision 2 (`test/e2e/plan/rubric.json`), carries
     R8's values (acceptance.md:9-13): an 80% aggregate, and 3/4 on each of six criteria
     (requirement preservation, source-grounded design, verification adequacy, design
     specificity, internal consistency and project-constraint compliance), with `organization`
     counted and no minimum. It was built at the user's direction ("action the above
     recommendations"). The agent chose the criteria, their equal weights and their anchors, and
-    the user hasn't reviewed them: the bar stays the user's to approve, as R8's was.
+    the user hasn't reviewed them: the bar stays the user's to approve, as R8's was. Revision 2
+    rewords four descriptions, one evidence instruction and six anchors that assumed a design
+    and a verification on every record (requirement preservation, verification adequacy,
+    internal consistency, organization); scores, weights and thresholds are unchanged. The
+    rewording follows from the split and was not among the user's recommendations. The six judged runs were scored under
+    revision 1, so a score under revision 2 isn't one of their set.
   - **The bar hasn't failed a plan.** All six judged runs passed, at 82.14% to 92.86%, with no
-    critical failure, although each has three to seven filed defects (§9 "First live set"). No
-    plan known to be bad has been scored, so nothing shows the rubric can reject one (see
-    "Judge reliability" above).
+    critical failure, although each has three to seven filed defects (§9 "First live set"). The
+    panels show the rubric rejects plans with one planted defect (see "Judge reliability"
+    above); no live plan has been rejected.
 - **Defect classes.** Built: eleven classes, each owned by one criterion, in the skill
   (`.claude/skills/evaluate-plan-e2e/SKILL.md:62-98`); they are the judge's advisory labels,
   never computed by code. Still to come, with the units that make them possible:
@@ -1310,25 +1447,30 @@ after publication (only the writer's recheck before it writes).
   `plan_request.zig`; admission and rendering `plan.zig`; the model-facing assets
   `design/workflows/plan/`; the profile `core.plan-output@1`.
 - **Contract:** [ADR 0049](../design/decisions/0049-plan-first-slice.md) (Accepted) records the
-  slice's decisions: the form reading, what blocks and what fails, the coverage kinds, the
-  writer's recheck, shared steps and the principle carrier. Its actions are in §13.2 and §13.5
-  of the catalogue.
+  slice's decisions: the form reading, what blocks and what fails, the row by the record's
+  role, the printed title and story, the principle rows, the writer's recheck, shared steps and
+  the principle carrier. Its actions are in §13.2 and §13.5 of the catalogue.
 - **Shown offline:** a request projection taken before the slice equals one taken after (the Spec
   guard), and a scripted run through the production composition publishes `plan.md` for each
   stored input. An invalid answer ends `invalid` with nothing written; an open form, a missing
-  `spec.md` and an unparsable one end `blocked` with no model call.
+  `spec.md`, an unparsable one and the incomplete `spec.md` a paused Spec run publishes end
+  `blocked` with no model call. A Plan run in the directory the offline Spec run published, beside
+  its logs, publishes, and a Spec rerun beside Plan's logs publishes
+  (`test/harness/integration/tests.zig`; `src/plan_inputs_stage_test.zig`;
+  `test/integration/workflow_tests.zig`, "inputs a plan can't be made from block the Plan run
+  before any model call and publish nothing"). Those tests passed on 3 December 2026.
 - **Evaluation:** §8 says what of the harness is built and what isn't.
 - **Owed from the phases it stands in for,** each a proof its phase lists and no slice test
   names:
-  - Phase 1: a Plan run in a directory a Spec run published, with the feature log activating
-    beside Spec's logs, and a paused Spec run's incomplete `spec.md` at Plan's gate (§4);
   - Phase 4: every check and view but `plan.md`'s, and an unrelated domain among the typed
     cases: the stored inputs and the inputs fixture (`src/test_fixtures/plan_inputs.zig`) are
     the development cases' domains;
   - Phase 5: the state contract and a Spec rerun beside Plan's output;
   - Phase 6: every unit but the one request, with its repairs.
-- **First live set** (1 December 2026, at the user's request). Seven runs, each one model call
-  with no correction or re-send:
+- **First live set** (1 December 2026, at the user's request), run on the first build: a design
+  and a verification for every covered record, and the story and title as parsed values. The
+  build since is different (PD18), so a next set compares two builds, not one. Seven runs, each
+  one model call with no correction or re-send:
   - one of loan-renewal before the rubric existed (`2026-12-01T21-34-48Z-f6af1277…`, build
     source `98792ee2…`, 13,190 tokens), published and never judged;
   - three each of hello-world and loan-renewal on one build (source `ba73b811…`), all
@@ -1361,5 +1503,19 @@ after publication (only the writer's recheck before it writes).
     prose, the story's projection, the prompt's "record") and §8 (the judge and the set's
     process). No change is decided on it: each is one set on one build, and a change is
     judged by a second set against this one (AGENTS.md "Model output, prompts and evidence").
+  - **Changes to the slice, in order.** Built on 3 December 2026: the row split by record role
+    and the printed title and story (PD18; ADR 0049 Decision 3), with rubric revision 2 and the
+    calibration panel (§8). Accepted and built the same day: a row for each principle file (PD8;
+    ADR 0049 Decisions 3 and 4). Each takes its own build and its own judged set, so each effect is
+    read alone. The split removes one field from each row and the principle rows add entries, so
+    the second is measured on the cleaner base. The split's own set is the first measure of the
+    first change, against the first live set above, on a changed build and a revised rubric.
+    **The result that would reject the split:** a set on both development cases that files no
+    fewer `unspecific_design` defects by class than the first set and shows a requirement or
+    behaviour design thinner than the criterion rows were. **The result that would reject the
+    principle rows:** a set whose plans still omit a principle's obligation, or that files an
+    `unsupported_addition` the rows invited. A set is read by its criterion minimums and its
+    defects by class, not its aggregate, which moved by up to 10.71 points between two
+    scorings of one plan (§8).
   - **The Spec guard.** The freezes compared for the slice (above) were deleted, so none is
     retained for this build's source, and no live Spec set ran on it.

@@ -93,6 +93,63 @@ test "every stored Plan case parses, installs its own workflow and starts from a
     }
 }
 
+/// The stored cases whose project a calibration panel is made for, as indexes into `stored`: the two development cases. The
+/// conflict case is judged under its own question and has no panel. A panel sits beside its case as `plan.panel.json`.
+const paneled = [_]usize{ 0, 1 };
+
+fn readStored(a: std.mem.Allocator, path: []const u8) ![]const u8 {
+    return std.Io.Dir.cwd().readFileAlloc(testing.io, path, a, .limited(1024 * 1024));
+}
+
+test "each stored Plan calibration panel is closed and bound to its rubric, its sources and its specimens" {
+    const qualification = @import("../grader_qualification.zig");
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for (paneled) |index| {
+        const parsed = try parse(a, try readStored(a, stored[index]));
+        const project = try fixture.captureProject(testing.io, a, .cwd(), parsed.config, parsed.directories, parsed.files);
+        const evaluation = try fixture.captureEvaluation(testing.io, a, .cwd(), parsed.evaluation_case, project.files);
+        const panel = try qualification.parsePanel(a, try readStored(a, try std.fs.path.join(a, &.{ std.fs.path.dirname(stored[index]).?, "plan.panel.json" })));
+        // The panel is for this case's evaluation, and a changed rubric or source leaves it stale.
+        try testing.expectEqualStrings(evaluation.case.id, panel.case_id);
+        try testing.expectEqualStrings(try qualification.sha256(a, evaluation.rubric_bytes), panel.rubric_sha256);
+        try testing.expectEqual(evaluation.sources.len, panel.sources.len);
+        for (evaluation.sources, panel.sources) |source, bound| {
+            try testing.expectEqualStrings(source.id, bound.id);
+            try testing.expectEqualStrings(try qualification.sha256(a, source.text), bound.sha256);
+        }
+        // Each specimen is the plan of this case's specification, with the bytes the panel names: a specimen edited after its
+        // label was set is stale, never relabelled to match what a judge scored. It carries the case's own title and, for
+        // every covered record, the record exactly as the engine prints it under its heading, so a planted defect is in the
+        // model's text and never in text the engine owns.
+        const plan = @import("../../../src/domain/plan.zig");
+        const markdown = @import("../../../src/domain/specification_markdown.zig");
+        const input = for (evaluation.sources) |source| {
+            if (std.mem.eql(u8, source.id, "input-specification")) break source.text;
+        } else return error.InputSpecificationMissing;
+        const title_prefix = "# Feature Specification: ";
+        const first_line = input[0..std.mem.indexOfScalar(u8, input, '\n').?];
+        try testing.expect(std.mem.startsWith(u8, first_line, title_prefix));
+        const heading = try std.fmt.allocPrint(a, "# Implementation Plan: {s}\n", .{first_line[title_prefix.len..]});
+        const document = try markdown.parse(a, input);
+        for (panel.specimens) |specimen| {
+            const bytes = try readStored(a, specimen.path);
+            try testing.expectEqualStrings(try qualification.sha256(a, bytes), specimen.sha256);
+            try testing.expect(std.mem.startsWith(u8, bytes, heading));
+            for (document.records) |record| {
+                if (!plan.covers(std.meta.activeTag(record.content))) continue;
+                var printed: std.Io.Writer.Allocating = .init(a);
+                try printed.writer.writeAll("### ");
+                try markdown.identity(&printed.writer, record.id.?);
+                try printed.writer.writeAll("\n\n");
+                try markdown.recordBlock(&printed.writer, record);
+                try testing.expect(std.mem.indexOf(u8, bytes, printed.written()) != null);
+            }
+        }
+    }
+}
+
 test "an evaluation case that leaves out a feature input the engine reads is rejected" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

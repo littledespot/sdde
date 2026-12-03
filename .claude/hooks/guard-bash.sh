@@ -6,8 +6,9 @@
 # no external calls. The permission rules in .claude/settings.json are the
 # declarative baseline and name the same steps; this hook also matches what
 # those rules miss, such as a live step inside `sh -c` or behind `env`. The
-# Spec launcher is the one step this hook alone gates, because a settings ask
-# rule would also prompt for the runs the user approved through /live-e2e.
+# Spec and Plan launchers are the steps this hook alone gates, because a
+# settings ask rule would also prompt for the runs the user approved through
+# /live-e2e.
 set -u
 
 input=$(cat)
@@ -69,12 +70,13 @@ if matches '(^|[;&|(`])[[:space:]]*([[:alpha:]_][[:alnum:]_]*=[^[:space:]]*[[:sp
         decide deny "Git is for checking uncommitted files and rolling them back (AGENTS.md \"Work authorization\"): run exactly one of git status, git diff, git ls-files, git show HEAD:<path> or git restore -- <path>, with no chaining, redirection, global option or other subcommand. The user manages version control."
 fi
 
-# One Spec launcher run the user approved through /live-e2e runs without
-# another prompt; live-e2e-approval.py checks the exact command and counts it.
+# One Spec or Plan launcher run the user approved through /live-e2e runs
+# without another prompt; live-e2e-approval.py checks the exact command and
+# counts it.
 case $command in
-    './scripts/e2e-spec.sh --case '*)
+    './scripts/e2e-spec.sh --case '* | './scripts/e2e-plan.sh --case '*)
         if printf '%s' "$input" | python3 -I "$(dirname "$0")/live-e2e-approval.py" consume; then
-            decide allow "The user approved this live Spec run through /live-e2e."
+            decide allow "The user approved this live run through /live-e2e."
         fi
         ;;
 esac

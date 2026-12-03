@@ -803,8 +803,9 @@ request-projection freezes, not by a live run.
 `./scripts/e2e-plan.sh --case <plan.case.json>` (or `zig build e2e-plan -- --case <path>`) runs
 the Plan workflow ([ADR 0049](../decisions/0049-plan-first-slice.md)) once, live, over a project
 that holds a published specification. It is a live step under the
-[launcher rules](#launcher-behavior): each run needs its own explicit user approval, and the
-`/live-e2e` skill, which runs Spec cases, doesn't cover it.
+[launcher rules](#launcher-behavior): each run needs explicit user approval. `/live-e2e --plan
+<case>... [--repeat <n>]` is that approval for the runs it names and for `/evaluate-plan-e2e` on
+each unless `--no-evaluate` is given; any other launch needs its own.
 
 - **Case.** A [`plan-e2e-case/v2`](../../test/harness/e2e/plan_case.zig) names the feature, the
   configuration, the directories to create, the files to copy and the evaluation case its plan is
@@ -834,5 +835,12 @@ that holds a published specification. It is a live step under the
   rubric's threshold and critical minimums. The adjudication is the shared adjudicator over Plan's
   report kind, and its result goes to a new directory under `evaluations/`; the run directory is
   never changed.
-- **Not built.** Run measures for Plan, and a calibration panel for the judge: a Plan evaluation
-  case declares no `grading_qualification`.
+- **Calibration.** `/evaluate-plan-e2e --panel` scores a stored panel of plans, faithful ones and
+  ones with one planted defect, to show whether the skill tells them apart and whether it scores a
+  plan the same way twice. The panel is a `grader-calibration-panel/v1`, `plan.panel.json` beside
+  the Plan case of each development case, bound by SHA-256 to the rubric, the evaluation case's
+  sources and each specimen (`plan_case.zig` fails when one changes). The skill scores each specimen
+  twice, blind, and reports each label's agreement and the difference between the two scores. It is
+  not grader qualification: a Plan evaluation case declares no `grading_qualification`, so only the
+  skill names the panel, and no adjudication reads it.
+- **Not built.** Run measures for Plan.

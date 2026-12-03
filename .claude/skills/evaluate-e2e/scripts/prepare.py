@@ -3,10 +3,11 @@
   prepare.py number <run>/report.json <output-dir>
       Write the run's captured rubric (rubric.json) and line-numbered copies of its
       captured sources and specification.
-  prepare.py panel <spec.case.json> <output-dir>
+  prepare.py panel <evaluation-case.json> <output-dir> [<panel.json>]
       Verify a calibration panel's hashes and write numbered verified sources and
       blind specimen copies. Prints no label or specimen path; key.json maps opaque
-      names back to specimens.
+      names back to specimens. The panel is the case's own `grading_qualification`
+      panel unless a panel path is given, which a case that declares none needs.
 """
 import hashlib
 import json
@@ -86,9 +87,13 @@ def verified(case, selected):
     return {entry["id"]: data for entry, _, data in sources}, [(path, data) for _, path, data in specimens]
 
 
-def panel(case_path, out):
+def panel(case_path, out, panel_path=None):
     case = json.load(open(case_path, encoding="utf-8"))
-    selected = json.load(open(case["grading_qualification"]["panel"], encoding="utf-8"))
+    if panel_path is None:
+        if case["grading_qualification"] is None:
+            sys.exit("This case declares no grading qualification panel; pass the panel path.")
+        panel_path = case["grading_qualification"]["panel"]
+    selected = json.load(open(panel_path, encoding="utf-8"))
     sources, specimens = verified(case, selected)
     blind = os.path.join(out, "blind")
     os.makedirs(blind, exist_ok=True)
@@ -107,6 +112,6 @@ def panel(case_path, out):
 
 if __name__ == "__main__":
     commands = {"number": number, "panel": panel}
-    if len(sys.argv) != 4 or sys.argv[1] not in commands:
+    if len(sys.argv) not in (4, 5) or sys.argv[1] not in commands or (len(sys.argv) == 5 and sys.argv[1] != "panel"):
         sys.exit(__doc__)
-    commands[sys.argv[1]](sys.argv[2], sys.argv[3])
+    commands[sys.argv[1]](*sys.argv[2:])

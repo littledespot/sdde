@@ -3032,6 +3032,14 @@ and 17 hand stage rows beside the fields they described, so their agreement was 
 - **Checks.** Final tree: `zig build lint`, `test-architecture` (266 tests), `test-integration` (150) and
   `zig build verify` (146 of 146 steps, 2452 of 2452 tests, one more than the Q26 follow-up's: the shape pin). The
   architecture test was cut after the projection was taken and moves no request byte.
+- **One new record family** (the other half of C22's change-amplification trace, moved from SPEC01 §10.3 on 3 December 2026):
+  three Zig files the compiler enforces and `Kind.isScopeSection`, now a method with an exhaustive switch; a test requires a
+  `record_<kind>` definition and the `record_kind` member for every family but the entity. `packet-guidance.json` was already
+  checked at decode. `records.prompt.md:9-13` names the families in prose, which no test can judge.
+- **One new operation with one new key** (the traced cost before the change): about 8 production files. In
+  `native_workflow_operations.zig` the fields are one struct (`Operations`) and the `entries` rows and their count are derived
+  from it ("Refactors that leave request bytes unchanged"), so the operation costs an import alias, a field and its initializer
+  there; the YAML, `DataKeys` and schemas are unchanged.
 
 ## Q26 follow-up set (22 November 2026)
 
@@ -3753,6 +3761,10 @@ Decision 8). Offline; no live run was made.
   `stories.md.8`; a rubric with a `conflict-resolution` criterion (chosen bullet kept, the other and any invented resolution
   absent, minimum 3) beside the loan-renewal criteria. It is neither a reserved qualification feature nor a tuning target. Its
   grading-qualification members point at the loan-renewal calibration files, since no panel exists for the derivative.
+- **The answer is the user's input.** The case's `answers` member is written by the launcher, and running leg 2 is the act of
+  accepting it. ADR 0025 makes an answer authority, not a project standard, so AGENTS.md's rule on case principle files
+  ("Testing expectations") is untouched. No answer is matched to a form by its wording, and a clarification-expected case that
+  raises no form, or more than one, is reported as an unmet criterion with no retry or rewording (design/harness/e2e.md:328-329).
 - **Tests.** Closed-case rows (the v4 case rejected; an answer on a case that answers none, a missing `answers`, a combined case
   with none, two, an empty or a malformed key rejected; one accepted), a test that parses the new case and checks its answer
   against its stories, the acceptance cases for each leg, and the conflict scenario now writing the answer through
@@ -3778,6 +3790,52 @@ Decision 8). Offline; no live run was made.
 - **Not shown.** No live run, so nothing shows whether a model extracts the two bullets as two claims that each cite their own
   line (the key `stories.md.8` needs the claim of line 8 to cite exactly that line), raises one form for the conflict, or
   carries the answer through to a publication that keeps "only once". Any other result is reported as an unmet criterion.
+
+## Q26 sets two, three and six, and the presence rule (built 30 November 2026)
+
+Moved from SPEC01 §4 Q26 on 3 December 2026. The keep or revert decision on the 30 November build, the unsettled cause of the
+retained repeats and the other open parts stay in SPEC01. The first set is in "Q26" above, and the two sets after the follow-up
+are in "Two sets on the batch of 22 November 2026, and the keep".
+
+- **Second set** (22 November 2026, build source `7880686f…`, 3 runs per case, all six published and passed, 98.81% for each
+  case, on the same request bytes as the first). Hello-world run 1 filled all 3 Givens with "No starting situation is stated in
+  the sources." (one minor `placeholder`, the same `prompt_conflict` reading, 96.43%) while runs 2 and 3 omitted every Given.
+  Loan-renewal kept a Given on 15 of 15 criteria, 1 repeating its When and 5 generic preconditions (counted apart).
+- **Third set** (22 November 2026, build source `4f3793a0…`, the same request bytes; all six published and passed, hello-world
+  100%, loan-renewal 97.62%). Hello-world omitted the Given on 6 of 9 criteria with no filler and gave the other 3 a generic
+  precondition. Loan-renewal omitted one Given (the first in 45 loan-renewal criteria), repeated a When once and gave 5 of 15 a
+  generic precondition, dropped none its source states, and repaired none (its two repairs replaced a Then).
+- **Counts.** Across the first three sets, 5 events (4 Givens repeating their When, 1 placeholder Given) in 72 criteria. With the
+  two later sets (builds `b8f50364…` and `4415163b…`, neither projected itself: 2 Givens repeating their When and no placeholder
+  in 48 criteria, hello-world omitting every Given, 18 of 18, and loan-renewal keeping one on 30 of 30), 7 events (6 Givens
+  repeating their When, 1 placeholder Given) in 120 criteria, below the evidence floor.
+- **Sixth set** (29 November 2026, build source `47a3d4e2…`, 3 runs per case, all nine published and passed). Hello-world run 1
+  filled all 3 Givens with the placeholder (minor `placeholder`, the same `prompt_conflict` reading) and runs 2 and 3 omitted
+  every Given.
+- **Presence rule** (user: "implement above suggestion", 30 November 2026; contract:
+  [text-field-composition.md](../design/contracts/text-field-composition.md) "Presence follows the selected schema"). The rule is
+  built from the selected schema's declaration of the property, so the criterion's `given`, which the scenarios schema leaves
+  optional, reads "Where you write this field, write nonblank prose…", and every required field's rule is byte-identical
+  (`evaluations/request-projection/field-presence-before` against `-after`: 199 of 1853 request files differ, every difference
+  the `scenarios[].given` rule; no records request and no edge case's `given`).
+- **Set run** (`2026-11-29T22-54-00Z` to `23-02-42Z`, build source `d243758f…` for all nine launches, 3 per case; the conflict
+  case is two legs): 8 published and passed, hello-world 96.43%, 92.86%, 96.43%, loan-renewal 92.86%, 96.43%, 92.86%, conflict
+  100% and 96.88%. The third conflict launch ended `workflow_invalid` at `repair-source` after 8 calls (`InvalidRequiredAuthority`,
+  a source review that returned `inconclusive` for a false conflict group) and made no second leg. It stopped before any
+  scenarios request, and only scenarios requests differ from the earlier build.
+- **Placeholder Given:** 0 of 9 hello-world criteria (3 of 9 in the sixth set). **Generic Givens:** hello-world run 4 omitted every
+  Given and runs 1 and 7 gave all 3 criteria one ("…installed and available to be started", "…available to be started"; 6 of 9, 3
+  of 9 in the third set, 0 of 9 in the sixth); the call-9 request is byte-identical across the three runs, so they are one
+  request's draws. Loan-renewal and conflict: a Given on 25 of 25 criteria, 7 with a due-date precondition ("existing due date",
+  "current due date is known") on the extension and refusal requirements (a reading of the published specifications, not
+  adjudicated). The evaluators filed 9 content-basis `unsupported_addition` in the 8 published runs (6 hello-world, 3 loan) and
+  reported different filings for the same or near-identical Given between loan-renewal runs 2, 5 and 8 and between conflict runs 6
+  and 9.
+- **Guards:** no lost source requirement, no weakened obligation filed (one borderline "can renew" in run 2 AC-001's Then, not
+  filed), no Given the source states dropped. **Benefit not demonstrated:** the placeholder did not recur in 3 runs where the
+  sixth set had it once (below the evidence floor), hello-world wrote more generic Givens than the sixth set from one
+  byte-identical request, which drew 3, 0 and 3 Givens, and loan-renewal is unchanged, as expected because the rule never
+  addressed generic preconditions.
 
 ## Decisions that changed nothing (15 November 2026)
 

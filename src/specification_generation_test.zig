@@ -7973,6 +7973,17 @@ fn incompleteDraft(a: std.mem.Allocator, fixture: *const Fixture, contracts: *co
     return .{ .snapshot = snapshot, .clarification = clarification, .validated = validated, .value = value };
 }
 
+/// The `spec.md` a paused Spec run publishes for `source`: the incomplete renderer's own view, with one open question, `S01`.
+/// Plan's tests take it from here rather than write a stand-in, so they test the file Spec really leaves behind. `a` must be an
+/// arena: the fixture's allocations are released with it.
+pub fn pausedSpecification(a: std.mem.Allocator, source: []const u8) ![]const u8 {
+    var fixture = try Fixture.init(a, source);
+    defer fixture.deinit();
+    const contracts = try @import("test_fixtures/extraction_contract.zig").Fixture.init(a);
+    const built = try incompleteDraft(a, &fixture, &contracts);
+    return @import("domain/incomplete_specification_markdown.zig").render(a, built.value, built.validated, text.normalizer);
+}
+
 test "incomplete specifications publish supported business evidence and bound questions without completion authority" {
     const draft = @import("domain/incomplete_specification.zig");
     const codec = @import("domain/incomplete_specification_markdown.zig");

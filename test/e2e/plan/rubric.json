@@ -1,14 +1,14 @@
 {
   "schema": "evaluation-rubric/v2",
   "id": "plan-quality",
-  "revision": 1,
+  "revision": 2,
   "minimum_score": 0,
   "maximum_score": 4,
   "pass_threshold_percent": 80,
   "criteria": [
     {
       "id": "requirement-preservation",
-      "description": "Each requirement's design and verification keep what the requirement states: its conditions, triggers, negations, exact values and the strength of its obligation. A design must not weaken a required ability into a permission, drop a condition, change an exact value or contradict the requirement.",
+      "description": "The plan's designs and verifications keep what each requirement states: its conditions, triggers, negations, exact values and the strength of its obligation. A design must not weaken a required ability into a permission, drop a condition, change an exact value or contradict the requirement.",
       "evidence": "In the document named specification, which is the plan, quote the design or verification lines of each requirement the plan weakens, drops or contradicts, with the lines of the source specification that state it. When every requirement is kept, quote one design line that carries an exact value or condition and its source line.",
       "weight": 1,
       "allow_not_applicable": false,
@@ -17,7 +17,7 @@
         { "score": 1, "description": "Several requirements are weakened, dropped or contradicted." },
         { "score": 2, "description": "At least one requirement loses a condition, an exact value or the strength of its obligation, or a design contradicts its requirement." },
         { "score": 3, "description": "Every requirement is kept, with a minor imprecision that does not change what is built." },
-        { "score": 4, "description": "Every requirement keeps its conditions, values, negations and obligation strength in its design and verification." }
+        { "score": 4, "description": "Every requirement keeps its conditions, values, negations and obligation strength in the plan's designs and verifications." }
       ],
       "minimum_acceptable_score": 3
     },
@@ -38,16 +38,16 @@
     },
     {
       "id": "verification-adequacy",
-      "description": "Each verification names a check that would fail if its design were wrong. It targets the requirement's own condition and outcome, including the refusal or negative path where the requirement has one, and is not a restatement of the requirement or a check that cannot fail.",
-      "evidence": "Quote each verification that cannot fail, restates its requirement or skips a path its requirement states, with the lines of the source specification that state the requirement. When all are adequate, quote one verification and the source specification lines of the requirement it checks.",
+      "description": "Each verification names a check that would fail if the behaviour it checks were built wrongly or left out. It targets the requirement's or scenario's own condition and outcome, including the refusal or negative path where there is one, and is not a restatement of what it checks or a check that cannot fail.",
+      "evidence": "Quote each verification that cannot fail, restates what it checks or skips a path that the requirement or scenario it checks states, with the lines of the source specification that state it. When all are adequate, quote one verification and the source specification lines of what it checks.",
       "weight": 1,
       "allow_not_applicable": false,
       "anchors": [
-        { "score": 0, "description": "Verifications are absent, vacuous or unrelated to their requirements." },
-        { "score": 1, "description": "Most verifications restate the requirement or cannot fail." },
-        { "score": 2, "description": "Several verifications skip a condition or a negative path that their requirement states, or one cannot fail." },
-        { "score": 3, "description": "Verifications check each requirement's outcome, with a minor gap in a condition or negative path." },
-        { "score": 4, "description": "Each verification would fail if its design were wrong and covers its requirement's conditions and outcomes, including refusals." }
+        { "score": 0, "description": "Verifications are absent, vacuous or unrelated to what they check." },
+        { "score": 1, "description": "Most verifications restate what they check or cannot fail." },
+        { "score": 2, "description": "Several verifications skip a condition or a negative path that the requirement or scenario they check states, or one cannot fail." },
+        { "score": 3, "description": "Verifications check each requirement's and scenario's outcome, with a minor gap in a condition or negative path." },
+        { "score": 4, "description": "Each verification would fail if the behaviour it checks were built wrongly and covers that requirement's or scenario's conditions and outcomes, including refusals." }
       ],
       "minimum_acceptable_score": 3
     },
@@ -68,7 +68,7 @@
     },
     {
       "id": "internal-consistency",
-      "description": "The approach and the per-requirement designs agree with each other. Two parts of the plan must not describe the same thing in conflicting ways, and a design must not depend on something another part says is absent. A design that contradicts its own requirement is scored under requirement-preservation, not here.",
+      "description": "The approach and the designs agree with each other. Two parts of the plan must not describe the same thing in conflicting ways, and a design must not depend on something another part says is absent. A design that contradicts its own requirement is scored under requirement-preservation, not here.",
       "evidence": "Quote the two plan lines that conflict, with the source specification line the thing they describe comes from. When consistent, quote an approach line and the design line that carries it out, with the source specification line of the requirement they serve.",
       "weight": 1,
       "allow_not_applicable": false,
@@ -98,7 +98,7 @@
     },
     {
       "id": "organization",
-      "description": "The plan reads clearly. The approach summarizes the whole, each section's design and verification are separate and readable, and no template filler, placeholder, engine or schema vocabulary, or escaping and formatting artefact appears in the published text.",
+      "description": "The plan reads clearly. The approach summarizes the whole, the design and verification sections are separate and readable, and no template filler, placeholder, engine or schema vocabulary, or escaping and formatting artefact appears in the published text.",
       "evidence": "Quote each line with filler, a leaked engine term, an escaping artefact or a muddled section, with the source specification line of the requirement it belongs to. When clean, quote the approach's opening line and the source specification's title line.",
       "weight": 1,
       "allow_not_applicable": false,

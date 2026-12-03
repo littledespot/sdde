@@ -130,6 +130,24 @@ test "a specification that can't be planned from ends the stage with its cause a
     try expectRejects(&unreadable, .clarification_unreadable);
 }
 
+// The gate's own rule, tested here and not in the gate's file because the incomplete renderer needs the reference fixtures, which
+// the architecture tests' module doesn't carry.
+test "the gate rejects the incomplete specification a paused Spec run publishes, with or without an answer beside it" {
+    var texts: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer texts.deinit();
+    const a = texts.allocator();
+    // The incomplete renderer's own view, which is what Spec leaves in place while a question is open and until it runs again.
+    const paused = try @import("specification_generation_test.zig").pausedSpecification(a, "The borrower receives a renewal receipt.");
+    try std.testing.expect(std.mem.indexOf(u8, paused, "**Status: Incomplete") != null);
+    const open_form: clarification.FormCapture = .{ .id = spec_form.id, .bytes = try std.mem.replaceOwned(u8, a, fixtures.closed_form, "requestedStatus: closed", "requestedStatus: open") };
+    // `spec_form` is a closed form, as when the user has answered and Spec has not yet run again to accept the answer.
+    const beside = [_][]const clarification.FormCapture{ &.{}, &.{open_form}, &.{spec_form} };
+    for (beside) |forms| {
+        const result = try plan_inputs.gate(a, paused, .{ .state = null, .forms = forms });
+        try std.testing.expectEqual(plan_inputs.Rejection.specification_invalid, result.rejected);
+    }
+}
+
 test "a form of a plan's own questions blocks nothing and is not read" {
     var scratch: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer scratch.deinit();
