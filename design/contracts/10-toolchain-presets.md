@@ -18,11 +18,11 @@ Part of the [proposed design](../design.md#10-development-environment-presets), 
   implemented contract instead rejects the whole registry
   ([F0003 §3.1](../features/F0003-Toolchain.md#31-package-layout-and-limits)).
 
-**Current authoring boundary:** [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract) documents the implemented closed package/project shapes: a preset declares its stack's naming rules, and the engine's policies name only its own files.
+**Current authoring boundary:** [F0003 §3](../features/F0003-Toolchain.md#3-closed-loading-and-publication-contract) documents the implemented closed package/project shapes: a preset declares its stack's naming rules, file kinds, placements and commands, the first form of §10.3–§10.4, and the engine's policies name only its own files.
 The richer policy concepts below are proposed design, not additional currently accepted YAML fields.
 [ADR 0051](../decisions/0051-stack-agnostic-engine.md) rules that, once built, they too live in the preset documents as closed data, and the engine holds no stack's rules.
 It supersedes every clause below that has the engine register or name a stack's own reader, adapter, extractor, check, build model or tool (§10.2, §10.4, §10.5, §10.7, §10.8);
-in their place the engine reaches a stack only through the data and commands the toolchain declares, in one shape for every stack, package management included (none of this is built).
+in their place the engine reaches a stack only through the data and commands the toolchain declares, in one shape for every stack, package management included (the stages that read them are not built).
 
 React, Node, Java, and .NET should not be four flat, monolithic alternatives. React is a framework, Node is a runtime, Java is a language/ecosystem, and .NET is a runtime/toolchain. Presets must therefore be composable.
 
@@ -32,7 +32,7 @@ React, Node, Java, and .NET should not be four flat, monolithic alternatives. Re
 
 - [F0003 §3.2–§3.3](../features/F0003-Toolchain.md#32-exact-schemas) owns the preset and project
   YAML 1.2 contracts (documented by
-  [toolchain-preset-v2.schema.json](../schemas/toolchain-preset-v2.schema.json) and
+  [toolchain-preset-v3.schema.json](../schemas/toolchain-preset-v3.schema.json) and
   [project-toolchain-v2.schema.json](../schemas/project-toolchain-v2.schema.json), which runtime
   code does not load): exact `MAJOR.MINOR.PATCH` package references with no range or implicit
   `latest`, the closed `layer` enum, and an acyclic closure holding each identity once with no

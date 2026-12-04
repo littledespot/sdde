@@ -70,3 +70,63 @@ test "a form that is open is not closed" {
     try testing.expect(!std.mem.eql(u8, open, base));
     try testing.expectEqual(clarification.RequestedStatus.open, clarification_form.read(open).?.form.status);
 }
+
+test "the development cases' stack preset is valid under this build's toolchain contract" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const toolchain = @import("domain/toolchain.zig");
+    const filename = "node-typescript-vitest.toolchain-preset.yaml";
+    const bytes = try read(a, "test/e2e/config", filename);
+    var parser: @import("adapters/parsers/toolchain_documents.zig").Adapter = .{};
+    const documents = try parser.parser().parse(a, &.{.{ .name = filename, .bytes = bytes }});
+    const registry = try @import("domain/toolchain_schema.zig").parseRegistry(a, documents);
+    const stack = @import("domain/toolchain_stack.zig");
+    try @import("domain/toolchain_registry.zig").validateClosures(a, registry);
+    const preset = registry.presets[0];
+    const safety = @import("domain/toolchain_safety.zig");
+    const owner = try safety.validate(testing.allocator, &.{preset.policy()}, @import("composition/toolchain_policy_registry.zig").registry);
+    defer safety.deinitOwner(owner);
+    const policies = safety.value(owner).policies();
+    // The roles the case projects can fill: they have `build` and `test` scripts, TypeScript and no linter.
+    for ([_]toolchain.CommandRole{ .install, .@"validate-package", .build, .typecheck, .@"test", .@"test-file" }) |role| try testing.expect(stack.commandFor(policies, role) != null);
+    try testing.expect(stack.commandFor(policies, .lint) == null);
+    // Its placements build the paths of its kinds from a name source, and each, as an existing file, is of that kind.
+    const paths = @import("domain/project_path.zig");
+    const text = @import("test_fixtures/reference_text.zig");
+    for ([_][3][]const u8{ .{ "ts.new-module", "src/loan-renewal.ts", "ts.module" }, .{ "ts.new-unit-test", "src/loan-renewal.test.ts", "ts.unit-test" } }) |expected| {
+        const placement = for (preset.placements) |item| {
+            if (std.mem.eql(u8, item.id, expected[0])) break item;
+        } else return error.TestUnexpectedResult;
+        const built = (try paths.candidate(a, policies, &.{}, placement, "Loan renewal", text.normalizer, text.folder, text.classifier)).path;
+        try testing.expectEqualStrings(expected[1], built);
+        try testing.expectEqualStrings(expected[2], (try paths.classify(a, policies, &.{}, built, text.normalizer, text.folder)).kind.kind);
+    }
+}
+
+test "kebab-case@1 splits words at non-ASCII punctuation and spaces and names nothing with another non-ASCII character, under the production classifier" {
+    const transforms = @import("domain/name_transform.zig");
+    const text = @import("test_fixtures/reference_text.zig");
+    for ([_][2][]const u8{
+        .{ "Customer\u{2019}s account", "customer-s-account" }, // a right single quotation mark (Pf)
+        .{ "Loan\u{2014}renewal", "loan-renewal" }, // an em dash (Pd)
+        .{ "Loan\u{00A0}renewal", "loan-renewal" }, // a no-break space (Zs)
+        .{ "Loan\u{00AD}renewal", "loan-renewal" }, // a soft hyphen (Cf)
+    }) |vector| {
+        const stem = (try transforms.apply(testing.allocator, .kebab_case_v1, vector[0], text.classifier)).?;
+        defer testing.allocator.free(stem);
+        try testing.expectEqualStrings(vector[1], stem);
+    }
+    // A letter, a combining mark, a digit and a symbol outside ASCII have no ASCII spelling but a transliteration.
+    for ([_][]const u8{ "Caf\u{00E9}", "Cafe\u{0301}", "Size\u{00B2}", "Widget\u{2122}", "Price \u{20AC}", "\u{0661}2" }) |source| {
+        try testing.expect(try transforms.apply(testing.allocator, .kebab_case_v1, source, text.classifier) == null);
+    }
+}
+
+test "an engine root in another letter case is the same root to a case-folding filesystem, outside ASCII too" {
+    const paths = @import("domain/project_path.zig");
+    const text = @import("test_fixtures/reference_text.zig");
+    try testing.expect(try paths.locked(testing.allocator, &.{"Sp\u{00E9}cs"}, "SP\u{00C9}CS/x.md", text.normalizer, text.folder));
+    try testing.expect(try paths.locked(testing.allocator, &.{"Sp\u{00E9}cs"}, "spe\u{0301}cs/x.md", text.normalizer, text.folder));
+    try testing.expect(!try paths.locked(testing.allocator, &.{"Sp\u{00E9}cs"}, "Specs/x.md", text.normalizer, text.folder));
+}

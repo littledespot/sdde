@@ -18,6 +18,8 @@
   by role"), which Decision 3 and derived choice 8 record. Live Plan sets then showed a
   backslash before each backtick of a model's code span, and the user decided the span prints
   as inline code ("amend ADR 0049 Decision 4 for the code spans"), which Decision 4 records.
+- **Amended by:** [ADR 0050](0050-plan-design-decisions.md) Decision 7: Plan reads its toolchain
+  first, and the gate of Decision 2 is its own action after the feature log activates.
 - **Amends:**
   - [18-plan.md](../contracts/18-plan.md) §18.1 for the first slice only, as PLAN01 PD4 lists:
     the inputs, the entry gate, no reference, no `reference-context.md`, no comparison with a
@@ -31,7 +33,7 @@
     exact segments the inline code of a view: a Plan view's model text also holds the inline
     code spans that the shared scan finds in it, as display only (Decision 4).
   - [ADR 0031](0031-stage-actions.md): steps shared by two stages (Decision 6).
-  - [§13](../design.md#13-action-catalogue): the six Plan actions, entered in
+  - [§13](../design.md#13-action-catalogue): the Plan actions, entered in
     [13.2](../contracts/actions/13-02-invocation-stage-gates.md) and
     [13.5](../contracts/actions/13-05-artifacts-rendering-traceability.md).
   - The architecture rule on which request builders carry the principle files, and
@@ -165,9 +167,8 @@ whether a plan built this way is any good. The slice is the path, not Plan.
    enum of SPEC01 C23 isn't built for Plan.
 6. **The gate checks what Spec published, not that Spec ran.** It reads `spec.md` and the `S`
    forms and never Spec's state, which PD4 keeps Plan from reading. A `spec.md` that parses is
-   taken as Spec's output, including one the user has since edited (PD4). The gate is the
-   definition's first step today, ahead of the feature log's activation; PLAN01 PD11 holds
-   whether the log should activate before it.
+   taken as Spec's output, including one the user has since edited (PD4). The gate runs after
+   the feature log activates and before any model request (ADR 0050 Decision 7).
 7. **What the gate counts.**
    - **Incomplete.** The view a paused Spec publishes carries a status line under its title
      that the codec rejects, so the gate refuses it as `specification_invalid` (derived choice

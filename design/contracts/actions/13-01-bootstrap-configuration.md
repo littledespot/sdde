@@ -418,17 +418,24 @@ One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with nine int
      first. Rejects `InvalidToolchain`, including for a short or long result.
   5. `validateProject`: accepts exactly the `schema` and `presets` fields, with a bounded
      package reference list. Rejects `InvalidToolchain`.
-  6. `validateRegistry`: reads each preset's five fields (schema, `package@version`, layer,
-     `extends`, `naming`), sorts by layer then package, and checks the registry is complete for
-     inheritance and that no preset takes an engine rule's ID. Rejects `InvalidToolchain` for a
-     malformed or duplicate package, an invalid or `reserved` naming rule, or too many presets.
+  6. `validateRegistry`: reads each preset's eight fields (schema, `package@version`, layer,
+     `extends`, `naming`, `files`, `placements`, `commands`) and validates each preset's rules
+     alone ([F0003 §3.2](../../features/F0003-Toolchain.md#32-exact-schemas)), sorts by layer then
+     package, and checks that no preset takes an engine rule's ID and that each preset's closure,
+     itself and the presets it extends, resolves and validates as one selection. Rejects
+     `InvalidToolchain` for a malformed or duplicate package, an invalid or `reserved` naming
+     rule, an invalid file kind, placement or command, an unresolved closure, an ID declared
+     twice or a role filled twice within a closure, an unresolved reference, an inference tie,
+     or too many presets.
   7. `resolveInheritance`: resolves the project layer's complete preset inheritance closure from
      `paths.toolchainPreset`. Rejects `InvalidToolchain` for a missing, conflicting, duplicate or
      cyclic reference.
-  8. `compose`: lists each resolved preset's naming rules, in resolved order, under its
-     package reference. Rejects `InvalidToolchain`.
+  8. `compose`: lists each resolved preset's naming rules, file kinds, placements and commands,
+     in resolved order, under its package reference. Rejects `InvalidToolchain`.
   9. `validateSafety`: applies every engine policy, then the presets' rules, each validated, with
-     no ID declared twice; the only constructor of `ValidToolchain`. Rejects `InvalidToolchain`.
+     no ID declared twice, at most one command for each role, every reference resolved among
+     the selected presets and no inference tie; the only constructor of `ValidToolchain`.
+     Rejects `InvalidToolchain`.
 
 ## `CompileNamingPolicyAction` (`compile-naming-policy`)
 

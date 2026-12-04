@@ -4,21 +4,28 @@ version: 1
 shortcode: PLAN
 invoke: plan-invocation
 policy: core.plan-output@1
-start: inputs
+start: toolchain
 resources:
   protocol-prompt: plan/protocol.prompt.md
   plan-prompt: plan/plan.prompt.md
   plan-schema: plan/plan.schema.json
 steps:
+  toolchain:
+    use: prepare-toolchain
+    on:
+      ok: inputs
+      failed: end.failed
   inputs:
     use: prepare-plan-inputs
     on:
       ok: logging
-      blocked: end.blocked
       failed: end.failed
   logging:
     use: activate-feature-logging
-    on: {ok: principles, blocked: end.blocked, failed: end.failed, cancelled: end.cancelled}
+    on: {ok: gate, blocked: end.blocked, failed: end.failed, cancelled: end.cancelled}
+  gate:
+    call: input-gate
+    on: {ok: principles, blocked: end.blocked, failed: end.failed}
   principles:
     use: capture-principle-registry
     on: {ok: requests, failed: end.failed}
@@ -38,6 +45,12 @@ steps:
     use: publish-workflow-output
     on: {ok: end.ok, needs-user: end.needs-user, cancelled: end.cancelled, failed: end.failed}
 subgraphs:
+  input-gate:
+    start: check
+    steps:
+      check:
+        use: gate-plan-inputs
+        on: {ok: end.ok, blocked: end.blocked, failed: end.failed}
   generate-plan:
     start: input
     steps:

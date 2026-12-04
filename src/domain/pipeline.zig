@@ -110,6 +110,8 @@ pub const DataKey = enum {
     authentication_progress,
     actor_observation,
     plan_invocation,
+    /// The published `spec.md` as Plan's inputs stage read it, or null when the feature holds none; the gate judges it.
+    plan_specification,
     plan_inputs,
     plan_document,
     rendered_plan,

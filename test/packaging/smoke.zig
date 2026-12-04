@@ -234,7 +234,7 @@ pub fn add(b: *std.Build, executable: *std.Build.Step.Compile) *std.Build.Step.R
     _ = toolchain_directory.add(".sddtoolkit.json", configuration);
     _ = toolchain_directory.add(".sddtoolkit/workflows/toolchain.workflow.yaml", @embedFile("../../src/test_fixtures/toolchain.workflow.yaml"));
     _ = toolchain_directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v2\npresets: [core@1.0.0]\n");
-    _ = toolchain_directory.add(".sddtoolkit/toolchainPreset/core.toolchain-preset.yaml", "schema: toolchain-preset/v2\npackage: core@1.0.0\nlayer: environment\nextends: []\nnaming: []\n");
+    _ = toolchain_directory.add(".sddtoolkit/toolchainPreset/core.toolchain-preset.yaml", "schema: toolchain-preset/v3\npackage: core@1.0.0\nlayer: environment\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming: []\n");
     const toolchain_command = std.Build.Step.Run.create(b, "run packaged YAML-selected toolchain operations");
     toolchain_command.addFileArg(toolchain_executable);
     toolchain_command.addArg("toolchain-check");
@@ -355,7 +355,9 @@ pub fn add(b: *std.Build, executable: *std.Build.Step.Compile) *std.Build.Step.R
         inline for (comptime workflow_resources.paths(@embedFile("../../design/workflows/plan.workflow.yaml"))) |path| {
             _ = directory.addCopyFile(b.path("design/workflows/" ++ path), ".sddtoolkit/workflows/" ++ path);
         }
+        // Plan reads its toolchain first (ADR 0050 Decision 7): an installed preset it does not select gives it a preset root.
         _ = directory.add(".sddtoolkit/principles/toolchain.yaml", "schema: project-toolchain/v2\npresets: []\n");
+        _ = directory.add(".sddtoolkit/toolchainPreset/unused.toolchain-preset.yaml", "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: environment\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming: []\n");
         _ = directory.addCopyFile(b.path("test/e2e/wf-002-loan-renewal/plan/spec.md"), "requirements/current/chosen/spec.md");
         const check = std.Build.Step.Run.create(b, "load the packaged Plan YAML and resources, and read a published specification, without source assets or credentials");
         check.addFileArg(packaged);

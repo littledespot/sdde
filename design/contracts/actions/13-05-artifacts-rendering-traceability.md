@@ -502,7 +502,7 @@ in-memory registry candidates; only the final revision is prepared with the outp
 
 ## Plan first slice ([ADR 0049](../../decisions/0049-plan-first-slice.md))
 
-The actions of the first Plan workflow, after `prepare-plan-inputs`
+The actions of the first Plan workflow, after `prepare-plan-inputs` and `gate-plan-inputs`
 ([13.2](13-02-invocation-stage-gates.md#prepareplaninputsaction-prepare-plan-inputs)).
 
 ## `BuildPlanInputAction` (`build-plan-input`)

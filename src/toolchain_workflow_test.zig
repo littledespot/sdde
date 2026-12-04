@@ -15,7 +15,7 @@ const steps = stage.steps;
 // at its edge: its contract, every failing step, cancellation between steps and cleanup.
 
 const no_policies: toolchain.PolicyRegistry = .{ .contracts = &.{} };
-const locked_policy: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "core.safety@1", .naming = &.{} }} };
+const locked_policy: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "core.safety@1", .naming = &.{}, .files = &.{}, .placements = &.{}, .commands = &.{} }} };
 
 const key_schema: toolchain.RawNode = .{ .scalar = "schema" };
 const key_presets: toolchain.RawNode = .{ .scalar = "presets" };
@@ -23,6 +23,9 @@ const key_package: toolchain.RawNode = .{ .scalar = "package" };
 const key_layer: toolchain.RawNode = .{ .scalar = "layer" };
 const key_extends: toolchain.RawNode = .{ .scalar = "extends" };
 const key_naming: toolchain.RawNode = .{ .scalar = "naming" };
+const key_files: toolchain.RawNode = .{ .scalar = "files" };
+const key_placements: toolchain.RawNode = .{ .scalar = "placements" };
+const key_commands: toolchain.RawNode = .{ .scalar = "commands" };
 const key_id: toolchain.RawNode = .{ .scalar = "id" };
 const key_kind: toolchain.RawNode = .{ .scalar = "kind" };
 const key_value: toolchain.RawNode = .{ .scalar = "value" };
@@ -68,6 +71,9 @@ fn presetRoot(package: *const toolchain.RawNode, extends: *const toolchain.RawNo
         .{ .key = &key_layer, .value = &layer_value },
         .{ .key = &key_extends, .value = extends },
         .{ .key = &key_naming, .value = naming },
+        .{ .key = &key_files, .value = &empty_sequence },
+        .{ .key = &key_placements, .value = &empty_sequence },
+        .{ .key = &key_commands, .value = &empty_sequence },
     } };
 }
 const project_root = projectRoot(&base_sequence);
@@ -80,6 +86,10 @@ const invalid_rule_preset_root = presetRoot(&base_ref, &empty_sequence, &invalid
 // A second valid preset that declares the same rule ID as `rule_preset_root`: each is valid alone, and selecting both is
 // a conflict only the safety gate sees.
 const same_rule_preset_root = presetRoot(&other_ref, &empty_sequence, &rule_sequence);
+// The same rule ID again, in a preset that extends the one declaring it: its own closure redefines a rule, so it is
+// invalid whether or not a project selects it.
+const redefining_preset_root = presetRoot(&other_ref, &base_sequence, &rule_sequence);
+const redefining_preset_document: toolchain.RawDocument = .{ .name = "other.toolchain-preset.yaml", .root = &redefining_preset_root };
 const both_presets_project_document: toolchain.RawDocument = .{ .name = toolchain.project_filename, .root = &both_presets_project_root };
 const same_rule_preset_document: toolchain.RawDocument = .{ .name = "other.toolchain-preset.yaml", .root = &same_rule_preset_root };
 const project_document: toolchain.RawDocument = .{ .name = toolchain.project_filename, .root = &project_root };
@@ -225,7 +235,7 @@ test "a failure in each internal step names that step and propagates the step's 
     // A preset document is not a project document.
     var validate_project: Fake = .{ .documents = &.{ preset_document, preset_document } };
     try expectStops(&validate_project, no_policies, .validate_project, error.InvalidToolchain);
-    // A preset whose parent is absent fails the complete-registry check.
+    // A preset whose parent is absent fails its closure check.
     var validate_registry: Fake = .{ .documents = &.{ project_document, orphan_preset_document } };
     try expectStops(&validate_registry, no_policies, .validate_registry, error.InvalidToolchain);
     // The project selects a preset the registry does not hold.
@@ -237,6 +247,10 @@ test "a failure in each internal step names that step and propagates the step's 
     // An installed preset with a rule the lexical contract refuses stops the registry step, though nothing selects it.
     var unselected_invalid: Fake = .{ .documents = &.{ missing_preset_project_document, invalid_rule_preset_document } };
     try expectStops(&unselected_invalid, no_policies, .validate_registry, error.InvalidToolchain);
+    // So does an installed preset whose own closure redeclares a rule, though the project selects only the preset it
+    // extends.
+    var unselected_closure: Fake = .{ .documents = &.{ project_document, rule_preset_document, redefining_preset_document }, .entries = &.{ entry_a, entry_b } };
+    try expectStops(&unselected_closure, no_policies, .validate_registry, error.InvalidToolchain);
 }
 
 test "a source that reports a cancellation stops its step cancelled, and one that fails stays an invalid toolchain" {
@@ -292,6 +306,9 @@ test "an allocation failure in an internal step reports that step and propagates
             safety.deinitOwner(owner);
             break;
         } else |err| {
+            // An induced allocation failure and a rejection are the same error, so a failure with
+            // none induced is a rejection every later index repeats: fail rather than loop forever.
+            if (!failing.has_induced_failure) return error.FailureNotInduced;
             try std.testing.expectEqual(error.InvalidToolchain, err);
             seen[@intFromEnum(diagnostic.step.?)] = true;
         }
@@ -312,6 +329,8 @@ test "an allocation failure while building the safety owner reports validate_saf
             safety.deinitOwner(owner);
             break;
         } else |err| {
+            // As above: a rejection at validate_safety would otherwise repeat at every later index.
+            if (!failing.has_induced_failure) return error.FailureNotInduced;
             try std.testing.expectEqual(error.InvalidToolchain, err);
             try std.testing.expectEqual(@as(?stage.Step, .validate_safety), diagnostic.step);
         }
@@ -375,7 +394,7 @@ test "the project step reads the first document and the registry step the rest" 
     // An installed preset with a rule the lexical contract refuses, or one that takes an engine rule's ID, is invalid
     // though nothing selects it.
     try std.testing.expectError(error.InvalidToolchain, steps.validateRegistry(arena.allocator(), &.{ project_document, invalid_rule_preset_document }, locked_policy));
-    const engine_rule_policy: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "core.safety@1", .naming = &.{.{ .id = .{ .bytes = "base.source" }, .kind = .reserved, .value = "engine.yaml", .case_sensitive = true }} }} };
+    const engine_rule_policy: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "core.safety@1", .naming = &.{.{ .id = .{ .bytes = "base.source" }, .kind = .reserved, .value = "engine.yaml", .case_sensitive = true }}, .files = &.{}, .placements = &.{}, .commands = &.{} }} };
     try std.testing.expectError(error.InvalidToolchain, steps.validateRegistry(arena.allocator(), &.{ project_document, rule_preset_document }, engine_rule_policy));
 }
 
@@ -399,7 +418,7 @@ test "resolution, composition and safety validation chain, and only safety const
     try std.testing.expectEqualStrings("core.safety@1", policies[0].id);
     try std.testing.expectEqualStrings("base@1.0.0", policies[1].id);
     // A preset that takes an engine policy's ID is refused.
-    try std.testing.expectError(error.InvalidToolchain, steps.validateSafety(std.testing.allocator, &.{.{ .id = "core.safety@1", .naming = &.{} }}, locked_policy));
+    try std.testing.expectError(error.InvalidToolchain, steps.validateSafety(std.testing.allocator, &.{.{ .id = "core.safety@1", .naming = &.{}, .files = &.{}, .placements = &.{}, .commands = &.{} }}, locked_policy));
 }
 
 fn bindingStep() compilation.CompiledStep {

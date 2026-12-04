@@ -180,6 +180,7 @@ pub const Operations = struct {
     prepare_cancelled_clarification_output: authentication_workflow.PrepareCancelled,
     plan_invocation: plan_workflow.Invocation,
     prepare_plan_inputs: plan_workflow.PrepareInputs,
+    gate_plan_inputs: plan_workflow.Gate,
     build_plan_input: plan_workflow.BuildInput,
     admit_plan: plan_workflow.Admit,
     render_plan: plan_workflow.Render,
@@ -282,6 +283,7 @@ pub const Assembly = struct {
             .prepare_cancelled_clarification_output = .{ .allocator = allocator },
             .plan_invocation = .{ .allocator = allocator },
             .prepare_plan_inputs = .{ .allocator = allocator, .action = .{ .normalizer = unicode, .feature_inspector = feature_inspector, .specification_source = specification_capture, .input_source = input_capture } },
+            .gate_plan_inputs = .{ .allocator = allocator },
             .build_plan_input = .{ .allocator = allocator },
             .admit_plan = .{ .allocator = allocator },
             .render_plan = .{ .allocator = allocator },
@@ -397,11 +399,11 @@ const profiles = core.profiles ++ [_]@import("../domain/workflow_operation.zig")
         .allowed_terminal_outcomes = &.{ .ok, .invalid, .needs_user, .blocked, .failed, .cancelled },
     },
     .{
-        // The plan reads the published specification, its forms and the principles, makes one model request and writes `plan.md`.
-        // It asks the user nothing, but the generic publisher declares a needs-user outcome that every definition using it
-        // routes, so the profile admits it; a plan's prepared output is `ok` and never produces it.
+        // The plan reads its toolchain, the published specification, its forms and the principles, makes one model request
+        // and writes `plan.md`. It asks the user nothing, but the generic publisher declares a needs-user outcome that every
+        // definition using it routes, so the profile admits it; a plan's prepared output is `ok` and never produces it.
         .id = "core.plan-output@1",
-        .allowed_capabilities = &.{ .principle_read, .feature_read, .feature_input_read, .model_provider, .provider_authorization, .feature_output_write, .feature_logging },
+        .allowed_capabilities = &.{ .toolchain_read, .toolchain_parser, .principle_read, .feature_read, .feature_input_read, .model_provider, .provider_authorization, .feature_output_write, .feature_logging },
         .allowed_terminal_outcomes = &.{ .ok, .invalid, .needs_user, .blocked, .failed, .cancelled },
     },
     .{

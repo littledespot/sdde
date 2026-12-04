@@ -26,14 +26,16 @@ const output_values = @import("workflow_output_binding.zig");
 const stage = @import("../actions/plan/prepare_plan_inputs.zig");
 
 pub const invocation_schema = values.schema(.plan_invocation, invocation_types.Invocation, 1, 64 * 1024);
-/// What the entry stage decided: the inputs a plan is made from, or why it can't be made.
+/// `spec.md` as the inputs stage read it, or null when the feature holds none.
+pub const specification_schema = values.schema(.plan_specification, ?[]const u8, 1, values.max_value_bytes);
+/// What the gate decided: the inputs a plan is made from, or why it can't be made.
 pub const inputs_schema = values.schema(.plan_inputs, plan_inputs.Result, 1, values.max_value_bytes);
 /// What admission made of the model's answer: the plan, or that none can be made from it.
 pub const document_schema = values.schema(.plan_document, plan.Admission, 1, values.max_value_bytes);
 pub const rendered_schema = values.schema(.rendered_plan, []const u8, 1, values.max_value_bytes);
-pub const schemas = [_]data.Schema{ invocation_schema, inputs_schema, document_schema, rendered_schema };
+pub const schemas = [_]data.Schema{ invocation_schema, specification_schema, inputs_schema, document_schema, rendered_schema };
 
-/// The inputs a later step plans from. The YAML routes a rejected entry stage to its end, so a step that runs finds them.
+/// The inputs a later step plans from. The YAML routes the gate's refusal to its end, so a step that runs finds them.
 fn readInputs(view: *const data.View) operations.Error!plan_inputs.Inputs {
     const held = values.read(view, inputs_schema, plan_inputs.Result) catch |operation_error| return operation_error;
     return switch (held.*) {
@@ -73,8 +75,6 @@ pub const Invocation = struct {
 // functions, not operations, and its intermediates never become pipeline data.
 pub const PrepareInputs = struct {
     pub const Action = stage.Action;
-    /// A specification that can't be planned from blocks the run before any model call.
-    pub const outcomes = [_]workflow.OutcomeTag{ .ok, .blocked, .failed };
     allocator: std.mem.Allocator,
     action: Action,
     pub fn invoke(context: ?*@This(), input: operations.Input) operations.Error!execution.Candidate {
@@ -89,21 +89,37 @@ pub const PrepareInputs = struct {
             if (input.step.stage_step) |slot| slot.name = if (diagnostic.step) |step| @tagName(step) else null;
             return operation_error;
         };
-        const rejected = staged.result == .rejected;
-        if (rejected) if (input.step.stage_step) |slot| {
-            slot.name = @tagName(stage.Step.gate_inputs);
-        };
         var delta: pipeline.NodeDelta = .{};
         errdefer for (delta.data_writes) |slot| if (slot) |written| values.destroy(written);
         delta.data_writes[@intFromEnum(feature_values.directory.key)] = values.create(self.allocator, feature_values.directory, feature.Directory, staged.feature) catch |operation_error| return operation_error;
         delta.data_writes[@intFromEnum(clarification_values.paths_schema.key)] = values.create(self.allocator, clarification_values.paths_schema, artifacts.FeaturePaths, staged.paths) catch |operation_error| return operation_error;
         delta.data_writes[@intFromEnum(clarification_values.captures_schema.key)] = values.create(self.allocator, clarification_values.captures_schema, clarification.Captures, staged.captures) catch |operation_error| return operation_error;
-        delta.data_writes[@intFromEnum(inputs_schema.key)] = values.create(self.allocator, inputs_schema, plan_inputs.Result, staged.result) catch |operation_error| return operation_error;
-        return .{
-            .outcome = if (rejected) .blocked else .ok,
-            .delta = delta,
-            .diagnostic = if (rejected) plan_inputs.cause(staged.result.rejected) else null,
-        };
+        delta.data_writes[@intFromEnum(specification_schema.key)] = values.create(self.allocator, specification_schema, ?[]const u8, staged.specification) catch |operation_error| return operation_error;
+        return .{ .outcome = .ok, .delta = delta };
+    }
+};
+
+/// The gate, after the feature log activates: a specification that can't be planned from blocks the run, logged, before
+/// any model call.
+pub const Gate = struct {
+    pub const Action = @import("../actions/plan/gate_plan_inputs.zig").Action;
+    pub const outcomes = [_]workflow.OutcomeTag{ .ok, .blocked, .failed };
+    allocator: std.mem.Allocator,
+    action: Action = .{},
+    pub fn invoke(context: ?*@This(), input: operations.Input) operations.Error!execution.Candidate {
+        const self = context.?;
+        const view = &input.step.data;
+        const specification = values.read(view, specification_schema, ?[]const u8) catch |operation_error| return operation_error;
+        const captured = values.read(view, clarification_values.captures_schema, clarification.Captures) catch |operation_error| return operation_error;
+        var arena: std.heap.ArenaAllocator = .init(self.allocator);
+        defer arena.deinit();
+        const result = self.action.execute(arena.allocator(), specification.*, captured.*) catch |operation_error| return operation_error;
+        var candidate = try publish(self.allocator, inputs_schema, plan_inputs.Result, result);
+        if (result == .rejected) {
+            candidate.outcome = .blocked;
+            candidate.diagnostic = plan_inputs.cause(result.rejected);
+        }
+        return candidate;
     }
 };
 

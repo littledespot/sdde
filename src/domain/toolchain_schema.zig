@@ -1,6 +1,8 @@
 const std = @import("std");
 const toolchain = @import("toolchain.zig");
 const naming = @import("naming_rule.zig");
+const stack = @import("toolchain_stack.zig");
+const transforms = @import("name_transform.zig");
 
 /// The project layer: exactly `schema` and `presets`. It names no rule of its own (ADR 0051).
 pub fn parseProject(allocator: std.mem.Allocator, document: toolchain.RawDocument) toolchain.Error!toolchain.Project {
@@ -14,7 +16,7 @@ pub fn parseRegistry(allocator: std.mem.Allocator, documents: []const toolchain.
     const presets = allocator.alloc(toolchain.Preset, documents.len) catch return error.InvalidToolchain;
     for (documents, presets) |document, *preset| {
         const map = mapping(document.root) orelse return error.InvalidToolchain;
-        if (map.len != 5 or !scalarEquals(field(map, "schema"), toolchain.preset_schema)) return error.InvalidToolchain;
+        if (map.len != 8 or !scalarEquals(field(map, "schema"), toolchain.preset_schema)) return error.InvalidToolchain;
         const package = scalar(field(map, "package")) orelse return error.InvalidToolchain;
         if (!packageRefValid(package)) return error.InvalidToolchain;
         const split = std.mem.lastIndexOfScalar(u8, package, '@') orelse return error.InvalidToolchain;
@@ -24,7 +26,11 @@ pub fn parseRegistry(allocator: std.mem.Allocator, documents: []const toolchain.
             .layer = std.meta.stringToEnum(toolchain.Layer, scalar(field(map, "layer")) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain,
             .extends = try refList(allocator, field(map, "extends"), toolchain.max_refs, packageRefValid),
             .naming = try namingList(allocator, field(map, "naming")),
+            .files = try fileKinds(allocator, field(map, "files")),
+            .placements = try placementList(allocator, field(map, "placements")),
+            .commands = try commandList(allocator, field(map, "commands")),
         };
+        try stack.validatePolicy(preset.policy());
     }
     std.mem.sort(toolchain.Preset, presets, {}, lessPreset);
     for (presets, 0..) |preset, index| {
@@ -118,6 +124,101 @@ fn namingList(allocator: std.mem.Allocator, node: ?*const toolchain.RawNode) too
 
 /// The naming kinds a preset may declare: every kind but `reserved`.
 const PresetKind = enum { extension, exact, glob, manifest };
+
+/// A preset's file kinds: exactly `{id, root, include, exclude, intents, inferencePriority}`, the include and exclude
+/// lists naming rules by ID and the priority a YAML integer the engine's priority type holds.
+fn fileKinds(allocator: std.mem.Allocator, node: ?*const toolchain.RawNode) toolchain.Error![]const toolchain.FileKind {
+    const items = try sequenceOf(node, stack.max_entries);
+    const kinds = allocator.alloc(toolchain.FileKind, items.len) catch return error.InvalidToolchain;
+    for (items, kinds) |item, *kind| {
+        const map = try exactly(item, &.{ "id", "root", "include", "exclude", "intents", "inferencePriority" });
+        kind.* = .{
+            .id = scalar(field(map, "id")) orelse return error.InvalidToolchain,
+            .root = scalar(field(map, "root")) orelse return error.InvalidToolchain,
+            .include = try scalarList(allocator, field(map, "include"), stack.max_entries),
+            .exclude = try scalarList(allocator, field(map, "exclude"), stack.max_entries),
+            .intents = try enumList(toolchain.Intent, allocator, field(map, "intents")),
+            .inference_priority = try integer(u16, field(map, "inferencePriority")),
+        };
+    }
+    return kinds;
+}
+
+fn integer(comptime T: type, node: ?*const toolchain.RawNode) toolchain.Error!T {
+    const present = node orelse return error.InvalidToolchain;
+    return switch (present.*) {
+        .integer => |value| std.math.cast(T, value) orelse error.InvalidToolchain,
+        else => error.InvalidToolchain,
+    };
+}
+
+/// A preset's placements: exactly `{id, kind, directory, transform, prefix, suffix}`, the transform one of the
+/// engine's by its versioned ID.
+fn placementList(allocator: std.mem.Allocator, node: ?*const toolchain.RawNode) toolchain.Error![]const toolchain.Placement {
+    const items = try sequenceOf(node, stack.max_entries);
+    const placements = allocator.alloc(toolchain.Placement, items.len) catch return error.InvalidToolchain;
+    for (items, placements) |item, *placement| {
+        const map = try exactly(item, &.{ "id", "kind", "directory", "transform", "prefix", "suffix" });
+        placement.* = .{
+            .id = scalar(field(map, "id")) orelse return error.InvalidToolchain,
+            .kind = scalar(field(map, "kind")) orelse return error.InvalidToolchain,
+            .directory = scalar(field(map, "directory")) orelse return error.InvalidToolchain,
+            .transform = transforms.Transform.parse(scalar(field(map, "transform")) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain,
+            .prefix = scalar(field(map, "prefix")) orelse return error.InvalidToolchain,
+            .suffix = scalar(field(map, "suffix")) orelse return error.InvalidToolchain,
+        };
+    }
+    return placements;
+}
+
+/// A preset's commands: exactly `{id, role, argv, mutability}`, the role one of the engine's fixed roles and the
+/// mutability one of §10.4's.
+fn commandList(allocator: std.mem.Allocator, node: ?*const toolchain.RawNode) toolchain.Error![]const toolchain.Command {
+    const items = try sequenceOf(node, stack.max_entries);
+    const commands = allocator.alloc(toolchain.Command, items.len) catch return error.InvalidToolchain;
+    for (items, commands) |item, *command| {
+        const map = try exactly(item, &.{ "id", "role", "argv", "mutability" });
+        command.* = .{
+            .id = scalar(field(map, "id")) orelse return error.InvalidToolchain,
+            .role = std.meta.stringToEnum(toolchain.CommandRole, scalar(field(map, "role")) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain,
+            .argv = try scalarList(allocator, field(map, "argv"), stack.max_arguments),
+            .mutability = std.meta.stringToEnum(toolchain.Mutability, scalar(field(map, "mutability")) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain,
+        };
+    }
+    return commands;
+}
+
+fn sequenceOf(node: ?*const toolchain.RawNode, maximum: usize) toolchain.Error![]const *const toolchain.RawNode {
+    const present = node orelse return error.InvalidToolchain;
+    const items = switch (present.*) {
+        .sequence => |values| values,
+        else => return error.InvalidToolchain,
+    };
+    if (items.len > maximum) return error.InvalidToolchain;
+    return items;
+}
+
+/// A mapping with exactly the named keys, each once.
+fn exactly(node: *const toolchain.RawNode, comptime names: []const []const u8) toolchain.Error![]const toolchain.Pair {
+    const map = mapping(node) orelse return error.InvalidToolchain;
+    if (map.len != names.len) return error.InvalidToolchain;
+    inline for (names) |name| if (field(map, name) == null) return error.InvalidToolchain;
+    return map;
+}
+
+fn scalarList(allocator: std.mem.Allocator, node: ?*const toolchain.RawNode, maximum: usize) toolchain.Error![]const []const u8 {
+    const items = try sequenceOf(node, maximum);
+    const values = allocator.alloc([]const u8, items.len) catch return error.InvalidToolchain;
+    for (items, values) |item, *value| value.* = scalar(item) orelse return error.InvalidToolchain;
+    return values;
+}
+
+fn enumList(comptime T: type, allocator: std.mem.Allocator, node: ?*const toolchain.RawNode) toolchain.Error![]const T {
+    const items = try sequenceOf(node, @typeInfo(T).@"enum".fields.len);
+    const values = allocator.alloc(T, items.len) catch return error.InvalidToolchain;
+    for (items, values) |item, *value| value.* = std.meta.stringToEnum(T, scalar(item) orelse return error.InvalidToolchain) orelse return error.InvalidToolchain;
+    return values;
+}
 /// Whether a rule's value matches with or without case folding.
 const Case = enum { sensitive, insensitive };
 

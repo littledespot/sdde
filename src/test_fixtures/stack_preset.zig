@@ -7,14 +7,17 @@ const toolchain = @import("../domain/toolchain.zig");
 pub const zig: toolchain.PolicyContract = .{ .id = "zig@0.16.0", .naming = &.{
     .{ .id = .{ .bytes = "zig.source" }, .kind = .extension, .value = ".zig", .case_sensitive = true },
     .{ .id = .{ .bytes = "zig.manifest" }, .kind = .manifest, .value = "build.zig.zon", .case_sensitive = true },
-} };
+}, .files = &.{}, .placements = &.{}, .commands = &.{} };
 
 /// The same preset as a project's preset root holds it, and the project layer that selects it.
 pub const zig_preset_yaml =
-    \\schema: toolchain-preset/v2
+    \\schema: toolchain-preset/v3
     \\package: zig@0.16.0
     \\layer: language
     \\extends: []
+    \\files: []
+    \\placements: []
+    \\commands: []
     \\naming:
     \\  - {id: zig.source, kind: extension, value: .zig, case: sensitive}
     \\  - {id: zig.manifest, kind: manifest, value: build.zig.zon, case: sensitive}

@@ -35,6 +35,10 @@ test {
     _ = @import("domain/plan_invocation.zig");
     _ = @import("domain/plan_inputs.zig");
     _ = @import("domain/plan_request.zig");
+    _ = @import("domain/name_transform.zig");
+    _ = @import("domain/project_path.zig");
+    _ = @import("domain/toolchain_stack.zig");
+    _ = @import("domain/toolchain_registry.zig");
     _ = @import("provider_conformance_test.zig");
     _ = @import("model_log_redaction_test.zig");
     _ = @import("model_exchange_capture_test.zig");

@@ -7,11 +7,18 @@ pub const Rule = struct { id: Id, kind: Kind, value: []const u8, case_sensitive:
 pub const Error = error{InvalidNamingRule};
 pub const max_rules = 256;
 
+/// A toolchain declaration ID: 1 to 128 ASCII letters, digits, `-`, `_` or `.`. Rules, file kinds, placements and
+/// commands share it.
+pub fn idValid(id: []const u8) bool {
+    if (id.len == 0 or id.len > 128) return false;
+    for (id) |byte| if (!std.ascii.isAlphanumeric(byte) and byte != '-' and byte != '_' and byte != '.') return false;
+    return true;
+}
+
 pub fn validate(rules: []const Rule) Error!void {
     if (rules.len > max_rules) return error.InvalidNamingRule;
     for (rules, 0..) |rule, index| {
-        if (rule.id.bytes.len == 0 or rule.id.bytes.len > 128) return error.InvalidNamingRule;
-        for (rule.id.bytes) |byte| if (!std.ascii.isAlphanumeric(byte) and byte != '-' and byte != '_' and byte != '.') return error.InvalidNamingRule;
+        if (!idValid(rule.id.bytes)) return error.InvalidNamingRule;
         for (rules[0..index]) |prior| if (std.mem.eql(u8, prior.id.bytes, rule.id.bytes)) return error.InvalidNamingRule;
         if (!std.unicode.utf8ValidateSlice(rule.value) or std.mem.indexOfScalar(u8, rule.value, '/') != null or paths.hasEncodedDotOrSeparator(rule.value)) return error.InvalidNamingRule;
         if (rule.kind == .glob) {

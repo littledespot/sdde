@@ -5,7 +5,6 @@ const selection = @import("../../domain/feature_selection_steps.zig");
 const artifacts = @import("../../domain/workflow_artifact_registry.zig");
 const clarification = @import("../../domain/clarification_inputs.zig");
 const invocation_types = @import("../../domain/plan_invocation.zig");
-const plan_inputs = @import("../../domain/plan_inputs.zig");
 const normalizer_port = @import("../../ports/unicode_normalizer.zig");
 const feature_port = @import("../../ports/feature_directory_inspector.zig");
 const input_port = @import("../../ports/feature_input_source.zig");
@@ -18,7 +17,6 @@ pub const Step = enum {
     resolve_paths,
     capture_specification,
     capture_clarifications,
-    gate_inputs,
 };
 
 /// Stage-owned diagnostic slot: the step a failing run stopped at, or the step a cancelled run did not start. The
@@ -30,18 +28,19 @@ pub const Diagnostic = struct { step: ?Step = null };
 pub const Error = normalizer_port.Error || feature.Error || feature_port.Error || artifacts.FeaturePathError || input_port.Error || error{Cancelled};
 
 /// What crosses the stage edge, all allocated from the scratch allocator. `captures` are the clarification inputs as
-/// read, kept for the output writer's recheck; the stage decides nothing from the state file in them.
+/// read, kept for the output writer's recheck; the stage decides nothing from the state file in them. `specification` is
+/// `spec.md` as read, or null when the feature holds none.
 pub const Outputs = struct {
     feature: feature.Directory,
     paths: artifacts.FeaturePaths,
     captures: clarification.Captures,
-    result: plan_inputs.Result,
+    specification: ?[]const u8,
 };
 
-/// One stage: select the feature directory, read its published specification and clarification forms, and decide whether
-/// a plan can be made from them. A specification that can't be planned from is no failure: the stage ends with the typed
-/// rejection (`result`), and its other edge values are still written. Its steps route no outcome of their own: each
-/// success continues to the next and every failure ends the stage.
+/// One stage: select the feature directory and read its published specification and clarification forms. It judges
+/// nothing: the feature log activates after it, and `gate-plan-inputs` then decides whether a plan can be made from what
+/// it read, so a refused entry is logged (ADR 0050 Decision 7). Its steps route no outcome of their own: each success
+/// continues to the next and every failure ends the stage.
 pub const Action = struct {
     normalizer: normalizer_port.Normalizer,
     feature_roots: ?feature.Roots = null,
@@ -53,7 +52,7 @@ pub const Action = struct {
         .id = "prepare-plan-inputs",
         .kind = .action,
         .requires = &.{.plan_invocation},
-        .produces = &.{ .feature_directory, .feature_artifact_paths, .raw_clarification_inputs, .plan_inputs },
+        .produces = &.{ .feature_directory, .feature_artifact_paths, .raw_clarification_inputs, .plan_specification },
         .side_effect = .filesystem_read,
     };
 
@@ -70,9 +69,7 @@ pub const Action = struct {
         const specification = steps.captureSpecification(self.specification_source, scratch, observed, paths) catch |err| return stopped(diagnostic, .capture_specification, err);
         try checkpoint(diagnostic, runtime, .capture_clarifications);
         const captures = steps.captureClarifications(self.input_source, scratch, observed, paths) catch |err| return stopped(diagnostic, .capture_clarifications, err);
-        try checkpoint(diagnostic, runtime, .gate_inputs);
-        const result = steps.gateInputs(scratch, specification, captures) catch |err| return stopped(diagnostic, .gate_inputs, err);
-        return .{ .feature = observed, .paths = paths, .captures = captures, .result = result };
+        return .{ .feature = observed, .paths = paths, .captures = captures, .specification = specification };
     }
 };
 
@@ -85,7 +82,7 @@ fn checkpoint(diagnostic: *Diagnostic, runtime: pipeline.NodeRuntime, next: Step
     if (runtime.status() != .active) return stopped(diagnostic, next, error.Cancelled);
 }
 
-/// The seven internal steps. Each is one typed function with its own tests; none is registered, addressable or
+/// The six internal steps. Each is one typed function with its own tests; none is registered, addressable or
 /// composable from workflow YAML. A step that reaches a port takes exactly that port, never the `Action`, and a step that
 /// reads does not parse.
 pub const steps = struct {
@@ -111,9 +108,5 @@ pub const steps = struct {
 
     pub fn captureClarifications(source: input_port.Capturer, allocator: std.mem.Allocator, observed: feature.Directory, paths: artifacts.FeaturePaths) input_port.Error!clarification.Captures {
         return source.capture(allocator, observed, paths);
-    }
-
-    pub fn gateInputs(allocator: std.mem.Allocator, specification: ?[]const u8, captured: clarification.Captures) std.mem.Allocator.Error!plan_inputs.Result {
-        return plan_inputs.gate(allocator, specification, captured);
     }
 };

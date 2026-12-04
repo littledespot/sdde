@@ -66,9 +66,9 @@ source, copy or edit `.env.e2e`; the launchers load it.
   [0010](design/decisions/0010-explicit-feature-directory.md) feature directory,
   [0011](design/decisions/0011-provider-owned-request-limits.md) provider-owned
   limits, [0051](design/decisions/0051-stack-agnostic-engine.md) stack-agnostic engine.
-- [ADR 0034](design/decisions/0034-spec-quality-gate.md): no Plan, Tasks or
-  Implement work until the user declares the Spec quality gate passed. If asked to
-  start it, report the gate.
+- [ADR 0034](design/decisions/0034-spec-quality-gate.md): the user actioned Plan
+  ([ADR 0050](design/decisions/0050-plan-design-decisions.md)); no Tasks or Implement work
+  until the user actions it. If asked to start either, report the gate.
 - `design/code.md` samples are illustrative. `design/templates/`,
   `design/toolchainPresets/` and `design/examples/` are source material, never
   runtime configuration or fallback. Diagrams stay `.md` with a `mermaid` fence.

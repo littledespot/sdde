@@ -8,9 +8,10 @@ The closed project/preset contracts and bounds are defined below. Full target
 repository discovery and file/command authorization remain separate work.
 
 **Amended by [ADR 0051](../decisions/0051-stack-agnostic-engine.md)** (4 December 2026): the
-engine is tech-stack agnostic and the toolchain is its facade to a stack. Built for naming: a
-preset declares its stack's naming rules, and the engine's policies name only its own files.
-Not built: a preset's file kinds, roots, placement and commands (ADR 0051 "Consequences").
+engine is tech-stack agnostic and the toolchain is its facade to a stack. A preset declares its
+stack's naming rules, file kinds, placements and commands, and the engine's policies name only
+its own files. Not built: the stages that read the file kinds, placements and commands
+([PLAN01](../../fixes/PLAN01.md) §9 Phases 3 and 6).
 
 **Classification:** Core, read-only mechanical toolchain provider
 
@@ -94,15 +95,16 @@ substitute, source-tree example, or packaged fallback.
   more than 256 entries reject the complete registry.
 - Each document is at most 1 MiB, the captured total is at most 16 MiB, nesting is at
   most 16, a document parses into at most 4,096 YAML events and 4,096 tokens with scalars of
-  at most 4,096 bytes, and a document contains at most 32 package references and 256 naming
-  rules.
+  at most 4,096 bytes, and a document contains at most 32 package references, 256 naming
+  rules, 64 file kinds, 64 placements and 64 commands, each command of at most 32 arguments.
 
 All files are YAML 1.2, one document, without aliases or custom tags. Duplicate
-keys, unknown fields, placeholders, nulls, booleans, numbers, implicit objects, and wrong node
-kinds fail closed. Runtime validation implements the same closed contracts that
+keys, unknown fields, placeholders, nulls, booleans, numbers other than `inferencePriority`,
+implicit objects, and wrong node kinds fail closed. Runtime validation implements the same
+closed contracts that
 [`project-toolchain-v2.schema.json`](../schemas/project-toolchain-v2.schema.json) and
-[`toolchain-preset-v2.schema.json`](../schemas/toolchain-preset-v2.schema.json)
-document; runtime code does not load those schema files. A `/v1` document is rejected.
+[`toolchain-preset-v3.schema.json`](../schemas/toolchain-preset-v3.schema.json)
+document; runtime code does not load those schema files. An earlier version is rejected.
 
 ### 3.2 Exact schemas
 
@@ -113,16 +115,24 @@ schema: project-toolchain/v2
 presets: [zig@0.16.0]
 ```
 
-A preset package has exactly five required fields:
+A preset package has exactly eight required fields:
 
 ```yaml
-schema: toolchain-preset/v2
+schema: toolchain-preset/v3
 package: zig@0.16.0
 layer: language
 extends: []
 naming:
   - {id: zig.source, kind: extension, value: .zig, case: sensitive}
+  - {id: zig.test, kind: glob, value: "*_test.zig", case: sensitive}
   - {id: zig.manifest, kind: manifest, value: build.zig.zon, case: sensitive}
+files:
+  - {id: zig.module, root: src, include: [zig.source], exclude: [zig.test], intents: [read, create, update], inferencePriority: 10}
+placements:
+  - {id: zig.new-module, kind: zig.module, directory: src, transform: kebab-case@1, prefix: "", suffix: .zig}
+commands:
+  - {id: zig.build, role: build, argv: [zig, build], mutability: workspaceWrite}
+  - {id: zig.test, role: test, argv: [zig, build, test], mutability: workspaceWrite}
 ```
 
 - `package` and every `presets`/`extends` item is an exact
@@ -136,7 +146,39 @@ naming:
   `kind` is `extension`, `exact`, `glob` or `manifest`, and `case` is `sensitive` or
   `insensitive`. An empty list is explicit. A preset may not declare `reserved`, which
   names the engine's own files ([§3.5](#35-registered-lexical-naming-rules)).
-- Lists of references contain no duplicates.
+- `files` is the stack's file kinds, each exactly `{id, root, include, exclude, intents,
+  inferencePriority}`: the files under the project-relative `root`, by whole segments, whose
+  basename meets one of the naming rules in `include` and none in `exclude`, each under its
+  declared case sensitivity. `intents` holds `read` and any of `create`, `update` and
+  `delete`. A path a plan proposes declares its kind and meets that kind alone, so another
+  kind that matches is no ambiguity; an existing file belongs to the matching kind of highest
+  `inferencePriority`, an integer from 0 to 65535 (10-toolchain-presets.md §10.8). Two kinds
+  whose roots are equal or nested may not share a priority.
+- `placements` is where new files of a kind go, each exactly `{id, kind, directory,
+  transform, prefix, suffix}`: `<directory>/<prefix><stem><suffix>`, the stem made of a name
+  source by one of the engine's versioned transforms (`kebab-case@1`), the prefix possibly
+  empty (10-toolchain-presets.md:161). The kind may be created and its root holds the
+  directory. A placement's path is checked as a proposal of its kind.
+- A kind names rules, and a placement names a kind, of its own preset or of one it extends,
+  directly or not, since presets compose (10-toolchain-presets.md:27). Every installed preset's
+  references resolve when the registry is read, selected or not.
+- `commands` fills the engine's fixed roles, each exactly `{id, role, argv, mutability}`.
+  `role` is `install`, `add-dependency`, `validate-package`, `build`, `typecheck`, `lint`,
+  `test`, `test-file` or `regenerate`; `argv` runs from the project root without a shell, its
+  first argument is the executable, never a placeholder, and the role's placeholders
+  (`{file}`, `{package}`, `{version}`) are each a whole later argument, all present
+  (10-toolchain-presets.md:216, :218). `mutability` is §10.4's `readOnly`, `workspaceWrite`
+  or `dependencyMutation` (:220): `install` and `add-dependency` change dependencies and no
+  other role may, since a validation command cannot alias them (:228) and a build or generator
+  writes only declared ephemeral or generated outputs (:224, :265-267; 20-implement.md:235-238);
+  whether another role writes at all, such as a checker's cache, is the preset's to declare. A
+  preset, and a selected toolchain, fills each role at most once.
+- Every path is checked against the strictest rules of every target: no reserved device name,
+  disallowed character, trailing dot or space, or `.`/`..` segment, on any host. A project
+  path in one of the engine's roots, in any letter case, is refused (11-path-validation.md
+  step 6).
+- Lists of references contain no duplicates; each kind, placement and command ID is unique
+  across the selected toolchain.
 
 ### 3.3 Inheritance and merge
 
@@ -148,8 +190,9 @@ naming:
 - Dependencies are ordered before dependants; otherwise packages use fixed layer order
   followed by bytewise package-reference order.
 
-- Composition keeps each resolved preset's naming rules, in resolved package order, under
-  its package reference. A preset that declares none still appears.
+- Composition keeps each resolved preset's naming rules, file kinds, placements and commands,
+  in resolved package order, under its package reference. A preset that declares none still
+  appears.
 - Rules are never merged: a rule ID that two sources declare rejects
   ([§3.4](#34-safety-and-publication)). There is no recursive map merge, replacement,
   removal, override, subtraction, or implicit precedence rule.
@@ -161,9 +204,10 @@ naming:
   stack fact, and a project selects none (ADR 0051).
 - The safety gate validates every engine policy and every selected preset's rules, and
   rejects a duplicate policy ID, a rule ID declared twice across them, or a preset's
-  `reserved` rule.
+  `reserved` rule. It then checks the selected presets' kinds, placements and commands as a
+  whole (§3.2), their references resolving among the selected presets alone.
 - Package documents cannot define an executable implementation or a safety exception.
-  They declare their stack's naming rules.
+  They declare their stack's naming rules, file kinds, placements and commands (§3.2).
 
 Only the safety gate constructs `ValidToolchain`. It owns the immutable compiled
 policy descriptors; it contains no raw YAML, source path, mutable map,
@@ -252,9 +296,9 @@ separate approved F0002 contract.
 [§10.9](../contracts/10-toolchain-presets.md#109-legacy-preset-source-material) owns the review
 of `_structure.yaml` and its sibling examples: they are non-normative source material, and F0003
 never reads them as a default, silently upgrades them, or falls back to them. Package documents
-admit naming rules only (§3.2); command, path-pattern and file-kind policy would need their own
-contracts ([§10.3–§10.4](../contracts/10-toolchain-presets.md#103-file-kind-policies)) before
-becoming runtime authority, and ADR 0051 puts them in the package documents, as closed data.
+admit the closed naming, file-kind, placement and command shapes of §3.2, the first form of
+[§10.3–§10.4](../contracts/10-toolchain-presets.md#103-file-kind-policies) (ADR 0050 Decision
+4); §10's richer fields need their own contract before becoming runtime authority.
 
 ## 6. Acceptance criteria
 

@@ -383,10 +383,11 @@ test "loads exact preset inheritance and publishes the safety-valid toolchain" {
     try project_root.dir.createDirPath(io, ".sdd/principles");
     try project_root.dir.createDirPath(io, ".sdd/presets");
     try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v2\npresets: [app@1.0.0]\n" });
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/base.toolchain-preset.yaml", .data = "schema: toolchain-preset/v2\npackage: base@1.0.0\nlayer: language\nextends: []\nnaming:\n  - {id: base.source, kind: extension, value: .base, case: sensitive}\n" });
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/app.toolchain-preset.yaml", .data = "schema: toolchain-preset/v2\npackage: app@1.0.0\nlayer: framework\nextends: [base@1.0.0]\nnaming: []\n" });
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/base.toolchain-preset.yaml", .data = "schema: toolchain-preset/v3\npackage: base@1.0.0\nlayer: language\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming:\n  - {id: base.source, kind: extension, value: .base, case: sensitive}\n" });
+    // Its stack rules compose with the preset it extends: its kind names the base's rule.
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/app.toolchain-preset.yaml", .data = "schema: toolchain-preset/v3\npackage: app@1.0.0\nlayer: framework\nextends: [base@1.0.0]\nnaming: []\nfiles:\n  - {id: app.module, root: lib, include: [base.source], exclude: [], intents: [read, create], inferencePriority: 10}\nplacements:\n  - {id: app.new-module, kind: app.module, directory: lib, transform: kebab-case@1, prefix: \"\", suffix: .base}\ncommands:\n  - {id: app.build, role: build, argv: [appbuild], mutability: workspaceWrite}\n" });
     // A valid installed preset the project does not select contributes no rule.
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/spare.toolchain-preset.yaml", .data = "schema: toolchain-preset/v2\npackage: spare@1.0.0\nlayer: runtime\nextends: []\nnaming:\n  - {id: spare.source, kind: extension, value: .spare, case: sensitive}\n" });
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/spare.toolchain-preset.yaml", .data = "schema: toolchain-preset/v3\npackage: spare@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming:\n  - {id: spare.source, kind: extension, value: .spare, case: sensitive}\n" });
     // The engine's own policy, then each resolved preset, dependency first, and nothing of the unselected one.
     try expectToolchainRun(io, project_root.dir, .ok, 3);
 }
@@ -448,7 +449,7 @@ test "one invalid unselected preset blocks complete toolchain publication" {
     try writeValidToolchain(io, project_root.dir);
     try project_root.dir.writeFile(io, .{
         .sub_path = ".sdd/presets/invalid.toolchain-preset.yaml",
-        .data = "schema: toolchain-preset/v2\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nnaming: []\nunknown: rejected\n",
+        .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming: []\nunknown: rejected\n",
     });
     try expectToolchainRun(io, project_root.dir, .failed, 0);
 }
@@ -468,7 +469,28 @@ test "an unselected preset whose naming rule is invalid, or takes an engine rule
         try writeValidToolchain(io, project_root.dir);
         try project_root.dir.writeFile(io, .{
             .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
-            .data = "schema: toolchain-preset/v2\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nnaming:\n" ++ rule,
+            .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming:\n" ++ rule,
+        });
+        try expectToolchainRun(io, project_root.dir, .failed, 0);
+    }
+}
+
+test "an unselected preset whose stack rules name what its closure lacks blocks the complete registry" {
+    const io = std.testing.io;
+    inline for (.{
+        // A file kind whose rule no preset in its closure declares.
+        "files:\n  - {id: unused.module, root: lib, include: [absent.rule], exclude: [], intents: [read], inferencePriority: 1}\nplacements: []\n",
+        // A placement for a kind no preset in its closure declares.
+        "files: []\nplacements:\n  - {id: unused.new, kind: absent.kind, directory: lib, transform: kebab-case@1, prefix: \"\", suffix: .x}\n",
+    }) |rules| {
+        var project_root = std.testing.tmpDir(.{});
+        defer project_root.cleanup();
+        try project_root.dir.writeFile(io, .{ .sub_path = ".sddtoolkit.json", .data = valid_config });
+        try project_root.dir.createDirPath(io, ".sdd/workflows");
+        try writeValidToolchain(io, project_root.dir);
+        try project_root.dir.writeFile(io, .{
+            .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
+            .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nnaming: []\ncommands: []\n" ++ rules,
         });
         try expectToolchainRun(io, project_root.dir, .failed, 0);
     }
@@ -483,7 +505,7 @@ test "one unselected preset with an unresolved dependency blocks the complete re
     try writeValidToolchain(io, project_root.dir);
     try project_root.dir.writeFile(io, .{
         .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
-        .data = "schema: toolchain-preset/v2\npackage: unused@1.0.0\nlayer: runtime\nextends: [missing@1.0.0]\nnaming: []\n",
+        .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: [missing@1.0.0]\nfiles: []\nplacements: []\ncommands: []\nnaming: []\n",
     });
     try expectToolchainRun(io, project_root.dir, .failed, 0);
 }
@@ -4839,6 +4861,8 @@ const PlanRun = struct {
     calls: usize,
     /// `plan.md`, or null when the run published none.
     published: ?[]const u8,
+    /// The feature's event log, or null when the log never activated.
+    logged: ?[]const u8,
 };
 
 /// The file's bytes, or null when the run wrote none.
@@ -4867,6 +4891,8 @@ fn planRunWith(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, for
     try project.dir.createDirPath(io, ".sdd/principles");
     if (principle_file) try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/core.md", .data = "Keep the design small.\n" });
     try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v2\npresets: []\n" });
+    // Plan reads its toolchain first (ADR 0050 Decision 7), so the project holds a preset root.
+    try project.dir.createDirPath(io, ".sdd/presets");
     // The shipped Plan definition and its resources, installed as a project installs them.
     try project.dir.createDirPath(io, "engine/workflows/plan");
     try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/plan.workflow.yaml", .data = @embedFile("../../design/workflows/plan.workflow.yaml") });
@@ -4905,7 +4931,26 @@ fn planRunWith(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, for
     const result = driver.run();
 
     phase = "outcome";
-    return .{ .outcome = result.executionStatus(), .calls = fake.invocation_call_count, .published = try readIfPresent(io, a, project.dir, "requirements/current/chosen/plan.md") };
+    const logging = &production.logging.?;
+    const logged: ?[]const u8 = if (logging.artifact_owner != null and logging.binding_owner != null) read: {
+        const artifacts = @import("../../src/domain/workflow_artifact_registry.zig");
+        const paths = artifacts.bindFeatureLogSinkAdapter(artifacts.registry(logging.artifact_owner.?), @import("../../src/domain/feature_log_binding.zig").binding(logging.binding_owner.?)).?;
+        break :read try readIfPresent(io, a, project.dir, try std.fmt.allocPrint(a, "{s}/{s}/0001.log", .{ paths.specs_root_path, paths.event_binding_path }));
+    } else null;
+    return .{ .outcome = result.executionStatus(), .calls = fake.invocation_call_count, .published = try readIfPresent(io, a, project.dir, "requirements/current/chosen/plan.md"), .logged = logged };
+}
+
+/// The logged action ends that carry `cause` as their diagnostic code.
+fn loggedRefusals(logged: []const u8, cause: []const u8) usize {
+    const format = @import("../../src/domain/feature_log_format.zig");
+    var count: usize = 0;
+    var rows = std.mem.splitScalar(u8, logged, '\n');
+    while (rows.next()) |row| {
+        const kind = format.cellAt(row, format.eventColumn("event_type")) orelse continue;
+        const code = format.cellAt(row, format.eventColumn("diagnostic_code")) orelse continue;
+        if (std.mem.eql(u8, kind, "action.failed") and std.mem.eql(u8, code, cause)) count += 1;
+    }
+    return count;
 }
 
 /// The scripted answer: in each list one text for each of its `rows`, `first_text` for the first row of the first list that
@@ -5051,17 +5096,21 @@ test "inputs a plan can't be made from block the Plan run before any model call 
     const answer = try planAnswer(a, .{ .designs = 1, .verifications = 0 }, "Design text 1.");
     // What a paused Spec run leaves in the feature: the incomplete renderer's own view of its open question.
     const paused = try @import("../../src/specification_generation_test.zig").pausedSpecification(a, "The borrower receives a renewal receipt.");
-    const unplannable = [_]struct { specification: ?[]const u8, form: ?[]const u8 }{
-        .{ .specification = null, .form = null }, // no published specification
-        .{ .specification = "not a specification", .form = null }, // one that doesn't parse
-        .{ .specification = specification, .form = open }, // an unanswered question
-        .{ .specification = paused, .form = null }, // a paused Spec run's incomplete specification, whatever lies beside it
-        .{ .specification = paused, .form = form }, // and beside a closed form, as when the user has answered and Spec has not run again
+    const unplannable = [_]struct { specification: ?[]const u8, form: ?[]const u8, cause: []const u8 }{
+        .{ .specification = null, .form = null, .cause = "PLANSPECIFICATIONMISSING" }, // no published specification
+        .{ .specification = "not a specification", .form = null, .cause = "PLANSPECIFICATIONINVALID" }, // one that doesn't parse
+        .{ .specification = specification, .form = open, .cause = "PLANCLARIFICATIONOPEN" }, // an unanswered question
+        .{ .specification = paused, .form = null, .cause = "PLANSPECIFICATIONINVALID" }, // a paused Spec run's incomplete specification, whatever lies beside it
+        .{ .specification = paused, .form = form, .cause = "PLANSPECIFICATIONINVALID" }, // and beside a closed form, as when the user has answered and Spec has not run again
     };
     for (unplannable) |case| {
         const run = try planRun(io, a, case.specification, case.form, answer);
         try std.testing.expectEqual(@as(?workflow.OutcomeTag, .blocked), run.outcome);
         try std.testing.expectEqual(@as(usize, 0), run.calls);
         try std.testing.expect(run.published == null);
+        // The feature log activates before the gate, so the refusal is logged with its typed cause (ADR 0050 Decision 7).
+        const logged = run.logged.?;
+        try std.testing.expectEqual(@as(usize, 1), loggedRefusals(logged, case.cause));
+        try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, logged, "|model.requested|"));
     }
 }

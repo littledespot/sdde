@@ -1,7 +1,8 @@
 # ADR 0051: The engine is tech-stack agnostic; the toolchain is the facade
 
-- **Status:** Accepted. Built for naming rules (4 December 2026, user: "remidiate"); the rest
-  is not built (see Consequences).
+- **Status:** Accepted. Built for the toolchain documents (4 December 2026, user: "remidiate",
+  then "continue with phase 2"); the stages that read file kinds and commands are not built
+  (see Consequences).
 - **Date:** 2026-12-04
 - **Decision authority:** The user, 4 December 2026: "the engine must be tech-stack agnotic,
   ALWAYS. the toolchain is the facade layer that connnect the workflow engine to the
@@ -93,14 +94,14 @@ Readings *(derived)*:
     none may take an engine rule's ID, so selection never changes whether the registry is
     valid. A rule ID is unique across the selected toolchain, so two selected presets cannot
     declare one rule ID; rule IDs are not namespaced by preset.
-- **Not built:** a preset's file kinds, roots, placement and commands, whose contract
-  [PLAN01](../../fixes/PLAN01.md) §9 Phase 2 owns.
+- **Built** the same day ([PLAN01](../../fixes/PLAN01.md) §9 Phase 2; ADR 0050 Decision 4): a
+  preset, now version 3, also declares its stack's file kinds, placements and commands (F0003
+  §3.2), and the engine checks and classifies paths and builds candidates without naming a
+  stack. **Not built:** the stages that read them, discovery and the model's choices (PLAN01 §9
+  Phases 3 and 6).
+- **Manifest facts:** nothing reads a manifest before Implement (ADR 0050 Decision 5, decided
+  4 December 2026).
 - **Undecided:**
-  - what supplies a project's manifest facts (dependency names and versions, script names),
-    which ADR 0050 Decisions 5 and 6 and PLAN01 Phase 3 rely on. The engine has no manifest
-    reader named for a stack. The supplier may be toolchain-declared data read by a
-    stack-neutral mechanism, a toolchain-declared command, or nothing before Implement, and
-    that is not decided;
   - which workflows execute toolchain commands, and for what. ADR 0050 Decision 5 has Plan run
     no process;
   - how a stack's source is read for content checks (§10.5; PLAN01 PD19), now that the engine

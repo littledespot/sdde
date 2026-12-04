@@ -24,7 +24,7 @@ fn scanBound(allocator: std.mem.Allocator, compiled: grammar.Grammar, current: *
 
 /// The engine's own policy, applied to every toolchain.
 const registry: toolchain.PolicyRegistry = .{ .contracts = &.{
-    .{ .id = "core@1", .naming = &.{.{ .id = .{ .bytes = "core.reserved" }, .kind = .reserved, .value = "engine.config", .case_sensitive = true }} },
+    .{ .id = "core@1", .naming = &.{.{ .id = .{ .bytes = "core.reserved" }, .kind = .reserved, .value = "engine.config", .case_sensitive = true }}, .files = &.{}, .placements = &.{}, .commands = &.{} },
 } };
 /// The selected presets' declarations, as composition hands them to the safety gate: one with rules, one with none.
 const presets = [_]toolchain.PolicyContract{
@@ -34,8 +34,8 @@ const presets = [_]toolchain.PolicyContract{
         .{ .id = .{ .bytes = "language.manifest" }, .kind = .manifest, .value = ".env", .case_sensitive = true },
         .{ .id = .{ .bytes = "language.glob" }, .kind = .glob, .value = "Build[0-9]?*", .case_sensitive = true },
         .{ .id = .{ .bytes = "language.unicode" }, .kind = .exact, .value = "Straße", .case_sensitive = false },
-    } },
-    .{ .id = "empty@1.0.0", .naming = &.{} },
+    }, .files = &.{}, .placements = &.{}, .commands = &.{} },
+    .{ .id = "empty@1.0.0", .naming = &.{}, .files = &.{}, .placements = &.{}, .commands = &.{} },
 };
 fn authority(allocator: std.mem.Allocator) !*safety.Owner {
     return safety.validate(allocator, &presets, registry);
@@ -56,14 +56,14 @@ test "closed registered naming rules reject malformed and ambiguous declarations
     }) |bad| {
         try std.testing.expectError(error.InvalidNamingRule, rules.validate(&.{bad}));
         // Whether an engine policy or a selected preset declares it, the safety gate refuses it.
-        const bad_registry: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "unused@1", .naming = &.{bad} }} };
+        const bad_registry: toolchain.PolicyRegistry = .{ .contracts = &.{.{ .id = "unused@1", .naming = &.{bad}, .files = &.{}, .placements = &.{}, .commands = &.{} }} };
         try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{}, bad_registry));
-        try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{.{ .id = "bad@1.0.0", .naming = &.{bad} }}, registry));
+        try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{.{ .id = "bad@1.0.0", .naming = &.{bad}, .files = &.{}, .placements = &.{}, .commands = &.{} }}, registry));
     }
     const repeated = registry.contracts[0].naming[0];
     try std.testing.expectError(error.InvalidNamingRule, rules.validate(&.{ repeated, repeated }));
     // A preset may not redeclare an engine rule's ID.
-    try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{.{ .id = "different@1.0.0", .naming = &.{repeated} }}, registry));
+    try std.testing.expectError(error.InvalidToolchain, safety.validate(std.testing.allocator, &.{.{ .id = "different@1.0.0", .naming = &.{repeated}, .files = &.{}, .placements = &.{}, .commands = &.{} }}, registry));
 }
 
 test "naming compilation includes all selected policies and exact rule provenance" {
@@ -109,7 +109,7 @@ test "naming compilation includes all selected policies and exact rule provenanc
 
 test "safety owns naming descriptor bytes independently of the input registry" {
     var original = "Ownedfile".*;
-    const mutable = [_]toolchain.PolicyContract{.{ .id = "mutable@1.0.0", .naming = &.{.{ .id = .{ .bytes = "mutable.exact" }, .kind = .exact, .value = &original, .case_sensitive = true }} }};
+    const mutable = [_]toolchain.PolicyContract{.{ .id = "mutable@1.0.0", .naming = &.{.{ .id = .{ .bytes = "mutable.exact" }, .kind = .exact, .value = &original, .case_sensitive = true }}, .files = &.{}, .placements = &.{}, .commands = &.{} }};
     const owner = try safety.validate(std.testing.allocator, &mutable, .{ .contracts = &.{} });
     defer safety.deinitOwner(owner);
     @memset(&original, 'x');
@@ -196,7 +196,7 @@ test "multi-token filenames share exact policy matching and retain Unicode raw s
     const names = [_]toolchain.PolicyContract{.{ .id = "names@1.0.0", .naming = &.{
         .{ .id = .{ .bytes = "names.manifest" }, .kind = .manifest, .value = "Build Notes", .case_sensitive = false },
         .{ .id = .{ .bytes = "names.exact" }, .kind = .exact, .value = "(Guide).cfg", .case_sensitive = true },
-    } }};
+    }, .files = &.{}, .placements = &.{}, .commands = &.{} }};
     const owner = try safety.validate(std.testing.allocator, &names, .{ .contracts = &.{} });
     defer safety.deinitOwner(owner);
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);

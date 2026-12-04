@@ -5,6 +5,7 @@ const schema = @import("../../domain/toolchain_schema.zig");
 const inheritance = @import("../../domain/toolchain_inheritance.zig");
 const composition = @import("../../domain/toolchain_composition.zig");
 const safety = @import("../../domain/toolchain_safety.zig");
+const installed = @import("../../domain/toolchain_registry.zig");
 const source_port = @import("../../ports/toolchain_authority_source.zig");
 const parser_port = @import("../../ports/toolchain_document_parser.zig");
 const pipeline = @import("../../domain/pipeline.zig");
@@ -121,13 +122,14 @@ pub const steps = struct {
         return schema.parseProject(allocator, documents[0]);
     }
 
-    /// Every installed preset validates, selected or not: its schema and rules, its inheritance on its own, and no rule ID
-    /// an engine policy holds.
+    /// Every installed preset validates, selected or not: its schema and rules, no rule ID an engine policy holds, and
+    /// its inheritance closure, which resolves and whose stack rules validate as a selection, since a preset is always
+    /// selected with what it extends.
     pub fn validateRegistry(allocator: std.mem.Allocator, documents: []const toolchain.RawDocument, policies: toolchain.PolicyRegistry) toolchain.Error!toolchain.Registry {
         if (documents.len == 0) return error.InvalidToolchain;
         const registry = try schema.parseRegistry(allocator, documents[1..]);
-        try inheritance.validateCompleteRegistry(allocator, registry);
         try safety.validateAgainstEngine(registry, policies);
+        try installed.validateClosures(allocator, registry);
         return registry;
     }
 

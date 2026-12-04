@@ -12,8 +12,9 @@ const fixtures = @import("test_fixtures/plan_inputs.zig");
 const stage = @import("actions/plan/prepare_plan_inputs.zig");
 
 // ADR 0031: the absorbed steps are tested as functions in their owners' test files; this file tests the stage edge. It
-// fakes every port and checks the step each failure names, the checkpoints between steps, that a specification that
-// can't be planned from is a typed result with the edge values still written, and allocation failure in each step.
+// fakes every port and checks the step each failure names, the checkpoints between steps, that the stage hands the gate
+// action what it read, with the edge values written, so the gate refuses what can't be planned from after the feature
+// log activates (ADR 0050 Decision 7), and allocation failure in each step.
 
 const step_count = @typeInfo(stage.Step).@"enum".fields.len;
 const default_invocation: invocation_types.Invocation = .{ .raw_feature = "Chosen/Café" };
@@ -96,10 +97,17 @@ test "the stage runs its port steps once each and returns the specification's in
     // The clarification inputs are kept as read, for the output writer's recheck.
     try std.testing.expectEqualStrings("opaque state", outputs.captures.state.?);
     try std.testing.expectEqual(@as(usize, 1), outputs.captures.forms.len);
-    const ready = outputs.result.ready;
+    // The stage judges nothing: it hands the gate `spec.md` as read, and the gate finds the inputs a plan is made from.
+    try std.testing.expectEqualStrings(fake.specification.?, outputs.specification.?);
+    const ready = (try gated(scratch.allocator(), outputs)).ready;
     try std.testing.expectEqual(@as(usize, 1), ready.forms.len);
     try std.testing.expectEqualStrings("S01", ready.forms[0].id);
     for (port_steps) |step| try std.testing.expectEqual(@as(usize, 1), fake.ran[@intFromEnum(step)]);
+}
+
+/// The gate action run on what the stage read, as the YAML runs it after the feature log activates.
+fn gated(allocator: std.mem.Allocator, outputs: stage.Outputs) !plan_inputs.Result {
+    return (@import("actions/plan/gate_plan_inputs.zig").Action{}).execute(allocator, outputs.specification, outputs.captures);
 }
 
 fn expectRejects(fake: *Fake, expected: plan_inputs.Rejection) !void {
@@ -107,15 +115,15 @@ fn expectRejects(fake: *Fake, expected: plan_inputs.Rejection) !void {
     defer scratch.deinit();
     var diagnostic: stage.Diagnostic = .{};
     const outputs = try fake.action().execute(scratch.allocator(), .{}, &diagnostic, default_invocation);
-    try std.testing.expectEqual(expected, outputs.result.rejected);
-    // A rejection is an expected result, not a stop: the stage ran to its end and still writes its other edge values.
+    // The stage runs to its end on inputs that can't be planned from, writing every edge value; the gate refuses them.
     try std.testing.expectEqual(@as(?stage.Step, null), diagnostic.step);
     try std.testing.expectEqualStrings("Chosen/Café", outputs.paths.feature.feature_id.bytes);
     try std.testing.expectEqual(fake.forms.len, outputs.captures.forms.len);
     for (port_steps) |step| try std.testing.expectEqual(@as(usize, 1), fake.ran[@intFromEnum(step)]);
+    try std.testing.expectEqual(expected, (try gated(scratch.allocator(), outputs)).rejected);
 }
 
-test "a specification that can't be planned from ends the stage with its cause and writes the other edge values" {
+test "a specification that can't be planned from passes the stage, which writes every edge value, and the gate refuses it" {
     var missing: Fake = .{ .specification = null };
     try expectRejects(&missing, .specification_missing);
     var unparsed: Fake = .{ .specification = "not a specification" };
@@ -154,7 +162,7 @@ test "a form of a plan's own questions blocks nothing and is not read" {
     var fake: Fake = .{ .forms = &.{.{ .id = .{ .stage = .plan, .ordinal = 1 }, .bytes = "requestedStatus: open" }} };
     var diagnostic: stage.Diagnostic = .{};
     const outputs = try fake.action().execute(scratch.allocator(), .{}, &diagnostic, default_invocation);
-    try std.testing.expectEqual(@as(usize, 0), outputs.result.ready.forms.len);
+    try std.testing.expectEqual(@as(usize, 0), (try gated(scratch.allocator(), outputs)).ready.forms.len);
 }
 
 fn expectStops(action: stage.Action, invocation: invocation_types.Invocation, step: stage.Step, expected: stage.Error) !void {
@@ -222,5 +230,5 @@ test "an allocation failure in the scratch space names the failing step and prop
         }
     }
     // Every step that allocates from the scratch space was the failing one at some index.
-    for ([_]stage.Step{ .normalize_feature, .validate_feature, .resolve_paths, .capture_specification, .capture_clarifications, .gate_inputs }) |step| try std.testing.expect(seen[@intFromEnum(step)]);
+    for ([_]stage.Step{ .normalize_feature, .validate_feature, .resolve_paths, .capture_specification, .capture_clarifications }) |step| try std.testing.expect(seen[@intFromEnum(step)]);
 }

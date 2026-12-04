@@ -2355,8 +2355,7 @@ test "toolchain safety authority is opaque and path handoff has one adapter cons
     try expectAbsent(contracts, "validateCaptureBudget(");
     try expectAbsent(contracts, "parseProject(");
     try expectAbsent(contracts, "parseRegistry(");
-    try expectAbsent(contracts, "validateCompleteRegistry(");
-    try expectAbsent(contracts, "pub fn resolve(");
+    try expectAbsent(contracts, "resolve(");
     try expectAbsent(contracts, "pub fn compose(");
     try expectAbsent(contracts, "pub fn validate(");
     try expectAbsent(contracts, "pub const Owner");
@@ -2367,7 +2366,7 @@ test "toolchain safety authority is opaque and path handoff has one adapter cons
     try expectAbsent(accounting, "compose(");
     const schema = @embedFile("domain/toolchain_schema.zig");
     try expectAbsent(schema, "validateCaptureBudget(");
-    try expectAbsent(schema, "validateCompleteRegistry(");
+    try expectAbsent(schema, "resolve(");
     try expectAbsent(schema, "compose(");
     const inheritance = @embedFile("domain/toolchain_inheritance.zig");
     try expectAbsent(inheritance, "parseProject(");
@@ -2378,8 +2377,14 @@ test "toolchain safety authority is opaque and path handoff has one adapter cons
     try expectAbsent(composition, "pub fn validate(");
     const safety = @embedFile("domain/toolchain_safety.zig");
     try expectAbsent(safety, "parseProject(");
-    try expectAbsent(safety, "validateCompleteRegistry(");
+    try expectAbsent(safety, "resolve(");
     try expectAbsent(safety, "compose(");
+    // A preset's stack rules validate alone or as a selection; the registry step owns the closures they are given.
+    const stack_rules = @embedFile("domain/toolchain_stack.zig");
+    try expectAbsent(stack_rules, "toolchain_inheritance.zig");
+    try expectAbsent(stack_rules, "toolchain_composition.zig");
+    try expectAbsent(stack_rules, "resolve(");
+    try expectAbsent(stack_rules, "compose(");
 }
 
 test "bootstrap source ports and workflow inventory stages remain single purpose" {
@@ -2640,7 +2645,7 @@ test "the prepare-plan-inputs stage action obeys ADR 0031's stage rules" {
     // other than the raw capture the writer rechecks.
     try std.testing.expectEqualSlices(pipeline.DataKey, &.{.plan_invocation}, contract.requires);
     try std.testing.expectEqual(@as(usize, 0), contract.optional.len + contract.replaces.len + contract.invalidates.len);
-    try std.testing.expectEqualSlices(pipeline.DataKey, &.{ .feature_directory, .feature_artifact_paths, .raw_clarification_inputs, .plan_inputs }, contract.produces);
+    try std.testing.expectEqualSlices(pipeline.DataKey, &.{ .feature_directory, .feature_artifact_paths, .raw_clarification_inputs, .plan_specification }, contract.produces);
     try expectAbsent(stage, "reference_selector");
     try expectAbsent(stage, "reference_port");
     try expectAbsent(stage, "clarification_input_parser");

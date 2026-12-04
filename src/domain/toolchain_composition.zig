@@ -1,19 +1,20 @@
 const std = @import("std");
 const toolchain = @import("toolchain.zig");
 
-/// The resolved presets' naming declarations in resolved package order, each under its package reference. A preset that
-/// declares no rule still appears, so the selection's provenance is complete. The safety gate validates them.
+/// The resolved presets' declarations in resolved package order, each under its package reference: its naming rules,
+/// file kinds, placements and commands. A preset that declares none still appears, so the selection's provenance is
+/// complete. The safety gate validates the set.
 pub fn compose(allocator: std.mem.Allocator, resolved: toolchain.Resolved) toolchain.Error![]const toolchain.PolicyContract {
     const sources = allocator.alloc(toolchain.PolicyContract, resolved.packages.len) catch return error.InvalidToolchain;
-    for (resolved.packages, sources) |preset, *source| source.* = .{ .id = preset.package, .naming = preset.naming };
+    for (resolved.packages, sources) |preset, *source| source.* = preset.policy();
     return sources;
 }
 
 test "composition keeps each resolved preset's naming rules in resolved package order" {
     const rule: @import("naming_rule.zig").Rule = .{ .id = .{ .bytes = "base.source" }, .kind = .extension, .value = ".src", .case_sensitive = true };
     const presets = [_]toolchain.Preset{
-        .{ .package = "base@1.0.0", .package_id = "base", .layer = .language, .extends = &.{}, .naming = &.{rule} },
-        .{ .package = "app@1.0.0", .package_id = "app", .layer = .framework, .extends = &.{}, .naming = &.{} },
+        .{ .package = "base@1.0.0", .package_id = "base", .layer = .language, .extends = &.{}, .naming = &.{rule}, .files = &.{}, .placements = &.{}, .commands = &.{} },
+        .{ .package = "app@1.0.0", .package_id = "app", .layer = .framework, .extends = &.{}, .naming = &.{}, .files = &.{}, .placements = &.{}, .commands = &.{} },
     };
     const packages = [_]*const toolchain.Preset{ &presets[0], &presets[1] };
     const composed = try compose(std.testing.allocator, .{ .packages = &packages });

@@ -182,6 +182,10 @@ test "every allocation failure in a full run yields a failure that names a step,
         switch (outcome) {
             .ready => break,
             .failed => {
+                // An allocation failure maps to the step's public code, as a rejection does, so a
+                // failure with none induced is a rejection every later index repeats: fail rather
+                // than loop forever.
+                if (!failing.has_induced_failure) return error.FailureNotInduced;
                 failures += 1;
                 try std.testing.expect(world.diagnostic.step != null);
             },

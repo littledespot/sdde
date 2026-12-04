@@ -12,5 +12,5 @@ pub const registry: toolchain.PolicyRegistry = .{ .contracts = &.{
         .{ .id = .{ .bytes = "core.preset" }, .kind = .extension, .value = toolchain.preset_suffix, .case_sensitive = true },
         .{ .id = .{ .bytes = "core.specification" }, .kind = .reserved, .value = artifacts.specification_filename, .case_sensitive = true },
         .{ .id = .{ .bytes = "core.clarification-state" }, .kind = .reserved, .value = artifacts.clarification_state_filename, .case_sensitive = true },
-    } },
+    }, .files = &.{}, .placements = &.{}, .commands = &.{} },
 } };

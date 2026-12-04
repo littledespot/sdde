@@ -8,9 +8,11 @@
   for PD1, PD2, PD6, PD7, PD14 and PD15 the same day ("yes" to recording all six as
   recommended and building from Phase 1). Where a clause raises a question a recommendation
   doesn't name, the decision takes the reading that recommendation implies and marks it
-  *(derived)*; a derived reading binds no open decision.
+  *(derived)*; a derived reading binds no open decision. On 4 December 2026 the user said
+  "yes" to Decision 4's first-form rules, the manifest facts of Decisions 5 and 6, and PD11
+  and PD13 (Decisions 7 and 8), each as recommended.
 - **Amended by:** [ADR 0051](0051-stack-agnostic-engine.md) (4 December 2026): Decision 4, and
-  the manifest facts of Decisions 5 and 6, whose supplier it leaves open.
+  the manifest facts of Decisions 5 and 6.
 - **Amends** (current lines; each decision repeats the clauses it amends):
   - Decision 1: [18-plan.md](../contracts/18-plan.md):289 and :307; it extends
     [ADR 0023](0023-advisory-post-generation-review.md) (:12, :17-22, :62-64) to Plan.
@@ -25,8 +27,7 @@
   - Decision 4, for Plan: [10-toolchain-presets.md](../contracts/10-toolchain-presets.md):75-84,
     :159-162 and :245-254; [09-configuration.md](../contracts/09-configuration.md):186-190 and
     :216-221; invariants 4 and 18 (design.md:140, :154) as read below. The preset contract
-    itself, which [F0003](../features/F0003-Toolchain.md) §5 (:255-257) asks for, is not
-    written here.
+    itself is [F0003](../features/F0003-Toolchain.md) §3.2.
   - Decision 5, for Plan: 10-toolchain-presets.md:229-230 and :234; 18-plan.md:318-319;
     design.md:247.
   - Decision 6: 18-plan.md:86, :91, :105-107 and :111-112; 09-configuration.md:177-180 and
@@ -115,10 +116,49 @@ phase amends the ADR 0049 decision it changes.
      - **content coverage moves to Implement.** §10.5 (10-toolchain-presets.md:245-254;
        09-configuration.md:218-220) doesn't disable Plan's `create`: Plan grants it from the
        kind's ceiling and registers each content check it can't run as an implementation
-       validator.
+       validator;
+     - **one project ID** for the project root, fixed by the engine;
+     - **path patterns** are `exact` and `glob` only (10-toolchain-presets.md:111, :312-313);
+       `regex` waits for its own ADR, since it needs a library;
+     - **portability:** every name is checked against the strictest common target rules
+       (10-toolchain-presets.md:316; 11-path-validation.md:30): Windows reserved device names,
+       disallowed characters, trailing dots and spaces, and case-fold collisions, on every
+       host, with no host detection;
+     - **name transforms:** the engine's stack-neutral, versioned transforms start with
+       kebab-case over ASCII; a name source with a non-ASCII letter yields no candidate rather
+       than a transliteration (ADR 0007). Each preset placement names the transform it uses;
+     - **commands:** a preset declares each command's ID, its role, its argument vector, the
+       project root as its working directory and what it writes. Timeouts, sandbox, network
+       and effect limits come with Implement, before any command runs
+       (10-toolchain-presets.md:214-226);
+     - **command roles** are the engine's fixed, stack-neutral list, and the engine asks for a
+       command by role, never by tool: `install`, `add-dependency`, `validate-package`,
+       `build`, `typecheck`, `lint`, `test`, `test-file` and `regenerate`. Package management
+       is a role set every stack fills (ADR 0051 Decision 3). A role that runs the application
+       waits for a case that needs it.
+
+     **Decided 4 December 2026** (user: "yes" to these first-form rules, and "yes, fix the
+     command roles").
+   - *(Derived:)* the first form keeps §10's own rules where it states them: a path a plan
+     proposes declares its kind and an existing file takes the matching kind of highest
+     `inferencePriority` (10-toolchain-presets.md:314); each rule matches under its declared
+     case (11-path-validation.md:25-26); a command's executable is the preset's literal, its
+     values whole arguments and its mutability §10.4's (10-toolchain-presets.md:216-220), with
+     only the install and add roles changing dependencies (:224, :228, :265-267). A kind's rules and a placement's kind come from
+     its preset or one it extends, since presets compose (:27), and a placement has the prefix
+     and suffix a transform's handling names (:161). `kebab-case@1` reads "non-ASCII letter"
+     through the engine's lexical classifier: non-ASCII punctuation, spaces, controls and
+     format characters split words as ASCII ones do, and any other non-ASCII character
+     (a letter, mark, digit or symbol) leaves no stem.
+   - **Open: the placeholder grammar.** §10.4 makes each supplied value a whole argument
+     (10-toolchain-presets.md:216), so a stack whose package manager takes a package and its
+     version in one argument, as npm's `name@version` or pip's `name==version` do, can't fill
+     `add-dependency`, which ADR 0051 Decision 3 says every stack fills. It is decided before
+     Implement runs a command; the development cases' preset fills no `add-dependency` until
+     then.
    - **Invariant reading.** An option, name-source and candidate ID together are invariant
      18's planning-stage `ProjectPathCandidate` reference (design.md:154).
-   - `valid_toolchain` gains a third reader (F0003:36-37, :262).
+   - `valid_toolchain` gains a third reader (F0003:37-38, :305-306).
 5. **Plan runs no process (PD14).** Plan has no sandbox, process port or probe, and doesn't run
    `ProbeCommandCapabilityAction` (10-toolchain-presets.md:229-230, :234).
    - A command is available when a selected preset declares it and the manifest facts back it.
@@ -126,13 +166,15 @@ phase amends the ADR 0049 decision it changes.
      command runs (20-implement.md:32). The availability of parsers and import resolvers
      (18-plan.md:89-90, :95) stays PD19's.
 
-     **Amended 4 December 2026** by ADR 0051: the engine has no manifest reader named for a
-     stack, and what supplies the manifest facts, here and in Decision 6, is open (ADR 0051
-     "Undecided").
+     **Amended 4 December 2026** (ADR 0051; user: "yes" to PLAN01 PD14's recommendation): the
+     engine has no manifest reader named for a stack, and nothing checks a manifest before
+     Implement. At Plan a command is available when a selected preset declares it, and
+     Implement proves it by running it.
    - *(Derived:)* the registry of available commands that Tasks' check reads (19-tasks.md:149;
-     21-validation.md:80) is the declared commands the manifest facts back.
-   - The cost: a declared tool that isn't installed fails at Implement's gate, after both
-     approvals, where a probe would have disabled it before a model saw its command ID.
+     21-validation.md:80) is the commands the selected presets declare.
+   - The cost: a declared tool that isn't installed, or a declared command the project doesn't
+     define, such as a script its manifest lacks, reaches the model and both approvals before
+     it fails at Implement's gate.
 6. **Files the model sees (PD15).** The request carries the complete typed file registry of the
    selected project's source and test roots: file IDs, normalized paths and kinds. The model
    selects files by ID. ADR 0049 Decision 3's answer gains that selection when Phase 6 builds it.
@@ -141,17 +183,32 @@ phase amends the ADR 0049 decision it changes.
      *(Derived:)* with generated roots pruned, Plan grants no `generated_existing` read
      (18-plan.md:105-107, :111-112; 09-configuration.md:177-180; 11-path-validation.md:20;
      10-toolchain-presets.md:262-263).
-   - **No file body** goes into any request. Facts carry dependency names and versions and script
-     names. 12-model-boundary.md:182's "raw whole-repository listings" doesn't cover this
-     registry, which is typed and limited to those roots. §26's untrusted-data rule, which
+   - **No file body** goes into any request, and no manifest fact either, since nothing reads a
+     manifest before Implement (Decision 5). 12-model-boundary.md:182's "raw whole-repository
+     listings" doesn't cover this registry, which is typed and limited to those roots. §26's untrusted-data rule, which
      covers model and reference content ([26-security.md](../contracts/26-security.md):8-15),
      is extended to the paths and names sent.
    - **Discovery rules.** A symlink is never followed; it and a file of no kind are recorded as
      rejections and left out (18-plan.md:103-104). Discovery's limits are engine constants, as
-     principle capture's are ([13-01](../contracts/actions/13-01-bootstrap-configuration.md):447),
+     principle capture's are ([13-01](../contracts/actions/13-01-bootstrap-configuration.md):454),
      so 09-configuration.md:230's configured limit doesn't apply. A registry over the 1,024
      bound blocks with its reason (12-model-boundary.md:155), and a provider size failure
      follows the workflow's outcome transitions (09-configuration.md:344).
+7. **Graph steps, and the log before the gate (PD11).** Decided 4 December 2026 (user: "yes" to
+   PLAN01's recommendation). Plan's setup and checks are graph steps, each deterministic
+   sequence one stage action ([ADR 0031](0031-stage-actions.md)), as `prepare-toolchain` is, and
+   Plan reads its toolchain through that same step. The gate, reconciliation and clarification
+   work are YAML subgraphs, as Spec's are: the gate is the `input-gate` subgraph. The feature
+   log activates after the stage that reads Plan's inputs and before the gate judges them, so a
+   refused entry is logged: the gate becomes its own action after logging. That amends [ADR 0049](0049-plan-first-slice.md)
+   Decision 2's single inputs stage, and keeps its rule that the gate precedes every model
+   request. It also amends 10-toolchain-presets.md:129-131 and :234,
+   09-configuration.md:365-367 and [26-security.md](../contracts/26-security.md):104-105 for
+   Plan.
+8. **The renderer version (PD13).** Decided 4 December 2026 (user: "yes" to PLAN01's
+   recommendation). The renderer version is built with approval (Decision 2), as a new Plan
+   state version. Until then a `spec.md` the build's codec can't parse ends the Plan run
+   `blocked` (ADR 0049 Decision 2).
 
 ## Consequences
 
