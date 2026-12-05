@@ -101,6 +101,11 @@ pub fn registry(
 - Raw configuration strings, untyped path candidates, unwrapped absolute path buffers,
   adapter handles, and validation scratch state remain runner-private and are released
   on every terminal branch.
+- For Plan's discovery ([ADR 0050](../decisions/0050-plan-design-decisions.md) Decision 6) the
+  registry issues one more capability, `projectFilesRead()`, which only the discovery reader
+  takes, and lists `engineLocations()`: each configured root's project-relative path and the
+  provider document's, which discovery never opens. The capability grants reads beneath the
+  selected kinds' roots alone, never a write.
 
 F0004 introduces no service locator, generic string-key getter, mutable path
 map, cache, reload/watch API, environment override, copied projection, or

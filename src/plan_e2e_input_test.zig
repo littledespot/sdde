@@ -71,33 +71,43 @@ test "a form that is open is not closed" {
     try testing.expectEqual(clarification.RequestedStatus.open, clarification_form.read(open).?.form.status);
 }
 
-test "the development cases' stack preset is valid under this build's toolchain contract" {
+test "the development cases' design preset is valid under this build's toolchain contract" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     const toolchain = @import("domain/toolchain.zig");
-    const filename = "node-typescript-vitest.toolchain-preset.yaml";
-    const bytes = try read(a, "test/e2e/config", filename);
+    // The cases' one stack preset, under the name a case installs it by (10-toolchain-presets.md §10.9).
+    const captures = [_]toolchain.Capture{.{
+        .name = "node-vitest" ++ toolchain.preset_suffix,
+        .bytes = try read(a, "design/toolchainPresets", "node-vitest.yaml"),
+    }};
     var parser: @import("adapters/parsers/toolchain_documents.zig").Adapter = .{};
-    const documents = try parser.parser().parse(a, &.{.{ .name = filename, .bytes = bytes }});
+    const documents = try parser.parser().parse(a, &captures);
     const registry = try @import("domain/toolchain_schema.zig").parseRegistry(a, documents);
     const stack = @import("domain/toolchain_stack.zig");
     try @import("domain/toolchain_registry.zig").validateClosures(a, registry);
-    const preset = registry.presets[0];
+    // A stack is one preset, managed on its own: it extends nothing.
+    const resolved = try @import("domain/toolchain_inheritance.zig").resolve(a, .{ .presets = &.{"node-vitest@1.0.0"} }, registry);
+    try testing.expectEqual(@as(usize, 1), resolved.packages.len);
+    try testing.expectEqual(@as(usize, 0), resolved.packages[0].extends.len);
+    const composed = try @import("domain/toolchain_composition.zig").compose(a, resolved);
     const safety = @import("domain/toolchain_safety.zig");
-    const owner = try safety.validate(testing.allocator, &.{preset.policy()}, @import("composition/toolchain_policy_registry.zig").registry);
+    const owner = try safety.validate(testing.allocator, composed, @import("composition/toolchain_policy_registry.zig").registry);
     defer safety.deinitOwner(owner);
     const policies = safety.value(owner).policies();
-    // The roles the case projects can fill: they have `build` and `test` scripts, TypeScript and no linter.
-    for ([_]toolchain.CommandRole{ .install, .@"validate-package", .build, .typecheck, .@"test", .@"test-file" }) |role| try testing.expect(stack.commandFor(policies, role) != null);
-    try testing.expect(stack.commandFor(policies, .lint) == null);
+    // The roles the case projects' scripts prove: `build` and `test`, with no typecheck or lint script.
+    for ([_]toolchain.CommandRole{ .install, .@"validate-package", .build, .@"test", .@"test-file" }) |role| try testing.expect(stack.commandFor(policies, role) != null);
+    for ([_]toolchain.CommandRole{ .typecheck, .lint, .@"add-dependency" }) |role| try testing.expect(stack.commandFor(policies, role) == null);
+    // No command runs through `npx`; each binds to a project script or to npm itself (10-toolchain-presets.md §10.9).
+    for (policies) |policy| for (policy.commands) |command| try testing.expectEqualStrings("npm", command.argv[0]);
     // Its placements build the paths of its kinds from a name source, and each, as an existing file, is of that kind.
     const paths = @import("domain/project_path.zig");
     const text = @import("test_fixtures/reference_text.zig");
-    for ([_][3][]const u8{ .{ "ts.new-module", "src/loan-renewal.ts", "ts.module" }, .{ "ts.new-unit-test", "src/loan-renewal.test.ts", "ts.unit-test" } }) |expected| {
-        const placement = for (preset.placements) |item| {
-            if (std.mem.eql(u8, item.id, expected[0])) break item;
-        } else return error.TestUnexpectedResult;
+    for ([_][3][]const u8{ .{ "ts.new-module", "src/loan-renewal.ts", "ts.module" }, .{ "vitest.new-unit-test", "src/loan-renewal.test.ts", "vitest.unit-test" } }) |expected| {
+        const placement = find: {
+            for (policies) |policy| for (policy.placements) |item| if (std.mem.eql(u8, item.id, expected[0])) break :find item;
+            return error.TestUnexpectedResult;
+        };
         const built = (try paths.candidate(a, policies, &.{}, placement, "Loan renewal", text.normalizer, text.folder, text.classifier)).path;
         try testing.expectEqualStrings(expected[1], built);
         try testing.expectEqualStrings(expected[2], (try paths.classify(a, policies, &.{}, built, text.normalizer, text.folder)).kind.kind);

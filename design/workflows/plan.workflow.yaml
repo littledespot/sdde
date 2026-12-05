@@ -25,6 +25,9 @@ steps:
     on: {ok: gate, blocked: end.blocked, failed: end.failed, cancelled: end.cancelled}
   gate:
     call: input-gate
+    on: {ok: repository, blocked: end.blocked, failed: end.failed}
+  repository:
+    use: prepare-repository
     on: {ok: principles, blocked: end.blocked, failed: end.failed}
   principles:
     use: capture-principle-registry

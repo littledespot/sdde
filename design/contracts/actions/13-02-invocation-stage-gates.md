@@ -183,6 +183,54 @@ the feature log activates and before every model request (ADR 0050 Decision 7).
   `PlanSpecificationMissing`, `PlanSpecificationInvalid`, `PlanClarificationOpen`,
   `PlanClarificationUnreadable`, `PlanNothingToCover` or `PlanTooManyRecords`.
 
+## `PrepareRepositoryAction` (`prepare-repository`)
+
+One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with four internal steps: the
+project's files under the selected kinds' roots and the toolchain's repository facts
+([ADR 0050](../../decisions/0050-plan-design-decisions.md) Decisions 4, 6 and 9). It runs after
+the gate, so a blocked walk is logged, and before every model request. It reads no file.
+
+- **Owner:** [`src/actions/plan/prepare_repository.zig`](../../../src/actions/plan/prepare_repository.zig)
+  (binding [`repository_workflow.zig`](../../../src/application/repository_workflow.zig); rules
+  [`project_files.zig`](../../../src/domain/project_files.zig) and
+  [`repository_facts.zig`](../../../src/domain/repository_facts.zig); adapter
+  [`project_source.zig`](../../../src/adapters/filesystem/project_source.zig) over the shared
+  [`directory_inventory.zig`](../../../src/adapters/filesystem/directory_inventory.zig))
+- **Reads:** `valid_toolchain` · **Writes:** `project_files`, `repository_facts` ·
+  **Side effect:** `filesystem_read`
+- **Ports:** the Unicode services and the project reader, whose capability the root registry
+  issues (`projectFilesRead`); the binding derives `project-read` only, which
+  `core.plan-output@1` alone permits.
+- **Outcomes:** `ok`, `blocked` (the block, with its cause as the diagnostic), `failed`. A step's
+  success continues to the next and a failure ends the stage with the step's own error, named in
+  the diagnostic slot. The runtime is checked between steps.
+- **Does:** Runs these functions in order.
+  1. `planWalk`: the selected kinds' roots, a root inside another walked as part of it; the
+     folders never opened, the engine's own locations (`BootstrapRootRegistry.engineLocations`)
+     and each selected preset's `excludedFolders`; and a root an exclusion holds, pruned whole.
+     Two roots that spell a folder they share differently, in letter case or Unicode form, are
+     planned as a collision naming both, and nothing is walked.
+  2. `walk`: one no-follow walk through the project reader, within ADR 0050 Decision 6's limits
+     (`project_files.limits`): entries and time count across every root, the entries of each
+     folder listed once to find a root included, and depth within each. Each segment of a root
+     is looked for by listing the folder that holds it, in any letter case or Unicode form. A
+     missing root gives no entry; a root, or a folder holding it, that is a link, no folder, or
+     found only under another spelling is rejected at the entry the walk met, by its path on
+     disk; and two entries that both spell it collide. A kind root inside a walked root is
+     checked where the walk meets it, the same way, and what it stops at is never opened.
+     Rejects the reader's `ProjectSourceUnavailable`.
+  3. `buildRegistry`: each file of a selected kind, numbered `FileId` in path order; every other
+     entry a rejection (link, special, unreadable, no kind, an engine file, a name not every
+     target accepts, a root that is no folder or is under another spelling, or one physical
+     file or folder met under two paths, across every root) or a prune record naming its preset
+     or the engine, each path in NFC. The result is `project_files`. Roots spelled apart, a walk
+     over a limit, a case-fold collision (both paths named) or more files than one choice set
+     holds (`project_files.max_files`) is its block: `ProjectWalkEntryLimit`,
+     `ProjectWalkDepthLimit`, `ProjectWalkTimeLimit`, `ProjectCaseFoldCollision` or
+     `ProjectTooManyFiles`.
+  4. `buildFacts`: the selected presets' commands by role, then their kinds with their roots,
+     numbered `FactId`, written as `repository_facts`, with no gate policy.
+
 ## `ValidateWorkflowMetadataAction`
 
 Proposed, no code: validate one reference, state or artifact expectation of a stage gate

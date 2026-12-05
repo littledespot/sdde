@@ -69,9 +69,11 @@ source, copy or edit `.env.e2e`; the launchers load it.
 - [ADR 0034](design/decisions/0034-spec-quality-gate.md): the user actioned Plan
   ([ADR 0050](design/decisions/0050-plan-design-decisions.md)); no Tasks or Implement work
   until the user actions it. If asked to start either, report the gate.
-- `design/code.md` samples are illustrative. `design/templates/`,
-  `design/toolchainPresets/` and `design/examples/` are source material, never
-  runtime configuration or fallback. Diagrams stay `.md` with a `mermaid` fence.
+- `design/code.md` samples are illustrative. Diagrams stay `.md` with a `mermaid` fence.
+- `design/toolchainPresets/` holds the toolchain presets, which every E2E case must inherit
+  ([e2e.md](design/harness/e2e.md#case-toolchain-presets)). `design/templates/` are
+  templates: a test uses one only as a copy it has configured. `design/examples/` are
+  reference only and never copied. The engine loads none of them at runtime.
 - Never silently promote a proposal, example, template or TODO to authority.
 
 ## Project authority

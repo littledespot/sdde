@@ -18,10 +18,10 @@ contract in [contracts/](contracts/). Both carry the same proposed authority.
 version-control integration and artifact fingerprinting are outside the initial
 suite.
 
-**Source material:** [configuration examples](examples/),
-[legacy preset examples](toolchainPresets/) and [principle templates](templates/)
-are not runtime configuration or fallback data. [Schemas](schemas/) document
-contracts but are never loaded as runtime fallback.
+**Design folders:** [toolchain presets](toolchainPresets/) are the presets E2E cases inherit,
+[principle templates](templates/) are used only as configured copies, and [configuration
+examples](examples/) are reference only; none is runtime configuration or fallback data.
+[Schemas](schemas/) document contracts but are never loaded as runtime fallback.
 
 ---
 
@@ -350,7 +350,7 @@ composed result must pass safety validation before use.
   - <a id="java"></a>[Java](contracts/10-toolchain-presets.md#java)
   - <a id="net"></a>[.NET](contracts/10-toolchain-presets.md#net)
 - <a id="108-normative-matching-and-platform-semantics"></a>[10.8 Normative matching and platform semantics](contracts/10-toolchain-presets.md#108-normative-matching-and-platform-semantics)
-- <a id="109-legacy-preset-source-material"></a>[10.9 Legacy preset source material](contracts/10-toolchain-presets.md#109-legacy-preset-source-material)
+- <a id="109-design-presets"></a>[10.9 Design presets](contracts/10-toolchain-presets.md#109-design-presets)
 
 ---
 
@@ -740,7 +740,7 @@ The package layout reflects the required dependency boundaries and native Zig di
 
 ### Increment 6: preset breadth and hardening
 
-- Ship and test React/Node/Java/.NET compositions.
+- Ship and test React/Node/Java/.NET presets.
 - Add remaining reference readers.
 - Complete cross-stage crash/fault/security, clarification, logging, and root/preset/principle conformance testing.
 - Generate human-facing prompt/reference documentation from the authoritative workflow operation/resource definitions to avoid duplicated prompt drift.

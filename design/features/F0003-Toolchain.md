@@ -27,15 +27,16 @@ SDDToolKitConfigService](F0001-SDDToolKitConfigService.md); [F0002 —
 LogService](F0002-LogService.md); [F0004 — BootstrapRootRegistryService](F0004-BootstrapRootRegistryService.md);
 and the [configuration paths](../contracts/09-configuration.md#91-required-configuration-shape).
 The [`_structure.yaml`](../toolchainPresets/_structure.yaml) file is source material
-([§10.9](../contracts/10-toolchain-presets.md#109-legacy-preset-source-material)); it is not promoted to runtime authority.
+([§10.9](../contracts/10-toolchain-presets.md#109-design-presets)); it is not promoted to runtime authority.
 
 ---
 
 ## 1. Responsibility
 
 F0003 has one responsibility: publish the current invocation's immutable
-post-composition safety-valid toolchain object (`valid_toolchain`) to its two declared
-consumers, `compile-naming-policy` and `prepare-reference-tokens`.
+post-composition safety-valid toolchain object (`valid_toolchain`) to its three declared
+consumers, `compile-naming-policy`, `prepare-reference-tokens` and Plan's `prepare-repository`
+([ADR 0050](../decisions/0050-plan-design-decisions.md) Decision 4).
 
 - That object is derived from the complete registry beneath `paths.toolchainPreset` and
   the exact project layer at `<paths.principles>/toolchain.yaml`, which selects exact
@@ -96,14 +97,15 @@ substitute, source-tree example, or packaged fallback.
 - Each document is at most 1 MiB, the captured total is at most 16 MiB, nesting is at
   most 16, a document parses into at most 4,096 YAML events and 4,096 tokens with scalars of
   at most 4,096 bytes, and a document contains at most 32 package references, 256 naming
-  rules, 64 file kinds, 64 placements and 64 commands, each command of at most 32 arguments.
+  rules, 64 file kinds, 64 placements, 64 commands and 64 excluded folders, each command of
+  at most 32 arguments.
 
 All files are YAML 1.2, one document, without aliases or custom tags. Duplicate
 keys, unknown fields, placeholders, nulls, booleans, numbers other than `inferencePriority`,
 implicit objects, and wrong node kinds fail closed. Runtime validation implements the same
 closed contracts that
 [`project-toolchain-v2.schema.json`](../schemas/project-toolchain-v2.schema.json) and
-[`toolchain-preset-v3.schema.json`](../schemas/toolchain-preset-v3.schema.json)
+[`toolchain-preset-v4.schema.json`](../schemas/toolchain-preset-v4.schema.json)
 document; runtime code does not load those schema files. An earlier version is rejected.
 
 ### 3.2 Exact schemas
@@ -115,25 +117,55 @@ schema: project-toolchain/v2
 presets: [zig@0.16.0]
 ```
 
-A preset package has exactly eight required fields:
+A preset package has exactly nine required fields:
 
 ```yaml
-schema: toolchain-preset/v3
+schema: toolchain-preset/v4
 package: zig@0.16.0
 layer: language
 extends: []
 naming:
-  - {id: zig.source, kind: extension, value: .zig, case: sensitive}
-  - {id: zig.test, kind: glob, value: "*_test.zig", case: sensitive}
-  - {id: zig.manifest, kind: manifest, value: build.zig.zon, case: sensitive}
+  - id: zig.source
+    kind: extension
+    value: .zig
+    case: sensitive
+  - id: zig.test
+    kind: glob
+    value: "*_test.zig"
+    case: sensitive
+  - id: zig.manifest
+    kind: manifest
+    value: build.zig.zon
+    case: sensitive
 files:
-  - {id: zig.module, root: src, include: [zig.source], exclude: [zig.test], intents: [read, create, update], inferencePriority: 10}
+  - id: zig.module
+    root: src
+    include: [zig.source]
+    exclude: [zig.test]
+    intents: [read, create, update]
+    inferencePriority: 10
 placements:
-  - {id: zig.new-module, kind: zig.module, directory: src, transform: kebab-case@1, prefix: "", suffix: .zig}
+  - id: zig.new-module
+    kind: zig.module
+    directory: src
+    transform: kebab-case@1
+    prefix: ""
+    suffix: .zig
 commands:
-  - {id: zig.build, role: build, argv: [zig, build], mutability: workspaceWrite}
-  - {id: zig.test, role: test, argv: [zig, build, test], mutability: workspaceWrite}
+  - id: zig.build
+    role: build
+    argv: [zig, build]
+    mutability: workspaceWrite
+  - id: zig.test
+    role: test
+    argv: [zig, build, test]
+    mutability: workspaceWrite
+excludedFolders:
+  - src/generated
 ```
+
+Each preset in `design/toolchainPresets/` that is in this contract uses this layout: one field per
+line, with short lists written inline.
 
 - `package` and every `presets`/`extends` item is an exact
   `<package-id>@<MAJOR.MINOR.PATCH>` reference.
@@ -173,6 +205,10 @@ commands:
   writes only declared ephemeral or generated outputs (:224, :265-267; 20-implement.md:235-238);
   whether another role writes at all, such as a checker's cache, is the preset's to declare. A
   preset, and a selected toolchain, fills each role at most once.
+- `excludedFolders` is the project-relative folders Plan's discovery never opens, each a path
+  under the same portable rules as a kind's `root`, listed once, and matched by whole segments
+  in any letter case ([ADR 0050](../decisions/0050-plan-design-decisions.md) Decisions 4 and
+  6). It is no naming rule, so Spec's token scan never reads it. An empty list is explicit.
 - Every path is checked against the strictest rules of every target: no reserved device name,
   disallowed character, trailing dot or space, or `.`/`..` segment, on any host. A project
   path in one of the engine's roots, in any letter case, is refused (11-path-validation.md
@@ -217,7 +253,7 @@ unvalidated rule set, or pre-safety candidate.
   merged pre-safety candidates are private, distinctly typed function-local values of the
   `prepare-toolchain` stage action. None is pipeline data, authority or published, and none can
   stand in for `ValidToolchain`; there is no consumer exception.
-- The runner's envelope owns the sealed value. The two declared consumers borrow it as
+- The runner's envelope owns the sealed value. The three declared consumers borrow it as
   `valid_toolchain`, a `*const ValidToolchain`, with no wrapper, facade, service, registry,
   generic or string-key `query()`, field lookup, raw-document accessor, cache, copied
   projection, reread or second authority.
@@ -293,9 +329,9 @@ separate approved F0002 contract.
 
 ## 5. Detailed `_structure.yaml` review
 
-[§10.9](../contracts/10-toolchain-presets.md#109-legacy-preset-source-material) owns the review
-of `_structure.yaml` and its sibling examples: they are non-normative source material, and F0003
-never reads them as a default, silently upgrades them, or falls back to them. Package documents
+[§10.9](../contracts/10-toolchain-presets.md#109-design-presets) owns `design/toolchainPresets/`,
+the presets E2E cases inherit once each is rewritten in §3.2's contract; F0003 never reads that
+folder, as a default or a fallback, and never upgrades an earlier-shape preset. Package documents
 admit the closed naming, file-kind, placement and command shapes of §3.2, the first form of
 [§10.3–§10.4](../contracts/10-toolchain-presets.md#103-file-kind-policies) (ADR 0050 Decision
 4); §10's richer fields need their own contract before becoming runtime authority.
@@ -303,7 +339,7 @@ admit the closed naming, file-kind, placement and command shapes of §3.2, the f
 ## 6. Acceptance criteria
 
 1. F0003 has exactly one responsibility: publish one immutable `ValidToolchain` as
-   `valid_toolchain`, borrowed by its two declared consumers from the envelope. The
+   `valid_toolchain`, borrowed by its three declared consumers from the envelope. The
    bounded loading steps remain separate functions of the stage action and expose no consumer
    query.
 2. F0001 remains the only `.sddtoolkit.json` reader, and the path-policy owner

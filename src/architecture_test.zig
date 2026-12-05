@@ -213,7 +213,7 @@ test "the scripted matrix builds its runtime only through the production composi
     defer allocator.free(matrix);
     // Every scenario builds `composition.Runtime`; the file assembles no native operations and binds no roots of its own.
     try std.testing.expect(std.mem.indexOf(u8, matrix, "composition.Runtime") != null);
-    inline for (.{ "native_workflow_operations", ".bindRoots(", ".bindWorkflows(", ".bindConfiguration(", ".bindPrinciples(" }) |forbidden| try expectAbsent(matrix, forbidden);
+    inline for (.{ "native_workflow_operations", ".bindRoots(", ".bindWorkflows(", ".bindConfiguration(", ".bindPrinciples(", ".bindProjectFiles(" }) |forbidden| try expectAbsent(matrix, forbidden);
     // The one seam is a test-only guarded entry: `init` supplies no hook, and `initWith` cannot compile outside a test.
     try std.testing.expectEqual(@as(?[]const u8, null), runtimeSeamViolation(@embedFile("composition/root.zig")));
     // A source that names the assembly module in code is rejected; one that mentions it in a comment is not.
@@ -2651,6 +2651,36 @@ test "the prepare-plan-inputs stage action obeys ADR 0031's stage rules" {
     try expectAbsent(stage, "clarification_input_parser");
 }
 
+test "the prepare-repository stage action obeys ADR 0031's stage rules and reads the project through its one reader" {
+    const stage = @embedFile("actions/plan/prepare_repository.zig");
+    try std.testing.expectEqual(@as(?StageViolation, null), stageViolation(stage));
+    try expectAllowedActionImports(stage);
+    try expectSingleActionContract(stage);
+    const pipeline = @import("domain/pipeline.zig");
+    const contract = @import("actions/plan/prepare_repository.zig").Action.contract;
+    try std.testing.expectEqual(.filesystem_read, contract.side_effect);
+    try std.testing.expectEqual(pipeline.NodeKind.action, contract.kind);
+    try std.testing.expectEqual(@import("domain/workflow_retry.zig").Role.none, contract.repair_role);
+    try std.testing.expectEqual(pipeline.RunnerAccountingCapability.none, contract.runner_accounting);
+    // Its binding reads the project through the one discovery reader, with no model, output, feature or reference
+    // capability, and no toolchain read of its own: it reads the toolchain stage's captured value.
+    const binding = comptime @import("application/workflow_operation_binding.zig").inspect(@import("application/repository_workflow.zig").Prepare, &.{});
+    try std.testing.expect(binding.valid and binding.has(.project_read));
+    inline for (.{ .model_provider, .feature_output_write, .feature_read, .feature_input_read, .toolchain_read, .reference_read, .reference_content_read, .principle_read }) |denied| try std.testing.expect(!binding.has(denied));
+    try std.testing.expect(@FieldType(@import("ports/project_source.zig").Reader, "capability") == ?*const @import("domain/bootstrap_root_registry.zig").ProjectFilesReadCapability);
+    // The stage reads the captured toolchain alone, replaces and invalidates nothing, and produces only its own edge keys.
+    try std.testing.expectEqualSlices(pipeline.DataKey, &.{.valid_toolchain}, contract.requires);
+    try std.testing.expectEqual(@as(usize, 0), contract.optional.len + contract.replaces.len + contract.invalidates.len);
+    try std.testing.expectEqualSlices(pipeline.DataKey, &.{ .project_files, .repository_facts }, contract.produces);
+    // Discovery lists entries through the shared walk and reads no file: its reader captures none.
+    const reader = @embedFile("adapters/filesystem/project_source.zig");
+    try std.testing.expect(std.mem.indexOf(u8, reader, "directory_inventory.zig") != null);
+    inline for (.{ "file_access.zig", "files.capture(", "readFileAlloc", "openFile(" }) |forbidden| try expectAbsent(reader, forbidden);
+    // Only the composition root constructs the reader; the native assembly is handed its port.
+    try expectAbsent(@embedFile("composition/native_workflow_operations.zig"), "adapters/filesystem/project_source.zig");
+    try std.testing.expect(std.mem.indexOf(u8, @embedFile("composition/root.zig"), "adapters/filesystem/project_source.zig") != null);
+}
+
 test "a stage rejects a step that takes two ports under this stage's port aliases" {
     const clean_head = "pub const Action = struct {\n    pub fn execute(self: Action, runtime: pipeline.NodeRuntime) void {\n        step(self.source, runtime);\n    }\n};\npub const steps = struct {\n";
     try std.testing.expectEqual(@as(?StageViolation, .internal_step_takes_two_ports), stageViolation(clean_head ++ "    pub fn two(a: feature_port.Inspector, b: state_port.Capturer) void {}\n};\n"));
@@ -2705,15 +2735,16 @@ fn namesDataKey(keys: []const @import("domain/pipeline.zig").DataKey, wanted: @i
     return false;
 }
 
-test "the valid toolchain has one producer and is required only by the two stages that read the toolchain" {
+test "the valid toolchain has one producer and is required only by the three stages that read the toolchain" {
     const wanted: @import("domain/pipeline.zig").DataKey = .valid_toolchain;
     // The toolchain stage produces it and neither requires, replaces nor invalidates it.
     const producer = @import("actions/toolchain/prepare_toolchain.zig").Action.contract;
     try std.testing.expect(namesDataKey(producer.produces, wanted));
     try std.testing.expect(!namesDataKey(producer.requires, wanted) and !namesDataKey(producer.optional, wanted) and !namesDataKey(producer.replaces, wanted) and !namesDataKey(producer.invalidates, wanted));
-    // The naming-policy compiler and the reference token stage require it and write nothing to it. No downstream
-    // stage re-checks the toolchain: nothing replaces or invalidates it, so nothing downstream can find it stale.
-    inline for (.{ @import("actions/toolchain/compile_naming_policy.zig").Action.contract, @import("actions/reference/prepare_reference_tokens.zig").Action.contract }) |reader| {
+    // The naming-policy compiler, the reference token stage and Plan's discovery stage (ADR 0050 Decision 4) require it
+    // and write nothing to it. No downstream stage re-checks the toolchain: nothing replaces or invalidates it, so
+    // nothing downstream can find it stale.
+    inline for (.{ @import("actions/toolchain/compile_naming_policy.zig").Action.contract, @import("actions/reference/prepare_reference_tokens.zig").Action.contract, @import("actions/plan/prepare_repository.zig").Action.contract }) |reader| {
         try std.testing.expect(namesDataKey(reader.requires, wanted));
         try std.testing.expect(!namesDataKey(reader.optional, wanted) and !namesDataKey(reader.produces, wanted) and !namesDataKey(reader.replaces, wanted) and !namesDataKey(reader.invalidates, wanted));
     }
@@ -2725,12 +2756,13 @@ test "the valid toolchain has one producer and is required only by the two stage
             try std.testing.expect(!namesDataKey(variant.replaces, wanted) and !namesDataKey(variant.invalidates, wanted));
         }
     }
-    // No other production file names the key: those four are every file that does, so no other contract,
+    // No other production file names the key: those five are every file that does, so no other contract,
     // repair owner effect or binding can require, optionally read, produce, replace or invalidate it.
     const named = [_][]const u8{
         "actions/toolchain/prepare_toolchain.zig",
         "actions/toolchain/compile_naming_policy.zig",
         "actions/reference/prepare_reference_tokens.zig",
+        "actions/plan/prepare_repository.zig",
         "application/toolchain_workflow_values.zig",
     };
     // The schema alias `valid` of `toolchain_workflow_values.zig` names the key too, so a contract could
@@ -2738,6 +2770,7 @@ test "the valid toolchain has one producer and is required only by the two stage
     const importers = [_][]const u8{
         "application/path_token_workflow.zig",
         "application/reference_token_preparation_workflow.zig",
+        "application/repository_workflow.zig",
         "application/toolchain_workflow_runner.zig",
         "composition/native_workflow_operations.zig",
     };

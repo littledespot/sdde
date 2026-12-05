@@ -94,6 +94,7 @@ pub fn inspect(comptime T: type, comptime ancestors: []const type) Inspection {
     if (T == @import("../ports/unicode_normalizer.zig").LexicalClassifier) return .{};
     const principle_source = @import("../ports/principle_source.zig");
     if (T == principle_source.Reader) return .grants(.principle_read);
+    if (T == @import("../ports/project_source.zig").Reader) return .grants(.project_read);
     const reference_source = @import("../ports/reference_corpus_source.zig");
     if (T == reference_source.Enumerator or T == reference_source.Capturer) return .grants(.reference_content_read);
     if (T == @import("../ports/reference_decoder.zig").Decoder) return .grants(.reference_decode);

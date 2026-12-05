@@ -37,6 +37,7 @@ pub const Runtime = struct {
     allocator: std.mem.Allocator,
     control: pipeline.NodeRuntime,
     principle_source: @import("../adapters/filesystem/principle_source.zig").Adapter,
+    project_source: @import("../adapters/filesystem/project_source.zig").Adapter,
     toolchain_source: toolchain_authority_source.Adapter,
     toolchain_parser: toolchain_documents.Adapter,
     reference: @import("../adapters/filesystem/reference_directory_inspector.zig").Adapter,
@@ -91,6 +92,7 @@ pub const Runtime = struct {
             .allocator = allocator,
             .control = control,
             .principle_source = .{ .io = io, .project_root = project },
+            .project_source = .{ .io = io, .project_root = project },
             .toolchain_source = toolchain_authority_source.Adapter.init(io, project),
             .toolchain_parser = .{},
             .reference = .{ .io = io, .project_root = project },
@@ -123,6 +125,7 @@ pub const Runtime = struct {
             self.native.bindWorkflows(self.boot.ready.workflows.registry());
             self.native.bindConfiguration(self.boot.ready.config.config());
             self.native.bindPrinciples(self.boot.ready.roots.registry().projectPrinciples(), self.principle_source.reader());
+            self.native.bindProjectFiles(self.boot.ready.roots.registry(), self.project_source.reader());
         }
         self.provider_runtime = .{
             .environment = null,

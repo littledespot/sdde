@@ -115,6 +115,10 @@ pub const DataKey = enum {
     plan_inputs,
     plan_document,
     rendered_plan,
+    /// The project's files under the selected kinds' roots, or the reason the walk blocked (ADR 0050 Decision 6).
+    project_files,
+    /// The selected presets' commands by role and their file kinds with their roots (ADR 0050 Decision 9).
+    repository_facts,
 };
 
 pub const SideEffect = enum {

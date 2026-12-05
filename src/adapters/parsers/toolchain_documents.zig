@@ -50,7 +50,7 @@ test "parses the closed project and preset YAML shapes" {
     var adapter: Adapter = .{};
     const captures = [_]toolchain.Capture{
         .{ .name = toolchain.project_filename, .bytes = "schema: project-toolchain/v2\npresets: [app@1.0.0]\n" },
-        .{ .name = "app.toolchain-preset.yaml", .bytes = "schema: toolchain-preset/v3\npackage: app@1.0.0\nlayer: framework\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming: []\n" },
+        .{ .name = "app.toolchain-preset.yaml", .bytes = "schema: toolchain-preset/v4\npackage: app@1.0.0\nlayer: framework\nextends: []\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: [src/generated, Vendor]\nnaming: []\n" },
     };
     const documents = try adapter.parser().parse(arena.allocator(), &captures);
     const project = try toolchain_schema.parseProject(arena.allocator(), documents[0]);
@@ -58,11 +58,38 @@ test "parses the closed project and preset YAML shapes" {
     try std.testing.expectEqualStrings("app@1.0.0", project.presets[0]);
     try std.testing.expectEqualStrings("app@1.0.0", registry.presets[0].package);
     try std.testing.expectEqual(@as(usize, 0), registry.presets[0].naming.len);
+    // The excluded folders arrive as written, in order; matching them is discovery's.
+    try std.testing.expectEqual(@as(usize, 2), registry.presets[0].excluded_folders.len);
+    try std.testing.expectEqualStrings("src/generated", registry.presets[0].excluded_folders[0]);
+    try std.testing.expectEqualStrings("Vendor", registry.presets[0].excluded_folders[1]);
+}
+
+test "a preset's excluded folders are a required list of portable paths, in the current version only" {
+    const base = "package: app@1.0.0\nlayer: framework\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming: []\n";
+    for ([_][]const u8{
+        // The earlier version, with or without the list: no document is upgraded.
+        "schema: toolchain-preset/v3\n" ++ base,
+        "schema: toolchain-preset/v3\n" ++ base ++ "excludedFolders: []\n",
+        // The current version without the list, with the list as a scalar, or with a path no target accepts.
+        "schema: toolchain-preset/v4\n" ++ base,
+        "schema: toolchain-preset/v4\n" ++ base ++ "excludedFolders: generated\n",
+        "schema: toolchain-preset/v4\n" ++ base ++ "excludedFolders: [../outside]\n",
+        "schema: toolchain-preset/v4\n" ++ base ++ "excludedFolders: [/generated]\n",
+        // An unknown field beside it.
+        "schema: toolchain-preset/v4\n" ++ base ++ "excludedFolders: []\nprotection: []\n",
+    }) |bytes| {
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var adapter: Adapter = .{};
+        const captures = [_]toolchain.Capture{.{ .name = "app.toolchain-preset.yaml", .bytes = bytes }};
+        try std.testing.expectError(error.InvalidToolchain, toolchain_schema.parseRegistry(a, try adapter.parser().parse(a, &captures)));
+    }
 }
 
 /// A preset document with the given naming list, as YAML.
 fn presetWith(allocator: std.mem.Allocator, naming: []const u8) ![]const u8 {
-    return std.fmt.allocPrint(allocator, "schema: toolchain-preset/v3\npackage: stack@1.0.0\nlayer: language\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming:\n{s}", .{naming});
+    return std.fmt.allocPrint(allocator, "schema: toolchain-preset/v4\npackage: stack@1.0.0\nlayer: language\nextends: []\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: []\nnaming:\n{s}", .{naming});
 }
 
 test "a preset declares its stack's naming rules, so two unrelated stacks need no engine change" {
@@ -114,13 +141,13 @@ test "a preset's naming list is closed: no reserved name, unknown field, missing
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var adapter: Adapter = .{};
-    const scalar_naming = [_]toolchain.Capture{.{ .name = "stack.toolchain-preset.yaml", .bytes = "schema: toolchain-preset/v3\npackage: stack@1.0.0\nlayer: language\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming: .x\n" }};
+    const scalar_naming = [_]toolchain.Capture{.{ .name = "stack.toolchain-preset.yaml", .bytes = "schema: toolchain-preset/v4\npackage: stack@1.0.0\nlayer: language\nextends: []\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: []\nnaming: .x\n" }};
     try std.testing.expectError(error.InvalidToolchain, toolchain_schema.parseRegistry(arena.allocator(), try adapter.parser().parse(arena.allocator(), &scalar_naming)));
 }
 
 /// A preset of a stack the engine knows nothing of, with the given file kinds, placements and commands, as YAML.
 fn stackPreset(allocator: std.mem.Allocator, files: []const u8, placements: []const u8, commands: []const u8) ![]const u8 {
-    return std.fmt.allocPrint(allocator, "schema: toolchain-preset/v3\npackage: py@3.12.0\nlayer: language\nextends: []\nnaming:\n  - {{id: py.source, kind: extension, value: .py, case: sensitive}}\n  - {{id: py.test, kind: glob, value: \"test_*.py\", case: sensitive}}\nfiles:{s}placements:{s}commands:{s}", .{ files, placements, commands });
+    return std.fmt.allocPrint(allocator, "schema: toolchain-preset/v4\npackage: py@3.12.0\nlayer: language\nextends: []\nexcludedFolders: []\nnaming:\n  - {{id: py.source, kind: extension, value: .py, case: sensitive}}\n  - {{id: py.test, kind: glob, value: \"test_*.py\", case: sensitive}}\nfiles:{s}placements:{s}commands:{s}", .{ files, placements, commands });
 }
 
 /// The registry as the toolchain stage's registry step reads it: parsed, then each installed preset's closure checked.

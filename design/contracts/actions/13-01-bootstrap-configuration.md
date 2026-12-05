@@ -418,8 +418,8 @@ One [ADR 0031](../../decisions/0031-stage-actions.md) stage action with nine int
      first. Rejects `InvalidToolchain`, including for a short or long result.
   5. `validateProject`: accepts exactly the `schema` and `presets` fields, with a bounded
      package reference list. Rejects `InvalidToolchain`.
-  6. `validateRegistry`: reads each preset's eight fields (schema, `package@version`, layer,
-     `extends`, `naming`, `files`, `placements`, `commands`) and validates each preset's rules
+  6. `validateRegistry`: reads each preset's nine fields (schema, `package@version`, layer,
+     `extends`, `naming`, `files`, `placements`, `commands`, `excludedFolders`) and validates each preset's rules
      alone ([F0003 §3.2](../../features/F0003-Toolchain.md#32-exact-schemas)), sorts by layer then
      package, and checks that no preset takes an engine rule's ID and that each preset's closure,
      itself and the presets it extends, resolves and validates as one selection. Rejects
@@ -475,11 +475,6 @@ Proposed, no code: select one exact supported renderer contract version
 Proposed, no code: classify a changed bootstrap candidate into the closed change plan that
 decides its route ([§9](../09-configuration.md)).
 
-## `BuildRepositoryFactRegistryAction`
-
-Proposed, no code: assemble one complete ordered repository fact input state from project,
-manifest, dependency, command, file and preset facts ([§18](../18-plan.md)).
-
 ## `CompareRepositoryFactValueAction`
 
 Proposed, no code: compare one recorded repository fact with its current value
@@ -517,10 +512,12 @@ Proposed, no code: assemble the validated command descriptors into the command r
 
 ## Other proposals
 
-Proposed, no code — Plan, Tasks and Implement: project and manifest discovery, source-root
-binding, compiled environment policy, repository facts, path patterns and file kinds, root
-access, target-platform portability, dependency, file-intent and fact-transition registries,
-the command registry and principle guidance for planning. [§18](../18-plan.md),
+Proposed, no code — Plan, Tasks and Implement: manifest discovery, compiled environment
+policy, path patterns, root access, target-platform portability, dependency, file-intent and
+fact-transition registries, the command registry and principle guidance for planning. Project
+discovery and Plan's repository facts are `prepare-repository`'s
+([13.2](13-02-invocation-stage-gates.md#preparerepositoryaction-prepare-repository)); file kinds
+are the presets' (F0003 §3.2). [§18](../18-plan.md),
 [§19](../19-tasks.md) and [§20](../20-implement.md) own them, with [§10](../10-toolchain-presets.md)
 and [§11](../11-path-validation.md); Plan design writes their entries.
 

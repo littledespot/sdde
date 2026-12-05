@@ -94,6 +94,16 @@ test "publishes each configured root through one concrete typed accessor" {
     try std.testing.expect(registry.llmProviderConfig() == registry.llmProviderConfig());
 }
 
+test "lists the engine's own locations, which discovery never opens: each configured root in key order, then the provider document" {
+    const owner = try bootstrap_root_registry.createValidated(std.testing.allocator, validCandidate());
+    defer bootstrap_root_registry.deinitOwner(owner);
+    const registry = bootstrap_root_registry.registry(owner);
+    const expected = [_][]const u8{ "specs", "references", "specs/archive", ".sdd/workflows", ".sdd/presets", ".sdd/principles", ".sdd/templates", ".sddproviders.json" };
+    try std.testing.expectEqualDeep(@as([]const []const u8, &expected), registry.engineLocations());
+    // The registry owns the list: it outlives the candidate it was built from and is the same on every call.
+    try std.testing.expect(registry.engineLocations().ptr == registry.engineLocations().ptr);
+}
+
 test "rejects duplicate missing relabelled and case-fold-equivalent capabilities" {
     var duplicate = validCandidate();
     duplicate.configured_roots[1].path_key = .specs;

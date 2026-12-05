@@ -8,6 +8,8 @@ pub const Capability = enum {
     model_provider,
     provider_authorization,
     principle_read,
+    /// Reading the project beneath the selected kinds' roots, for discovery alone (ADR 0050 Decision 6).
+    project_read,
     toolchain_read,
     toolchain_parser,
     reference_read,

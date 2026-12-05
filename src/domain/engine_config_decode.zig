@@ -242,6 +242,13 @@ test "rejects the removed promptCapture configuration field" {
     try std.testing.expectError(error.EngineConfigParseError, decode(std.testing.allocator, legacy));
 }
 
+test "rejects a source path, which only the toolchain presets declare" {
+    const with_source = try std.mem.replaceOwned(u8, std.testing.allocator, valid_config, "\"providers\": \".sddproviders.json\"", "\"src\": \"src/\", \"providers\": \".sddproviders.json\"");
+    defer std.testing.allocator.free(with_source);
+    try std.testing.expect(with_source.len > valid_config.len);
+    try std.testing.expectError(error.EngineConfigParseError, decode(std.testing.allocator, with_source));
+}
+
 test "accepts JSON member reordering" {
     const reordered =
         \\{"paths":{"providers":".sddproviders.json","templates":"x","principles":"p","toolchainPreset":"t","workflows":"w","specsArchive":"s/a","references":"r","specs":"s"},"workflowTokenBudget":100000,"temperature":0.1,"temperatureRunawayRetry":1,"models":{"slots":{}},"logs":{"console":false,"level":"INFO"}}

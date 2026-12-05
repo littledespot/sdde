@@ -26,6 +26,7 @@ const key_naming: toolchain.RawNode = .{ .scalar = "naming" };
 const key_files: toolchain.RawNode = .{ .scalar = "files" };
 const key_placements: toolchain.RawNode = .{ .scalar = "placements" };
 const key_commands: toolchain.RawNode = .{ .scalar = "commands" };
+const key_excluded: toolchain.RawNode = .{ .scalar = "excludedFolders" };
 const key_id: toolchain.RawNode = .{ .scalar = "id" };
 const key_kind: toolchain.RawNode = .{ .scalar = "kind" };
 const key_value: toolchain.RawNode = .{ .scalar = "value" };
@@ -74,6 +75,7 @@ fn presetRoot(package: *const toolchain.RawNode, extends: *const toolchain.RawNo
         .{ .key = &key_files, .value = &empty_sequence },
         .{ .key = &key_placements, .value = &empty_sequence },
         .{ .key = &key_commands, .value = &empty_sequence },
+        .{ .key = &key_excluded, .value = &empty_sequence },
     } };
 }
 const project_root = projectRoot(&base_sequence);

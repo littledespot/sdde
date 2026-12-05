@@ -11,7 +11,11 @@ PD1, PD2, PD6, PD7, PD14 and PD15, which the user decided on 3 December 2026 whe
 the user ruled the engine tech-stack agnostic, with the toolchain as its facade to a stack
 ([ADR 0051](../design/decisions/0051-stack-agnostic-engine.md)), which amends PD7; the same day
 the user decided PD11, PD13 and PD14's manifest facts, and Phase 2's first-form rules, as
-recommended (ADR 0050 Decisions 4, 5, 7 and 8).
+recommended (ADR 0050 Decisions 4, 5, 7 and 8). On 5 December 2026 the user decided Phase 3's
+roots, excluded folders, limits, ID allocator, shared walker and facts, with PD12's gate
+policies left to the Tasks gate, and that the configuration names no source path and, for
+Plan, the engine no source-control folder (ADR 0050 Decisions 4, 6 and 9); and, in this
+record, that Phase 6 installs the design preset in the cases (§9).
 [ADR 0049](../design/decisions/0049-plan-first-slice.md), accepted 2 December 2026, records the
 decisions of the first slice the user had built ahead of the phases (§9), and the user's
 decisions of 3 December 2026: that Plan always runs after Spec and that its gate is a preflight
@@ -77,9 +81,9 @@ path end to end, offline and live, with no change to Spec's model input.
   that two records state is designed twice, and the model never sees the records a plan
   doesn't cover (PD18, PD4). A principle that no record states has no place in
   the plan; PD8's row for it was built and removed. Text the user edits reaches the model
-  outside §26's untrusted-data rule (PD20). No clause says which repository facts the later
-  gates compare (PD12). Nothing on disk says which `spec.md` a plan was made from (PD6). PD18's
-  structure for the duplicated obligation is decided (ADR 0049 Decision 3).
+  outside §26's untrusted-data rule (PD20). Which repository facts the later gates compare
+  waits for the Tasks gate (PD12). Nothing on disk says which `spec.md` a plan was made from
+  (PD6). PD18's structure for the duplicated obligation is decided (ADR 0049 Decision 3).
 - **Much of the plan could be computed (§6, recommended).** Repository facts, IDs, paths, the
   rows of coverage and quickstart, `data-model.md` applicability and every restated requirement
   could be engine-built, leaving the model the design choices, their rationale and the
@@ -122,7 +126,7 @@ path end to end, offline and live, with no change to Spec's model input.
 | `spec.md` codec | Renders and parses. Spec publication checks a document projected from run values; Plan's gate parses the file on disk and prints each record through the same record renderer (PD4) | `src/domain/specification_markdown.zig`, `parse` and `recordBlock`; `validate_specification_rendering.zig:13-20`; `src/domain/plan_inputs.zig`, `gate` |
 | Input stage | Spec's has eleven typed steps, eight of which read no reference argument; its four feature-selection steps are shared with Plan's six-step stage | `src/actions/specify/prepare_inputs.zig:20-32`; the three reference steps, `:157-169`; `src/domain/feature_selection_steps.zig`; `src/actions/plan/prepare_plan_inputs.zig` |
 | Output writer | Generic `publish-workflow-output`: the whole set is validated first, its read preconditions (the clarification inputs and, for a plan, the `spec.md` bytes it was made from) are rechecked before each replacement, and completion state is written last | `src/domain/workflow_output.zig:11-20`, `:37-55`; `src/adapters/filesystem/workflow_output.zig`, `recheck` and `publishBound`; 25-publication.md:13-15, :29-31 |
-| Bounded no-follow directory scan | Root-generic; two users; prunes nothing before descent | `src/adapters/filesystem/directory_inventory.zig:8-35`; users `src/adapters/filesystem/principle_source.zig:7`, `src/adapters/filesystem/reference_corpus_source.zig:42` |
+| Bounded no-follow directory scan | Root-generic; three users; one walk over several roots skips the folders it is given (Phase 3) | `src/adapters/filesystem/directory_inventory.zig`; users `principle_source.zig`, `reference_corpus_source.zig`, `project_source.zig` |
 | Request-owner and state ID types | Declared, with `plan_unit` in the owner unions; the slice's request is the first production use, owned by a digest of the specification and its closed forms | `src/domain/model_request_identity.zig:15-19`, `:53-60`, `:67-88`; `src/domain/plan_request.zig`, `packet` |
 | Log events and the request debugger | Generic; events carry a `plan` stage, and the debugger keys calls by lineage, not by workflow | `src/domain/telemetry.zig:156`; `src/debugger/app.js:6-14` |
 | Offline proof of a workflow | Generic: the production composition with a scripted transport, fixture definitions with test operations, and request projection. Non-Spec definitions already run this way, and Plan's is the first with a model-backed operation of its own | `test/harness/integration/tests.zig`, test "an offline Spec run of each development case reaches publication through the production composition and the harness oracle"; `test/integration/workflow_tests.zig`, the `hello` definition and the `test.propose-extraction` operations; design/harness/e2e.md:728-763 |
@@ -134,9 +138,9 @@ what the first slice built (§9; ADR 0049).
 
 | Missing | Owner | Note |
 | --- | --- | --- |
-| Repository discovery, project IDs, file registry, repository facts | §10.2, §18.2; 13-01:520-525, 13-06:17-20 | No adapter reads the target project, and none of the 14 capabilities permits it (`src/domain/workflow_capability.zig:6-21`). The scan in §3 walks every directory, so a project with `node_modules` reaches its limits; §18.2 prunes before descent (18-plan.md:97-102) |
+| Repository discovery, project IDs, file registry, repository facts | §10.2, §18.2; 13.2 `prepare-repository` | **Built** (Phase 3): the walk, the registry and the facts. **Still missing:** storing the registry and its IDs across runs (Phase 5) and their use in a plan (Phases 4 and 6) |
 | File kinds, path-intent options, name transforms, candidates, file grants | §10.3, §11; 13-05:568-571, 13-06:28-35 | **Built in the toolchain documents** (Phase 2; F0003 §3.2): preset file kinds, placements, the `kebab-case@1` transform and the candidate chain (`src/domain/project_path.zig`), preset data, never engine policy (ADR 0051; PD7). Nothing in a plan uses them yet, and no file grant exists (Phases 3 and 6) |
-| Command registry | §10.4; 13-01:488-517 | 14 capabilities, none for processes (`workflow_capability.zig:6-21`); running a command is Implement's (13-07:67); PD14 |
+| Command registry | §10.4; 13-01:488-517 | 15 capabilities, none for processes (`workflow_capability.zig:6-23`); running a command is Implement's (13-07:67); PD14 |
 | Plan's required-decision seeds | §18.1 (18-plan.md:30-31, :40-43) | Only Spec's projections produce seeds (§3), and principle prose is never compiled into a validator (09-configuration.md:349-350); PD12 |
 | Comparing the published `spec.md` with stored state | §18.1, §23.1; 13-05:480-483 | **Reading is built:** Plan's gate parses the file on disk, so an edit reaches Plan (PD4). Nothing compares it with a stored copy, because Plan keeps no state (PD6). A Spec rerun still overwrites `spec.md` unread (`src/adapters/filesystem/workflow_output.zig:97`, `:101`; 23-rendering.md:242-243) |
 | Authentication of Plan's actors | ADR 0025 Decision 4; 18-plan.md:63; 13-05:578-586 | The chain and registry exist for Spec answers (§3); ADR 0025 leaves Plan- and Tasks-stage clarifications to be decided when those workflows are built (0025:341-342), and the edit lease and review binding are proposed; PD3 |
@@ -154,9 +158,9 @@ column says what is still closed:
 
 | Closed set | Where | A second workflow adds |
 | --- | --- | --- |
-| Data keys | `src/domain/pipeline.zig:4`; one closed enum by decision (SPEC01 §8, C20) | **Extended:** Plan's five keys (`pipeline.zig:112-117`). Each later unit adds its own |
-| Native operations with their ports, bindings and data schemas | `src/composition/native_workflow_operations.zig:63-188`, `:198`, `:374-391`, `:394`; `Runtime`'s wiring in `src/composition/root.zig` | **Extended:** Plan's seven operations (`:181-187`). A field and an initializer for each later operation, its ports and its schemas: about 8 production files for one operation with one new key (SPEC01 §10.3 C22) |
-| Operation errors | `src/domain/operation_error.zig:60` | **Extended:** the slice's three error sets (`:72-74`) |
+| Data keys | `src/domain/pipeline.zig:4`; one closed enum by decision (SPEC01 §8, C20) | **Extended:** Plan's seven keys (`pipeline.zig:112-121`). Each later unit adds its own |
+| Native operations with their ports, bindings and data schemas | `src/composition/native_workflow_operations.zig:64-190`, `:200`, `:383-400`, `:403`; `Runtime`'s wiring in `src/composition/root.zig` | **Extended:** Plan's eight operations (`:182-189`). A field and an initializer for each later operation, its ports and its schemas: about 8 production files for one operation with one new key (SPEC01 §10.3 C22) |
+| Operation errors | `src/domain/operation_error.zig:63` | **Extended:** Plan's five error sets (`:75-79`) |
 | Validation diagnostics and repair observations | `src/domain/candidate_validation_diagnostic.zig:9-17`; readers `src/application/candidate_validation_diagnostics.zig`, `src/application/candidate_repair_observations.zig` | **Still closed:** no Plan variant or probe. `admit-plan` reports every rejection as one cause, `InvalidPlan` (`src/application/plan_workflow.zig:138-140`), so its rejection likely reaches the log with no rule code (read, not run: `src/application/workflow_pipeline_runner.zig:856-862` emits a code only for a variant it can read). A variant and a probe for each validator |
 | Outcome association | `src/domain/workflow_outcome_association.zig`; `src/application/workflow_outcome_binding.zig` | **Still closed:** readers for its units' routes, and publication permission, which only a clarification subject has |
 | Text fields at the model boundary | The 32-tag `text_field_policy.Field` (SPEC01 §10.3 C23) | **Not built for the slice:** its three text fields are bounded strings under no field policy (ADR 0049 derived choice 5). One enum per owner comes with Plan's first policy-bound text field (C23, deferred 21 November 2026) |
@@ -164,12 +168,12 @@ column says what is still closed:
 | Repair owners | `src/domain/repair_owner.zig:72-85`; `src/application/repair_workflow.zig` | **Still closed** (§3). The slice has no repair step: an answer the schema rejects takes the request step's protocol correction within its `retry-limit` of 2, and an answer `admit-plan` rejects ends the run `invalid` uncorrected (`design/workflows/plan.workflow.yaml:60-71`; PD18) |
 | State capture and parser | Neither workflow reads a workflow state | Its own state read (PD6) |
 | Publication targets | `src/domain/workflow_output.zig:6`, `:23`; `src/domain/workflow_artifact_registry.zig:21`, `:55` | **Extended:** `plan`. Each later view adds its target and path |
-| Policy profiles and capabilities | `core.specification-output@1` and `core.plan-output@1` permit `feature-output-write` (`native_workflow_operations.zig:397`, `:405`); a capability derives from a port type through one closed table (`src/application/workflow_operation_binding.zig:87-127`) | **Extended:** the Plan profile. **Still missing:** a project-read capability |
+| Policy profiles and capabilities | `core.specification-output@1` and `core.plan-output@1` permit `feature-output-write` (`native_workflow_operations.zig:406`, `:415`); a capability derives from a port type through one closed table (`src/application/workflow_operation_binding.zig:87-127`) | **Extended:** the Plan profile, and the `project_read` capability, which it alone permits (Phase 3) |
 | Clarification progress | Reports `needs_user` for an open record of any stage (`clarification_refresh.zig:54-61`). Spec routes that to its pending publication (`design/workflows/spec.workflow.yaml:865-867`), which collects only open `S` records and rejects an empty set (`src/domain/incomplete_specification.zig:26`, `:46`). So with an open `PNN` and no open `S`, a Spec rerun ends `failed` (`spec.workflow.yaml:980-982`), although only an open `S` stops Spec completing (`specification_state.zig:117-124`) and a reference change returns through Specify (18-plan.md:268) | Progress scoped by stage, built with `PNN` forms (PD5) |
 | Clarification acceptance | Authenticates and accepts every closed or cancelled submitted form, whatever its stage (`clarification_acceptance.zig:11-21`, `:24-29`), where ADR 0025 covers Specify only (0025:341-342), and an accepted `cancel` of any record ends the run (`:35-40`). No `P` form exists yet, so no run has shown it. Scoping acceptance by stage strands an unaccepted form (PD3) | ADR 0025 extended to every stage's forms, and `cancel` scoped by stage, before any `PNN` form ships (PD3) |
 | Feature log retention | A run validates and prunes the feature's prior-run segments by the identity recorded in them, and invalid history blocks it (ADR 0026:25-59, :80-92; 26-security.md:246-253). The live Plan runs started from a stored `spec.md` and forms, with no Spec logs beside them | **Exercised offline on 3 December 2026:** a Plan run beside the logs of the Spec run that published its specification publishes, and a Spec rerun beside Plan's logs publishes (`test/harness/integration/tests.zig`). Plan always runs after Spec (ADR 0049 Decision 2), so the first is every real Plan run. The live set has not shown it. **Still unexercised:** two runs at once on one feature are unsupported: a run treats a prior run's active log tail as crashed and closes it under that run's stream lock, or blocks (ADR 0026:117-121, :193). With two workflows on one directory that rule now also meets a Spec rerun during a Plan run, which is unexercised; for the outputs, such a rerun is caught only by the writer's recheck of `spec.md` and the forms, which isn't atomic with the replace (ADR 0049 Decision 5) |
 | Reserved names | `core.safety@1` reserves Spec's two artifact names (`toolchain_policy_registry.zig:13-14`) | **Still missing:** `plan.md` and each later Plan artifact name |
-| Architecture rules | In `src/architecture_test.zig`: stage-module prefixes and their recorded importers (`spec_stage_prefixes`, `generic_importers_of_spec_stages`); the child-bindings list (`child_bindings_files`); a test for each stage action ("the prepare-inputs stage action obeys ADR 0031's stage rules" and its siblings); the toolchain's two readers ("the valid toolchain has one producer and is required only by the two stages that read the toolchain") | **Extended:** the Plan stage's rule ("the prepare-plan-inputs stage action obeys ADR 0031's stage rules"), the shared steps' importers and the two principle-carrying request builders. **Still missing:** Plan's module prefixes in the stage-prefix list (`architecture_test.zig:579`), so no rule records which generic module imports a Plan stage module, as `operation_error.zig` now does; a third toolchain reader (PD7) |
+| Architecture rules | In `src/architecture_test.zig`: stage-module prefixes and their recorded importers (`spec_stage_prefixes`, `generic_importers_of_spec_stages`); the child-bindings list (`child_bindings_files`); a test for each stage action ("the prepare-inputs stage action obeys ADR 0031's stage rules" and its siblings); the toolchain's readers ("the valid toolchain has one producer and is required only by the three stages that read the toolchain") | **Extended:** the Plan stages' rules ("the prepare-plan-inputs stage action obeys ADR 0031's stage rules" and the `prepare-repository` one), the shared steps' importers, the two principle-carrying request builders and the toolchain's third reader. **Still missing:** Plan's module prefixes in the stage-prefix list (`architecture_test.zig:579`), so no rule records which generic module imports a Plan stage module, as `operation_error.zig` now does |
 | E2E harness and live-step lists | §8 | §8 |
 
 ## 5. Decisions Plan needs
@@ -266,8 +270,8 @@ in ADR 0050).
       later `spec.md` that parses to a different value makes the plan stale (18-plan.md:49-50).
     - **Principles, toolchain and source.** PD8 sets what of the principles each request
       carries, PD7 what `toolchain.yaml` selects, and PD15 what of the source code reaches the
-      model: discovery reads the project's source and test roots, and PD15 recommends their
-      typed file registry and manifest facts, with no file body.
+      model: discovery walks the selected kinds' roots, and the request carries their typed
+      file registry, with no file body and no manifest fact (ADR 0050 Decision 6).
   - **Trade-offs.** A record's source trace exists only for Spec's generated version: an edited
     or added record reaches Plan with none (23-rendering.md:195-199 set aside for Plan). A Spec
     rerun still overwrites an edit (23-rendering.md:242-243); the user re-applies it before
@@ -385,6 +389,9 @@ in ADR 0050).
 - **PD15. Which existing files the model sees.**
   - **Decided** 3 December 2026: the complete typed file registry of the source and test roots,
     no file body, selection by ID (ADR 0050 Decision 6).
+  - **Decided** 5 December 2026: those roots are the selected kinds' roots, less the folders
+    a preset excludes by path; the registry holds at most 1,024 files and the walk 8,192
+    entries (ADR 0050 Decisions 4 and 6).
 
 **Settle before any `PNN` form is published (after the first slice under PD5).**
 
@@ -518,12 +525,12 @@ in ADR 0050).
     and no clause names a fact Plan gets from a syntax tree. The design uses them at Implement:
     syntax, AST rules and import resolution on each change (design.md:251;
     10-toolchain-presets.md §10.5; 20-implement.md:153).
-  - Plan's facts cover existence and structure: files, kinds, manifests, dependencies, entry
-    points and commands (§18.2). PD15 recommends no file body in any request. So a plan can't
-    know what an existing file exposes or which files depend on it, and a broken upstream or
-    downstream contract is found at Implement (compile, import resolution, tests), where the
-    model first gets "bounded current contents of target and directly related files"
-    (20-implement.md:68), not at Plan.
+  - Plan's facts cover existence and structure: the file registry, and the presets' commands,
+    file kinds and roots (ADR 0050 Decisions 6 and 9). No file body goes into any request. So
+    a plan can't know what an existing file exposes or which files depend on it, and a broken
+    upstream or downstream contract is found at Implement (compile, import resolution, tests),
+    where the model first gets "bounded current contents of target and directly related
+    files" (20-implement.md:68), not at Plan.
   - Not built: `src/` has no source parser, and the engine's production dependencies are a
     Unicode library and a YAML library (`build.zig.zon`). The library is a deferred choice
     (design.md §32) that needs an ADR, and a packaged executable loads nothing dynamically
@@ -534,16 +541,30 @@ in ADR 0050).
   - No evidence of need yet: both development cases are greenfield, and the six judged runs of
     the first live set (`evaluations/plan-e2e/2026-12-01T23-*`, one build) show no defect from
     missing code knowledge. No run can show the gap until a case has existing code to change.
-  - **Recommended:** decide it in the Plan design, and build it only when a development case
-    with existing code exists and a judged set shows plans getting interfaces wrong. The
-    decision settles:
-    - which facts: per-file exports and the import graph, which give a file's upstream and
-      downstream dependents, as typed facts the model selects by ID, with no file body sent;
-    - where they come from: the parser descriptors §10.5 designs for Implement, reused at Plan,
-      or a preset-declared tool that emits them, which needs Plan command execution (PD14) and
-      no parser library. Which is cheaper is not assessed;
-    - what Plan does with them: a structural rule, such as each dependent of a touched file
-      being accounted for, never a judgment of the code.
+  - **Recommended:** decide in the Plan design which defect calls for which supplier, and
+    build nothing until a development case has existing code and a judged set shows one. That
+    either supplier helps is likely, shown by no run:
+    - a language grammar linked into the engine is ruled out, as above, and one loaded as code
+      by ADR 0051:73;
+    - preset-declared text patterns for imports and exports: not recommended. A text rule over
+      code misses cases, and a wrong fact reads as authority;
+    - the selected files' exact contents, sent to the coverage unit, which writes the designs,
+      after the touched-files unit (Phase 6's order): the first to build, when the set shows
+      designs contradicting existing interfaces. It needs no stack knowledge, and it is the
+      capture Implement's task packet needs (20-implement.md:68). It amends ADR 0050 Decision
+      6, with a read limit on each file, as principle capture has
+      (`src/domain/principle_registry.zig:8`), which rejects an over-size file and never cuts
+      it (`src/adapters/filesystem/file_access.zig:76`), and with no ceiling on the request
+      (ADR 0011:18-21). Whether a limit on the files' total, which the model's selection
+      sets, is a read limit or such a ceiling (ADR 0011:138-140) is for the ADR that records
+      PD19. It extends §26's untrusted-data rule to file text (PD20), and it shows no
+      importer;
+    - a preset-declared read-only command that emits per-file exports and the import graph, as
+      typed facts the model selects by ID: only when the set shows plans omitting files that
+      must change. It amends ADR 0050 Decisions 4 and 5, since the role list is fixed, and
+      needs Implement's command runner and limits and an emitter for each stack. Plan uses the
+      facts by a structural rule, such as each dependent of a touched file being accounted
+      for, never a judgment of the code.
     Amends 18-plan.md:90 and reconciles it with design.md:247.
 - **PD10. Rejection.**
   - Regenerate the mapped units (18-plan.md:349), or the whole plan (design.md:725;
@@ -582,12 +603,12 @@ in ADR 0050).
   - Nothing says which planning decisions are required (§4). Requiredness is closed: it comes
     "only from a versioned schema, compiler-locked ownership/reconciliation policy, accepted
     canonical record, or explicit obligation" (12-model-boundary.md:665-666).
-  - Nothing says which repository facts carry which gate policy. Each fact stores one
-    (18-plan.md:125), and the later gates compare the `must_equal_until_implementation` facts
-    and bind a task to each `transition_requires_task_binding` fact (18-plan.md:141-147), but no
-    clause assigns a policy to a fact kind, and PD15's facts (dependency names and versions,
-    script names) are a different set from §18.2's. It is decided with Phase 3's fact
-    registry; the Tasks gate is its first reader.
+  - No clause assigns a gate policy to a fact kind. Each fact stores one (18-plan.md:125), and
+    the later gates compare the `must_equal_until_implementation` facts and bind a task to each
+    `transition_requires_task_binding` fact (18-plan.md:141-147).
+    **Decided** 5 December 2026: Phase 3's facts are the selected presets' commands, file
+    kinds and roots, and they carry no gate policy until the Tasks gate, its first reader, is
+    built (ADR 0050 Decision 9).
   - **Recommended:** §18.6 is the complete list, and §21.3 keeps the semantic remainders.
     - The ledger is a function of the specification, built by each stage that needs it and
       persisted by none; Tasks adds the plan's entries (19-tasks.md:20-33).
@@ -819,7 +840,7 @@ ask the LLM to answer it" (design.md:257). Applied to §18 with the mechanisms t
 | Plan content | Engine | Model | Mechanism |
 | --- | --- | --- | --- |
 | Feature, date, spec link, IDs, headings, status | All of it | Nothing | Invariant 14 (design.md:150); 18-plan.md:305 |
-| Technical context: language, runtime, test runner, dependencies, scripts, roots | Rendered from repository and toolchain facts | Nothing; it cites fact IDs | design.md:247; 18-plan.md:137-140 |
+| Technical context: the selected presets' commands, file kinds and roots | Rendered from the toolchain's facts (ADR 0050 Decision 9) | Nothing; it cites fact IDs | 18-plan.md:137-140 |
 | Existing files a change touches | The registry (PD15) | Selects file IDs | Integer-choice restriction (12-model-boundary.md:84) |
 | New files | The path, from the preset's kind, root and placement (PD7) | An option and a name source, never a filename | 18-plan.md:197-209 |
 | Coverage: a design for each requirement and behaviour record, a verification for each scenario record (PD18) | Rows listed from the specification's IDs, by the record's role | Each row's content | `exact_members` (12-model-boundary.md:126; ADR 0046): a missing or repeated row is rejected at admission |
@@ -960,9 +981,9 @@ What each engine-track item means for Plan; its status is its owner's.
   loan-renewal's is flat. Both select no preset (`principles/toolchain.yaml`: `presets: []`)
   and install no project files, yet both cases' principles are
   written for a Node, TypeScript and Vitest project (`architecture.md:6`,
-  `project-structure.md:36`). `design/toolchainPresets/node-vitest.yaml` is matching source
-  material, never runtime configuration (10-toolchain-presets.md:10-11), and no preset for
-  that stack exists: the stack's rules are preset data, never engine code (ADR 0051; PD7).
+  `project-structure.md:36`). That stack's design preset, `node-vitest`,
+  is in the current contract (10-toolchain-presets.md §10.9; Phase 2) and installed by no case
+  until Phase 6. The stack's rules are preset data, never engine code (ADR 0051; PD7).
   - **Recommended:** one minimal project per case, with no feature code, as case principles never
     anticipate a story (AGENTS.md "Testing expectations"): `package.json` with TypeScript and
     Vitest dev dependencies and `build` and `test` scripts, `tsconfig.json`, an empty `src/`,
@@ -1142,8 +1163,8 @@ which PD2 moves to Increment 4.
 
 **Phase 0. Decisions and design.** No code. **In part** (3 December 2026): ADR 0050 records
 PD1, PD2, PD6, PD7, PD14 and PD15 with the clauses each amends, and PD7's first form, PD11,
-PD13 and PD14's manifest facts as amended. Owed: the §13 rewrite and the Plan feature contract
-below.
+PD13 and PD14's manifest facts as amended, and Phase 3's decisions of 5 December 2026. Owed:
+the §13 rewrite and the Plan feature contract below.
 
 - The others are settled as the design reaches them: PD9, PD11 to PD13, PD16 and PD18 with
   Phases 1 to 5; the rest of PD8 with Phase 6; PD17's bar with Phase 8 (its input is decided);
@@ -1203,14 +1224,20 @@ every stack fact is preset data.
 - **Built** (4 December 2026; ADR 0051 "Consequences"): presets declare their stack's naming
   rules, `project.zig@1` is out of the engine registry, and the tests that selected it use a
   preset fixture (`src/test_fixtures/stack_preset.zig`). Then the rest of what is delivered
-  below: the preset, now version 3, gains `files`, `placements` and `commands` (F0003 §3.2;
+  below: the preset gains `files`, `placements` and `commands` (F0003 §3.2;
   `toolchain_schema.zig`, `toolchain_stack.zig`, each installed preset's closure checked by
   `toolchain_registry.zig`), the engine's `kebab-case@1` transform
-  (`name_transform.zig`), the path checks, inference and candidate chain (`project_path.zig`),
-  and the case preset `test/e2e/config/node-typescript-vitest.toolchain-preset.yaml`,
-  installed by no case until Phase 3. Its proofs are the tests of those files, the adapter's
-  (`toolchain_documents.zig`) and `src/plan_e2e_input_test.zig`.
-- **Open:** the placeholder grammar (ADR 0050 Decision 4); the case preset fills no
+  (`name_transform.zig`) and the path checks, inference and candidate chain
+  (`project_path.zig`). Its proofs are the tests of those files and the adapter's
+  (`toolchain_documents.zig`).
+- **Built** 5 December 2026, with Phase 3 (user: "yes to both"): the design preset for the
+  cases' stack, `design/toolchainPresets/node-vitest.yaml`, in the current contract and one
+  preset for the whole stack, as 10-toolchain-presets.md §10.9 now asks (user: "merge into
+  node-vitest.yaml, each stack will be managed independently"). No command runs `npx`, and none
+  fills `typecheck` or `lint`, which the case projects have no script for. The case preset is
+  deleted, and `src/plan_e2e_input_test.zig` reads the design preset. No case installs it yet
+  (Phase 6).
+- **Open:** the placeholder grammar (ADR 0050 Decision 4); the design presets fill no
   `add-dependency` until it is decided.
 - **Delivers:**
   - the closed contract by which a preset declares typed file kinds, roots, manifests,
@@ -1231,22 +1258,62 @@ every stack fact is preset data.
     for the review fixes of 4 December 2026 (Spec request projections identical before and
     after); owed against a freeze from before Phases 1 and 2, which no run kept.
 
-**Phase 3. Project discovery, file registry and repository facts.** Needs PD15, PD12's
-assignment of gate policies to facts, and Phases 1 and 2.
+**Phase 3. Project discovery, file registry and repository facts.** Needs PD15 and Phases 1
+and 2.
 
-- **Delivers:** a project-read capability, port and adapter that evaluates exclusions before
-  descent; the file registry with kinds, IDs and retired IDs, each kind by `project_path`'s
-  inference with the engine's configured roots locked, and a case-fold collision with an
-  existing file rejected by the shared fold key (`src/domain/source_inventory.zig`); toolchain
-  facts with their gate policy; the case preset installed and selected in each development
-  case, under the Spec guard.
-- **Proof,** on fixture project trees:
-  - a pruned root is never opened, and a tree over the limits is rejected whole;
-  - a symlink and a file of no kind are recorded and left out, and every entry joins a file, a
-    rejection or a prune record (18-plan.md:103-104);
-  - the same tree gives byte-identical registries; with a prior registry, surviving paths keep
-    their IDs and no retired ID returns;
-  - a definition whose policy lacks the capability is rejected at compilation.
+- **Built** 5 December 2026, as ADR 0050 Decisions 4, 6 and 9 decide it
+  ([13.2](../design/contracts/actions/13-02-invocation-stage-gates.md#preparerepositoryaction-prepare-repository)):
+  - the preset contract `toolchain-preset/v4`, with `excludedFolders` (F0003 §3.2); a
+    version-3 preset is rejected;
+  - the stage action `prepare-repository` (`src/actions/plan/prepare_repository.zig`), after
+    the gate in `plan.workflow.yaml`, with its binding (`src/application/repository_workflow.zig`),
+    its rules (`src/domain/project_files.zig`, `src/domain/repository_facts.zig`), its reader
+    (`src/adapters/filesystem/project_source.zig`) and the `project_read` capability, which
+    the root registry issues (`projectFilesRead`) and `core.plan-output@1` alone permits;
+  - the shared scan and validator extended, with no second walk: a walk over several roots
+    with one budget, folders skipped as data, each limit named, and, for discovery only, a
+    name not every target accepts recorded (`directory_inventory.zig`); a case-fold
+    collision returned with both paths, and entries that are one physical file left to the
+    caller (`source_inventory.zig`, `check` and `aliases`);
+  - (user, the same day: "yes to both") each root found by listing the folder that holds it,
+    once per walk (`Walk.find`), so a root on disk only under another spelling is a rejection
+    on every host; a kind root inside a walked root checked where the walk meets it; two roots
+    spelled apart planned as a collision; hard-linked entries, across roots, each rejected; and
+    every recorded path in NFC.
+- **Proof:** the domain tests of `project_files.zig` and `repository_facts.zig`; the stage,
+  reader and shared-walk tests (`src/project_discovery_test.zig`), which include a root found
+  only under another spelling, in letter case and outside ASCII, and hard links on a real tree;
+  the preset contract's tests (`toolchain_stack.zig`, `toolchain_documents.zig`); the
+  integration scenarios "a Plan run walks the selected kinds' roots, ..." and "a definition
+  that walks the project under a policy without the project-read capability is rejected at
+  compilation"; the stage's ADR 0031 rule in `src/architecture_test.zig`. Two names on disk
+  that differ only in letter case are proved in the domain only: the test host's filesystem
+  can't hold both. The Spec guard for the shared scan and validator: freezes taken before and
+  after (`evaluations/request-projection/phase3-base`, `phase3-change`; 148 scenarios, 1,853
+  calls) are byte-identical, and the cases' offline Spec runs still publish; so is the freeze
+  after "yes to both" (`phase3-roots`).
+- **Moved to Phase 6** (5 December 2026, user: "yes to both"): installing and selecting the
+  design presets in the cases, with the Spec guard for that selection. The request-projection
+  freeze records only the scenarios of `test/integration/workflow_tests.zig`, whose toolchain is
+  their own fixture, so it cannot show the cases' selection leaves Spec's model input
+  unchanged.
+- **Deferred** (5 December 2026):
+  - a project whose source sits at its root, which no kind root can name
+    (`src/domain/toolchain_stack.zig:25`), until a case has that layout;
+  - what stops a selection that classifies none of the project's source, which gives an
+    empty registry and a plan written as if the project had no code, until the first
+    development case with existing code, as PD19. Its kinds may be rooted elsewhere, no
+    naming rule may match (`src/domain/project_path.zig:78-85`), an excluded folder may
+    cover a kind's root, or no preset may be selected. Both cases have no code, so an empty
+    registry is right for them;
+  - an excluded-folder entry that names every folder of one name, until a case has, at no
+    fixed path inside a kind root, a folder that is large or holds files of a declared kind.
+    Until then such a folder is walked and its files of a kind are registered as source;
+  - a filesystem whose listing reports no entry's kind. Discovery looks at such an entry when
+    it finds a root, but the shared walk records each one inside a root as special, so the
+    registry holds none of its files. Looking at each one changes the scan that principle
+    capture and reference ingestion share, which the request-projection freeze can't observe;
+    it waits for a case on such a filesystem.
 
 **Phase 4. Plan records, validation and views.** No model. Needs PD9, PD12, PD16 and PD18, and
 Phase 3.
@@ -1262,7 +1329,8 @@ Phase 3.
   - requirement text in a view equals `spec.md`'s rendering of that record;
   - IDs are monotonic, and none is reused across a prior ledger.
 
-**Phase 5. Plan state and publication.** Needs PD2 and PD6, and Phases 1 and 4.
+**Phase 5. Plan state and publication.** Needs PD2 and PD6, and Phases 1 and 4. Open: which
+fact values the state holds until the Tasks gate assigns gate policies (ADR 0050 Decision 9).
 
 - **Delivers:** the Plan state document and its parser; publication targets for the four views
   and the state, which is written last; read preconditions on the bytes the gate captured;
@@ -1279,13 +1347,19 @@ Phase 3.
   - the Spec guard.
 
 **Phase 6. Model units.** Needs PD1, PD8, PD18 and PD20, and Phase 5. Builds SPEC01 C23.
+Open: what refuses a path a plan proposes under an excluded folder (ADR 0050 Decision 4), or
+builds by a placement under a kind root discovery rejected as found only under another
+spelling, where the path would land in that folder on a case-insensitive host and beside it on
+another (ADR 0050 Decision 6).
 
 - **Delivers:** `plan.workflow.yaml` with its prompts, schemas, contexts and packet guidance;
   one `request-model` step per unit, each carrying Plan's inputs as PD4 sets them (the parsed
   specification records, the closed forms' questions and answers, the principles under PD8 and
   the facts and file registry under PD15); admission through the integer-choice and
   `exact_members` restrictions; proposals materialized into plan records; Plan's repair owners
-  and variants.
+  and variants; and, first, the design preset (`node-vitest`) installed
+  in each development case and the conflict case and selected by their `toolchain.yaml`
+  (moved from Phase 3), which the cases' Spec runs read too.
 - **Order,** each unit landable alone: approach, research and principle consideration (Plan's
   first text fields, so C23's per-owner field enum lands here); touched files and new-file
   intents; coverage and quickstart; the data model.
@@ -1299,7 +1373,11 @@ Phase 3.
     `plan_review_pending`;
   - the request projection records Plan's requests from here on, with the request count PD8
     depends on;
-  - the Spec guard, which covers C23: each Spec field serialises under the same name.
+  - the Spec guard, which covers C23: each Spec field serialises under the same name;
+  - for the cases' preset selection, which the freeze cannot observe (Phase 3): either the
+    projection extended to the cases' offline Spec runs shows Spec's requests unchanged, or the
+    selection is a measured Spec change with live runs on both development cases, each run
+    approved.
 
 **Phase 7. Required decisions and typed blocks.** Needs PD5 and PD12, and Phase 6.
 
@@ -1316,20 +1394,19 @@ Phase 3.
 
 **Phase 8. Evaluation harness.** Needs PD17. Its offline run needs Phase 7.
 
-- **Delivers:** the preset selection in both development cases; a Plan case, report, measures
-  and adjudication record with their build steps; Plan rubrics; Plan support in the evaluate-e2e
-  skill; the live-step lists (§8). The stored inputs and placeholder projects in the `wf-*`
-  directories, and their codec test, are scaffolded (PD17).
-- **Built with the slice:** what §8 lists as built. **Still owed:** the preset selection, a
-  project mapped into each case and Plan run measures.
+- **Delivers:** a Plan case, report, measures and adjudication record with their build steps;
+  Plan rubrics; Plan support in the evaluate-e2e skill; the live-step lists (§8). The stored
+  inputs and placeholder projects in the `wf-*` directories, and their codec test, are
+  scaffolded (PD17).
+- **Built with the slice:** what §8 lists as built. **Still owed:** a project mapped into each
+  case and Plan run measures.
 - **Proof:**
   - the contracts' accepted, rejected, unknown-field and version-mismatch fixtures;
   - an offline harness run of each Plan case, fed by its stored input, reaches publication
     through the production composition and the oracle;
   - Plan's gate accepts each stored input (the scaffolded codec test already requires each to
     parse and render back);
-  - `zig build test-build-isolation` rejects an automated step that reaches the Plan live step;
-  - the Spec guard, which decides whether the case-input change is a measured Spec change (§8).
+  - `zig build test-build-isolation` rejects an automated step that reaches the Plan live step.
 
 **Phase 9. Live Plan set on the full path.** Each run needs its own approval (AGENTS.md).
 
@@ -1357,12 +1434,12 @@ each decision names what it amends.
 | Approval, rejection, review units, their authentication and the blocking Tasks gate, until Tasks | PD2, PD10 |
 | Model review of plan output | PD1 |
 | Command execution, probes and the sandbox, for Plan | PD14 |
-| File content in model requests, and a project whose source and test roots hold more than 1,024 files | PD15 |
+| File content in model requests, and a project whose kind roots hold more than 1,024 files or 8,192 entries | PD15 |
 | Renderer versions in state and views | PD13 |
 | More than one environment, and name sources beyond the feature ID and entity names | PD7 |
 | Research adapters and dependency proposals | PD9 |
 | `contracts/` and its view registry | PD16 |
-| AST and import facts, recorded as unavailable (18-plan.md:90, :95), and §10.5's content-reference coverage | PD7, PD19; a parser library needs an ADR first (§4) |
+| AST and import facts (18-plan.md:90, :95), and §10.5's content-reference coverage | PD7, PD19; a parser library needs an ADR first (§4) |
 | The raw path fallback, off by default (18-plan.md:211) | None |
 
 It keeps the entry gate, discovery, repository facts, typed paths, coverage, rendering, typed

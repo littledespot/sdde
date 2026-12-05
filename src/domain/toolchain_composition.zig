@@ -2,8 +2,8 @@ const std = @import("std");
 const toolchain = @import("toolchain.zig");
 
 /// The resolved presets' declarations in resolved package order, each under its package reference: its naming rules,
-/// file kinds, placements and commands. A preset that declares none still appears, so the selection's provenance is
-/// complete. The safety gate validates the set.
+/// file kinds, placements, commands and excluded folders. A preset that declares none still appears, so the selection's
+/// provenance is complete. The safety gate validates the set.
 pub fn compose(allocator: std.mem.Allocator, resolved: toolchain.Resolved) toolchain.Error![]const toolchain.PolicyContract {
     const sources = allocator.alloc(toolchain.PolicyContract, resolved.packages.len) catch return error.InvalidToolchain;
     for (resolved.packages, sources) |preset, *source| source.* = preset.policy();

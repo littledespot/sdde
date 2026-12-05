@@ -121,7 +121,7 @@ fn owned(allocator: std.mem.Allocator, contract: toolchain.PolicyContract) toolc
         .argv = try texts(allocator, command.argv),
         .mutability = command.mutability,
     };
-    return .{ .id = try text(allocator, contract.id), .naming = rules, .files = files, .placements = placements, .commands = commands };
+    return .{ .id = try text(allocator, contract.id), .naming = rules, .files = files, .placements = placements, .commands = commands, .excluded_folders = try texts(allocator, contract.excluded_folders) };
 }
 
 fn text(allocator: std.mem.Allocator, bytes: []const u8) toolchain.Error![]const u8 {

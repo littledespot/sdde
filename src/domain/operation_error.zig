@@ -10,6 +10,8 @@ pub const ReferenceStateIdentity = error{ IdentityUnavailable, Cancelled };
 pub const ReferenceCorpusSource = std.mem.Allocator.Error || error{ ReferenceUnavailable, ReferenceInventoryChanged, ReferenceLimitExceeded, Cancelled };
 pub const FeatureDirectoryInspector = std.mem.Allocator.Error || error{ FeatureDirectoryUnavailable, Cancelled };
 pub const PrincipleSource = @import("principle_registry.zig").Error || error{ PrincipleSourceUnavailable, Cancelled };
+/// A project walk that could not read a root or a folder it met; a limit it passes is a typed result, not an error.
+pub const ProjectSource = std.mem.Allocator.Error || error{ ProjectSourceUnavailable, Cancelled };
 pub const ReferenceDirectoryInspector = std.mem.Allocator.Error || error{ ReferenceDirectoryUnavailable, Cancelled };
 pub const UnicodeNormalizer = std.mem.Allocator.Error || error{ InvalidUtf8, NormalizationLimitExceeded, NormalizationFailed };
 pub const ReferenceDecoder = std.mem.Allocator.Error || error{ UnsupportedMedia, MalformedText, DecodeLimitExceeded };
@@ -34,6 +36,7 @@ pub const PortError = ProviderAuthorizationLease ||
     ReferenceCorpusSource ||
     FeatureDirectoryInspector ||
     PrincipleSource ||
+    ProjectSource ||
     ReferenceDirectoryInspector ||
     UnicodeNormalizer ||
     ReferenceDecoder ||
@@ -72,6 +75,8 @@ pub const Error = @import("pipeline_data.zig").ValueError ||
     @import("plan_invocation.zig").Error ||
     @import("plan.zig").Error ||
     @import("plan_inputs.zig").RejectionError ||
+    @import("project_files.zig").Error ||
+    @import("project_files.zig").Cause ||
     PortError ||
     @import("feature_directory.zig").Error ||
     @import("reference_selector.zig").Error ||

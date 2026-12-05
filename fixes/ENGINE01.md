@@ -581,7 +581,7 @@ status line so the references above still hold; its build and review record was 
      exhaustive projection concerns successful publication, which a first pass over a conflict never reaches.
    - **Hardening: decided and built 27 November 2026** (user: "update docs with recommendations", then "implement the
      option (b) hardening", after the preflight of that day). It fixes no output defect; it removes representable illegal
-     states (AGENTS.md:193-194) and covers a recovery path end to end (28-testing.md:561-562). Closed. Built as scoped
+     states (AGENTS.md:195-196) and covers a recovery path end to end (28-testing.md:561-562). Closed. Built as scoped
      below, with these results:
      - **Built:** `build` rejects a pass other than `first` off a readiness projection (`required_authority.zig:186-187`);
        `admittedValidation` rejects a review whose pass is not `passFor(projection)`, beside its projection comparison and
@@ -639,7 +639,7 @@ status line so the references above still hold; its build and review record was 
        (SPEC01 rule 10 otherwise asks for one live run of each case). The proof is the tests and a request-projection freeze before and after whose diff is the new scenario's
        directory and the manifest alone (`fixes/Z_SPEC01.md:326-327`).
      - **Decided (2): delete `project`.** It is an alias of `projectFor(..., .first)` with no production caller
-       (AGENTS.md:196-198; `fixes/Z_SPEC01.md:619`). About 31 test call sites and one fixture
+       (AGENTS.md:198-200; `fixes/Z_SPEC01.md:619`). About 31 test call sites and one fixture
        (`src/test_fixtures/source_loss_calibration.zig:425`) move to `projectFor(..., .first)`.
      - **Decided (3): documentation.** F0100 §3.10's sentence that a resolved conflict "gets no readiness review" was
        corrected on 27 November 2026: a pending source repair's dependent review still runs (22-repair.md:474-476,
@@ -800,7 +800,7 @@ status line so the references above still hold; its build and review record was 
           whole overlap component (it crosses the membership, 16-reference-ingestion.md §16.4, and lets the model rewrite the
           genuine group).
         - **Gaps.** The clauses for repair under overlap and for the variants a record subject may return were missing
-          before the build; §16.4 and §12 now state them. AGENTS.md:245 asks for both development cases, which send no
+          before the build; §16.4 and §12 now state them. AGENTS.md:247 asks for both development cases, which send no
           review requests (§11 finding 3), so the conflict case with a frozen development-case projection is the only proof
           route: the user's ruling, given 27 November 2026 (above). Checked in the build: no test or fixture used
           `candidate_invalid` on a record subject. Residuals, read from the code: the evidence-rule instruction

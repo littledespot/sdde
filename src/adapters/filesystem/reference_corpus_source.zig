@@ -41,7 +41,8 @@ pub const Adapter = struct {
     fn scan(self: *Adapter, allocator: std.mem.Allocator, root: std.Io.Dir) source.Error![]const reference.Descriptor {
         return @import("directory_inventory.zig").scan(self.io, allocator, root, .{ .entries = reference.limits.entries, .depth = reference.limits.depth, .duration_ms = reference.limits.duration_ms }) catch |err| return switch (err) {
             error.OutOfMemory => error.OutOfMemory,
-            error.SourceLimitExceeded => error.ReferenceLimitExceeded,
+            // Reference ingestion reports every limit as one failure; only discovery names which was passed.
+            error.SourceEntryLimit, error.SourceDepthLimit, error.SourceTimeLimit => error.ReferenceLimitExceeded,
             error.SourceUnavailable => error.ReferenceUnavailable,
             error.Cancelled => error.Cancelled,
         };

@@ -11,13 +11,14 @@ pub const zig: toolchain.PolicyContract = .{ .id = "zig@0.16.0", .naming = &.{
 
 /// The same preset as a project's preset root holds it, and the project layer that selects it.
 pub const zig_preset_yaml =
-    \\schema: toolchain-preset/v3
+    \\schema: toolchain-preset/v4
     \\package: zig@0.16.0
     \\layer: language
     \\extends: []
     \\files: []
     \\placements: []
     \\commands: []
+    \\excludedFolders: []
     \\naming:
     \\  - {id: zig.source, kind: extension, value: .zig, case: sensitive}
     \\  - {id: zig.manifest, kind: manifest, value: build.zig.zon, case: sensitive}

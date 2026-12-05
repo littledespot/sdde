@@ -55,6 +55,7 @@ const incomplete = @import("../application/incomplete_specification_workflow.zig
 const publication = @import("../application/specification_publication_workflow.zig");
 const authentication_workflow = @import("../application/clarification_authentication_workflow.zig");
 const plan_workflow = @import("../application/plan_workflow.zig");
+const repository_workflow = @import("../application/repository_workflow.zig");
 const actor_authentication = @import("../ports/actor_authentication.zig");
 
 /// The native operation implementations, one field each. A field is one registered operation, in the order the
@@ -181,6 +182,7 @@ pub const Operations = struct {
     plan_invocation: plan_workflow.Invocation,
     prepare_plan_inputs: plan_workflow.PrepareInputs,
     gate_plan_inputs: plan_workflow.Gate,
+    prepare_repository: repository_workflow.Prepare,
     build_plan_input: plan_workflow.BuildInput,
     admit_plan: plan_workflow.Admit,
     render_plan: plan_workflow.Render,
@@ -284,6 +286,7 @@ pub const Assembly = struct {
             .plan_invocation = .{ .allocator = allocator },
             .prepare_plan_inputs = .{ .allocator = allocator, .action = .{ .normalizer = unicode, .feature_inspector = feature_inspector, .specification_source = specification_capture, .input_source = input_capture } },
             .gate_plan_inputs = .{ .allocator = allocator },
+            .prepare_repository = .{ .allocator = allocator, .action = .{ .normalizer = unicode, .case_folder = case_folder } },
             .build_plan_input = .{ .allocator = allocator },
             .admit_plan = .{ .allocator = allocator },
             .render_plan = .{ .allocator = allocator },
@@ -361,6 +364,12 @@ pub const Assembly = struct {
         self.ops.capture_principle_registry.action.source = reader;
         self.ops.capture_principle_registry.action.source.?.capability = root;
     }
+    /// Discovery's reader and the engine's own locations it never opens, both from the validated root registry.
+    pub fn bindProjectFiles(self: *Assembly, registry: *const roots.BootstrapRootRegistry, reader: @import("../ports/project_source.zig").Reader) void {
+        self.ops.prepare_repository.action.source = reader;
+        self.ops.prepare_repository.action.source.?.capability = registry.projectFilesRead();
+        self.ops.prepare_repository.action.engine_locations = registry.engineLocations();
+    }
     pub fn bindConfiguration(self: *Assembly, config: *const @import("../domain/config.zig").SDDToolKitConfig) void {
         self.ops.source_preservation_policy.policy = &config.validation;
     }
@@ -391,7 +400,7 @@ pub const Assembly = struct {
     }
 };
 
-pub const schemas = principles.schemas ++ packet_guidance.schemas ++ values.schemas ++ invocation_values.schemas ++ reference_values.schemas ++ feature.schemas ++ logging.schemas ++ clarification.schemas ++ evidence.schemas ++ extraction.schemas ++ path_tokens.schemas ++ passive_literals.schemas ++ structured_tokens.schemas ++ reconciliation_repair.schemas ++ text_repair.schemas ++ extraction_repair.schemas ++ reconciliation.schemas ++ authority.schemas ++ specification_support.schemas ++ support_repair.schemas ++ source_omission.schemas ++ reference_model.schemas ++ model_request.schemas ++ specification.schemas ++ scenario_generation.schemas ++ scenario_link.schemas ++ specification_repair.schemas ++ specification_rendering.schemas ++ clarification_refresh.schemas ++ output.schemas ++ publication.schemas ++ incomplete.schemas ++ authentication_workflow.schemas ++ plan_workflow.schemas;
+pub const schemas = principles.schemas ++ packet_guidance.schemas ++ values.schemas ++ invocation_values.schemas ++ reference_values.schemas ++ feature.schemas ++ logging.schemas ++ clarification.schemas ++ evidence.schemas ++ extraction.schemas ++ path_tokens.schemas ++ passive_literals.schemas ++ structured_tokens.schemas ++ reconciliation_repair.schemas ++ text_repair.schemas ++ extraction_repair.schemas ++ reconciliation.schemas ++ authority.schemas ++ specification_support.schemas ++ support_repair.schemas ++ source_omission.schemas ++ reference_model.schemas ++ model_request.schemas ++ specification.schemas ++ scenario_generation.schemas ++ scenario_link.schemas ++ specification_repair.schemas ++ specification_rendering.schemas ++ clarification_refresh.schemas ++ output.schemas ++ publication.schemas ++ incomplete.schemas ++ authentication_workflow.schemas ++ plan_workflow.schemas ++ repository_workflow.schemas;
 const profiles = core.profiles ++ [_]@import("../domain/workflow_operation.zig").PolicyProfile{
     .{
         .id = "core.specification-output@1",
@@ -399,11 +408,12 @@ const profiles = core.profiles ++ [_]@import("../domain/workflow_operation.zig")
         .allowed_terminal_outcomes = &.{ .ok, .invalid, .needs_user, .blocked, .failed, .cancelled },
     },
     .{
-        // The plan reads its toolchain, the published specification, its forms and the principles, makes one model request
-        // and writes `plan.md`. It asks the user nothing, but the generic publisher declares a needs-user outcome that every
-        // definition using it routes, so the profile admits it; a plan's prepared output is `ok` and never produces it.
+        // The plan reads its toolchain, the published specification, its forms, the project's files under the selected
+        // kinds' roots and the principles, makes one model request and writes `plan.md`. It asks the user nothing, but
+        // the generic publisher declares a needs-user outcome that every definition using it routes, so the profile admits
+        // it; a plan's prepared output is `ok` and never produces it.
         .id = "core.plan-output@1",
-        .allowed_capabilities = &.{ .toolchain_read, .toolchain_parser, .principle_read, .feature_read, .feature_input_read, .model_provider, .provider_authorization, .feature_output_write, .feature_logging },
+        .allowed_capabilities = &.{ .toolchain_read, .toolchain_parser, .principle_read, .project_read, .feature_read, .feature_input_read, .model_provider, .provider_authorization, .feature_output_write, .feature_logging },
         .allowed_terminal_outcomes = &.{ .ok, .invalid, .needs_user, .blocked, .failed, .cancelled },
     },
     .{

@@ -7,8 +7,8 @@ Part of the [proposed design](../design.md#10-development-environment-presets), 
   from the root `.sddtoolkit.json`.
 - It is the sole validated package registry from which the exact
   `<paths.principles>/toolchain.yaml` project layer may inherit.
-- [§10.9](#109-legacy-preset-source-material) owns the status of the
-  `design/toolchainPresets/` source material; runtime bootstrap never loads it.
+- [§10.9](#109-design-presets) owns the status of `design/toolchainPresets/`, the presets E2E
+  cases inherit; runtime bootstrap never loads them from there.
 - The `prepare-toolchain` stage inventories the configured root completely and rejects the whole
   registry for any entry outside [F0003 §3.1](../features/F0003-Toolchain.md#31-package-layout-and-limits)'s
   layout; it ignores no entry. Selection resolves only exact preset ID/version references after
@@ -24,7 +24,7 @@ The richer policy concepts below are proposed design, not additional currently a
 It supersedes every clause below that has the engine register or name a stack's own reader, adapter, extractor, check, build model or tool (§10.2, §10.4, §10.5, §10.7, §10.8);
 in their place the engine reaches a stack only through the data and commands the toolchain declares, in one shape for every stack, package management included (the stages that read them are not built).
 
-React, Node, Java, and .NET should not be four flat, monolithic alternatives. React is a framework, Node is a runtime, Java is a language/ecosystem, and .NET is a runtime/toolchain. Presets must therefore be composable.
+The contract can compose presets (§10.1), but the design presets do not: each stack is one preset, managed on its own (§10.9).
 
 ### 10.1 Preset identity and composition
 
@@ -32,7 +32,7 @@ React, Node, Java, and .NET should not be four flat, monolithic alternatives. Re
 
 - [F0003 §3.2–§3.3](../features/F0003-Toolchain.md#32-exact-schemas) owns the preset and project
   YAML 1.2 contracts (documented by
-  [toolchain-preset-v3.schema.json](../schemas/toolchain-preset-v3.schema.json) and
+  [toolchain-preset-v4.schema.json](../schemas/toolchain-preset-v4.schema.json) and
   [project-toolchain-v2.schema.json](../schemas/project-toolchain-v2.schema.json), which runtime
   code does not load): exact `MAJOR.MINOR.PATCH` package references with no range or implicit
   `latest`, the closed `layer` enum, and an acyclic closure holding each identity once with no
@@ -271,15 +271,15 @@ Every compiled environment policy includes immutable deny rules for source-contr
 
 #### React
 
-- Compose JavaScript or TypeScript, Node, React, and the actual build/test overlay.
+- Declare JavaScript or TypeScript, Node, React, and the build and test tools in the stack's one preset (§10.9).
 - Represent components, hooks, state, styles, assets, and tests as distinct file kinds.
 - Typical PascalCase `.tsx`, `useXxx.ts[x]`, and colocated `*.test.tsx` conventions are defaults only when the selected project preset declares them; React itself does not mandate them.
 - Validate JSX/TSX syntax, aliases, import resolution, package declarations, and configured test placement.
-- Exclude build/cache paths such as `dist`, `.next`, and coverage output according to the selected tool overlay.
+- Exclude build/cache paths such as `dist`, `.next`, and coverage output according to the build and test tools the preset declares.
 
 #### Node
 
-- Compose JavaScript or TypeScript with ESM or CommonJS and the selected package manager/test runner.
+- Declare JavaScript or TypeScript, ESM or CommonJS, and the package manager and test runner in the stack's one preset (§10.9).
 - Detect `package.json`, its `type`, TypeScript configuration, scripts, and lockfiles.
 - Do not require compilation for runtime JavaScript.
 - Permit `.js`, `.mjs`, `.cjs`, or `.ts` only when the resolved variant allows them.
@@ -287,7 +287,7 @@ Every compiled environment policy includes immutable deny rules for source-contr
 
 #### Java
 
-- Compose Java/JVM with Maven or Gradle.
+- Declare Java/JVM and Maven or Gradle in the stack's one preset (§10.9).
 - Discover modules from `pom.xml`, `settings.gradle*`, and `build.gradle*`.
 - Model `src/main/java`, `src/test/java`, and resource roots per module.
 - Deterministically require a public top-level type to match its `.java` basename and its package declaration to match the source-root-relative directory when the preset enables those rules.
@@ -296,7 +296,7 @@ Every compiled environment policy includes immutable deny rules for source-contr
 
 #### .NET
 
-- Compose C#/.NET with MSBuild/dotnet.
+- Declare C#/.NET and MSBuild/dotnet in the stack's one preset (§10.9).
 - Discover `.sln`, `.slnx`, `.csproj`, central package files, and project references.
 - Associate every proposed source or test file with exactly one project.
 - Provide typed `dotnet build`, `dotnet test`, and `dotnet add <project> package <package>` command definitions.
@@ -323,10 +323,22 @@ Preset compilation uses one portable matching contract:
   during implementation.
 - The engine never claims to prove a content-dependent rule from a filename alone.
 
-### 10.9 Legacy preset source material
+### 10.9 Design presets
 
-- `design/toolchainPresets/` and its `_structure.yaml` are historical design/source material;
-  runtime bootstrap never loads those source locations and has no packaged-example fallback.
+- `design/toolchainPresets/` holds the toolchain presets, and every E2E case inherits the ones
+  it uses ([e2e.md](../harness/e2e.md#case-toolchain-presets)). Runtime bootstrap never loads
+  that folder and has no packaged-preset fallback: the engine reads presets only beneath a
+  project's `paths.toolchainPreset` ([§9](09-configuration.md):138).
+- A preset there is installable only once it passes the current closed contract (F0003 §3).
+  Each file still in the earlier `_structure.yaml` shape is rewritten in that contract before a
+  case inherits it; the table below records what each remaining rewrite must settle. A case
+  installs a file under the `<package-id>.toolchain-preset.yaml` name its preset root requires.
+- Each stack is one preset, managed on its own (user, 5 December 2026: "merge into
+  node-vitest.yaml, each stack will be managed independently"). *(Derived:)* it declares its
+  language, runtime, package manager and test runner together and extends no other design
+  preset, and a rule two stacks share is written in each. The rule binds the design presets: a
+  case's own preset that extends the ones it inherits, e2e.md's special case, stands.
+- In the current contract: `node-vitest.yaml`.
 - `_structure.yaml` is a useful checklist of framework identity, package, build, test, path,
   quality and AST concerns. It is a seed, not a v1 schema: requiredness exists only in comments,
   every `<!-- IMPLEMENT -->` marker is a valid YAML string, and it defines no unknown-field,
@@ -334,46 +346,40 @@ Preset compilation uses one portable matching contract:
   carries no package identity, exact version, layer, project-binding, dependency or override
   contract; it nests language under build; and §10.2–§10.5 record its discovery, path, command
   and AST gaps.
-- The sibling examples are inconsistent source evidence, not a union to accept. They combine
-  layers in monoliths, add undeclared `protection`, `test.runner` and `build.language.name`,
-  alternate grammar values between scalars and untagged objects, use brace globs outside the
-  §10.8 grammar, contain shell redirection, glob expansion, nested quoting and unproven `npx`
-  behaviour, declare E2E locations without commands, and include package-add commands that do
-  not prove manifest mutation.
-- A v1 preset and the project `toolchain.yaml` layer must instead pass their respective closed,
-  versioned contracts; unresolved placeholders and missing mandatory values are rejected in both
+- The presets in the earlier shape are inconsistent with one another, not a union to accept.
+  They add undeclared `protection`, `test.runner` and
+  `build.language.name`, alternate grammar values between scalars and untagged objects, use
+  brace globs outside the §10.8 grammar, contain shell redirection, glob expansion, nested
+  quoting and unproven `npx` behaviour, declare E2E locations without commands, and include
+  package-add commands that do not prove manifest mutation.
+- A preset and the project `toolchain.yaml` layer must pass their respective closed, versioned
+  contracts; unresolved placeholders and missing mandatory values are rejected in both
   mechanical lanes. This placeholder rule does **not** apply to semantic Markdown principle
   bodies.
-- None of the supplied `design/toolchainPresets/*.yaml` examples is directly executable engine
-  policy, and none satisfies the current package contract merely by being present. They lack the
-  current `schema`, `package`, `layer`, `extends` and `policies` contract; the richer
-  `apiVersion`/`metadata` illustration in sample 15 is also proposed policy notation, not an
-  alternative accepted YAML shape.
-- A legacy-shaped document installed beneath the registry fails the closed contract like any
-  other document (`InvalidToolchain`,
+- A preset in the earlier shape lacks the current `schema`, `package`, `layer`, `extends`,
+  `naming`, `files`, `placements` and `commands` fields; the richer `apiVersion`/`metadata`
+  illustration in sample 15 is also proposed policy notation, not an alternative accepted YAML
+  shape. Installed beneath a project's registry, it fails the closed contract like any other
+  document (`InvalidToolchain`,
   [13.1](actions/13-01-bootstrap-configuration.md#preparetoolchainaction-prepare-toolchain)); the engine never
-  silently upgrades it and has no migration reader, conversion, aliasing or fallback. Runtime
-  packages are authored and validated explicitly against F0003 §3 before installation. A
-  separate offline migration may accept an explicitly selected legacy source; it is a proposal,
-  not a runtime path.
-- Proposed (not built): bootstrap rejects these legacy shapes with the distinct
+  upgrades it and has no migration reader, conversion, aliasing or fallback.
+- Proposed (not built): bootstrap rejects these earlier shapes with the distinct
   `PRESET_LEGACY_SCHEMA_UNSUPPORTED`. The implemented contract instead reports
   `InvalidToolchain` ([13.1](actions/13-01-bootstrap-configuration.md#preparetoolchainaction-prepare-toolchain)).
 
-The complete source-material treatment is:
+What each earlier-shape preset's rewrite must settle:
 
-| Legacy example | Useful seed layers | Mandatory migration findings |
+| Preset | Useful seed layers | Findings for the rewrite |
 | --- | --- | --- |
-| `react-vite.yaml` | JavaScript/TypeScript language + Node runtime/package manager + React framework + Vite build + Vitest test | Split monolith; replace `npx`/raw commands and redirects; define package-manager ownership, exact parser/query packages, brace-glob semantics, effects, E2E command availability, and role-specific filenames. |
-| `vue-vite.yaml` | Vue framework + JavaScript/TypeScript language + Node/npm + Vite build + Vitest test | Split monolith; replace `npx`/raw commands and redirects; fully identify the Vue SFC parser and import-query coverage; define effects, package-manager ownership, E2E command availability, and role-specific filenames. |
-| `node-jest.yaml` | JavaScript/TypeScript + Node + npm + Jest | Split package manager/test layers; replace raw `npx`, placeholders, redirects, and detached `flags`; type lockfile ownership, scripts, command effects, parser/query versions, and content-reference coverage. |
+| `react-vite.yaml` | JavaScript/TypeScript language + Node runtime/package manager + React framework + Vite build + Vitest test | Replace `npx`/raw commands and redirects; define package-manager ownership, exact parser/query packages, brace-glob semantics, effects, E2E command availability, and role-specific filenames. |
+| `vue-vite.yaml` | Vue framework + JavaScript/TypeScript language + Node/npm + Vite build + Vitest test | Replace `npx`/raw commands and redirects; fully identify the Vue SFC parser and import-query coverage; define effects, package-manager ownership, E2E command availability, and role-specific filenames. |
+| `node-jest.yaml` | JavaScript/TypeScript + Node + npm + Jest | Replace raw `npx`, placeholders, redirects, and detached `flags`; type lockfile ownership, scripts, command effects, parser/query versions, and content-reference coverage. |
 | `node-pnpm-jest.yaml` | JavaScript/TypeScript + Node + pnpm + Jest | Same as Node/Jest; retain exclusive pnpm command/lockfile ownership and validate every command capability explicitly. |
-| `node-vitest.yaml` | JavaScript/TypeScript + Node + npm + Vitest | Same as Node/Jest; bind build/lint/test IDs to proven project scripts or exact executables. |
-| `node-express.yaml` | Express framework identity overlay | Migrate the legacy `framework` marker to an exact v1 framework identity and dependency detector; declare language/runtime/build/test dependencies separately without selecting a test runner. |
+| `node-express.yaml` | Express framework identity overlay | An overlay extends another preset, so it becomes a whole stack of its own (above), declared with the Express framework; which Node stack it builds on is decided before the rewrite. Migrate the legacy `framework` marker to an exact framework identity and dependency detector. |
 | `java-maven.yaml` | Java/JVM + Maven | Keep dependency addition explicitly unsupported until a manifest mutation adapter is selected; replace redirects/raw Maven text, fully identify the Java parser, and validate integration-goal semantics and module roots. |
 | `java-gradle.yaml` | Java/JVM + Gradle | Keep dependency addition explicitly unsupported until a manifest mutation adapter is selected; type wrapper execution/tasks/effects and fully identify Java parser/source-root coverage. |
 | `dotnet.yaml` | C# + .NET + MSBuild/dotnet test | Resolve each `*.csproj` to a project adapter rather than a raw manifest glob; type project-scoped package addition and dependency scope; replace redirects; declare missing E2E command as disabled; fully identify the C# parser. |
 | `python-poetry.yaml` | Python + Poetry + pytest | Replace shell glob compilation and redirects; type Poetry-environment commands, manifest/lock mutation, scopes, executable capabilities, parser identity, and generated/cache roots. |
 | `python-pytest.yaml` | Python + pip/requirements + pytest | `pip install` does not by itself update `requirements.txt`; migration must select a manifest mutation adapter or disable add/addDev. Replace shell glob/redirection and type every command/effect. |
 | `php.yaml` | PHP + Composer + PHPUnit | Replace redirects/raw commands; type Composer plugin/script/network policy, manifest/lock effects, installed tool capabilities, and PHP parser identity. |
-| `wordpress.yaml` | PHP/Composer base + WordPress framework + CSS | Split framework from PHP/Composer/CSS; replace the example `wp-content/` source root with discovered roots/file kinds; account separately for PHP/CSS parsers and vendor outputs; type lint arguments. |
+| `wordpress.yaml` | PHP/Composer base + WordPress framework + CSS | Replace the example `wp-content/` source root with discovered roots/file kinds; account separately for PHP/CSS parsers and vendor outputs; type lint arguments. |

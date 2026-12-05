@@ -6,6 +6,27 @@ pub const max_bytes = 4096;
 pub const max_segment_bytes = 255;
 pub const Error = error{InvalidRelativeDirectory};
 
+/// The first `count` segments of `path`, or null when it has fewer.
+pub fn leading(path: []const u8, count: usize) ?[]const u8 {
+    var end: usize = 0;
+    for (0..count) |index| {
+        if (index != 0) {
+            if (end == path.len) return null;
+            end += 1;
+        }
+        end = std.mem.indexOfScalarPos(u8, path, end, '/') orelse path.len;
+    }
+    return path[0..end];
+}
+
+test "a path's leading segments are whole segments, and a path has no more than it holds" {
+    try std.testing.expectEqualStrings("a", leading("a/b/c", 1).?);
+    try std.testing.expectEqualStrings("a/b", leading("a/b/c", 2).?);
+    try std.testing.expectEqualStrings("a/b/c", leading("a/b/c", 3).?);
+    try std.testing.expect(leading("a/b/c", 4) == null);
+    try std.testing.expect(leading("a", 2) == null);
+}
+
 pub fn validate(bytes: []const u8) Error!void {
     if (bytes.len == 0 or bytes.len > max_bytes or bytes[0] == '/' or bytes[bytes.len - 1] == '/' or
         policy.hasEncodedDotOrSeparator(bytes)) return error.InvalidRelativeDirectory;

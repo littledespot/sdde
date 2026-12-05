@@ -39,6 +39,9 @@ test {
     _ = @import("domain/project_path.zig");
     _ = @import("domain/toolchain_stack.zig");
     _ = @import("domain/toolchain_registry.zig");
+    _ = @import("domain/project_files.zig");
+    _ = @import("domain/repository_facts.zig");
+    _ = @import("project_discovery_test.zig");
     _ = @import("provider_conformance_test.zig");
     _ = @import("model_log_redaction_test.zig");
     _ = @import("model_exchange_capture_test.zig");

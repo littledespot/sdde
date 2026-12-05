@@ -111,9 +111,9 @@ Part of the [proposed design](../design.md#9-engine-configuration), as amended b
   All statically referenced model slots must be
   configured even when the optional review is disabled; no slot fallback exists.
 
-The closed `paths` object has exactly eight required keys: seven directory
-roots and one provider-document file path. A missing or unknown key blocks
-bootstrap:
+The closed `paths` object has exactly eight required keys: seven directory roots and one
+provider-document file path, and no source directory, which the toolchain presets' file kinds root
+([ADR 0050](../decisions/0050-plan-design-decisions.md) Decision 6). A missing or unknown key blocks bootstrap:
 
 | Key | Runtime contract |
 | --- | --- |

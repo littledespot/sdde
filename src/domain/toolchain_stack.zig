@@ -14,9 +14,13 @@ pub const max_arguments = 32;
 /// One rule set alone. A kind has a portable root, at least one include rule and a read intent; a placement a portable
 /// directory, a prefix and a suffix within one segment, the suffix not empty; a command its executable, then a whole
 /// argument for each placeholder its role takes, a mutability its role admits, and a role no other command of the set
-/// fills.
+/// fills; an excluded folder is a portable project-relative path, listed once.
 pub fn validatePolicy(policy: toolchain.PolicyContract) toolchain.Error!void {
-    if (policy.files.len > max_entries or policy.placements.len > max_entries or policy.commands.len > max_entries) return error.InvalidToolchain;
+    if (policy.files.len > max_entries or policy.placements.len > max_entries or policy.commands.len > max_entries or policy.excluded_folders.len > max_entries) return error.InvalidToolchain;
+    for (policy.excluded_folders, 0..) |folder, index| {
+        if (!paths.valid(folder)) return error.InvalidToolchain;
+        for (policy.excluded_folders[0..index]) |prior| if (std.mem.eql(u8, prior, folder)) return error.InvalidToolchain;
+    }
     for (policy.files, 0..) |kind, index| {
         if (!naming.idValid(kind.id) or !paths.valid(kind.root) or kind.include.len == 0 or !hasIntent(kind.intents, .read)) return error.InvalidToolchain;
         for (kind.include) |id| if (!naming.idValid(id)) return error.InvalidToolchain;
@@ -223,6 +227,34 @@ test "a rule set's file kinds, placements and commands are rejected when malform
     try reject.case(command_bad);
     command_bad.commands = &.{ base.commands[3], .{ .id = "stack.lint", .role = .build, .argv = &.{"other"}, .mutability = .workspaceWrite } };
     try reject.case(command_bad);
+}
+
+test "a rule set's excluded folders are portable project-relative paths, each listed once" {
+    var policy = valid_preset.policy();
+    policy.excluded_folders = &.{ "lib/generated", "node_modules", "lib/Build" };
+    try validatePolicy(policy);
+    // An absolute, escaping, empty, trailing-separator or reserved-name path, or one listed twice.
+    for ([_][]const []const u8{
+        &.{"/lib/generated"},
+        &.{"../outside"},
+        &.{"lib/../lib"},
+        &.{""},
+        &.{"lib/"},
+        &.{"lib/con"},
+        &.{"lib\\generated"},
+        &.{ "lib/generated", "lib/generated" },
+    }) |folders| {
+        policy.excluded_folders = folders;
+        try std.testing.expectError(error.InvalidToolchain, validatePolicy(policy));
+    }
+    // A list longer than any other rule list may be.
+    var many: [max_entries + 1][]const u8 = undefined;
+    var names: [max_entries + 1][8]u8 = undefined;
+    for (&many, &names, 0..) |*folder, *name, index| folder.* = try std.fmt.bufPrint(name, "f{d}", .{index});
+    policy.excluded_folders = &many;
+    try std.testing.expectError(error.InvalidToolchain, validatePolicy(policy));
+    policy.excluded_folders = many[0..max_entries];
+    try validatePolicy(policy);
 }
 
 test "a selection resolves every reference within itself, so a preset composes with the presets it extends" {

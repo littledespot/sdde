@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sddtoolkit.dev/schemas/toolchain-preset-v3.schema.json",
+  "$id": "https://sddtoolkit.dev/schemas/toolchain-preset-v4.schema.json",
   "title": "Toolchain preset package",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "package", "layer", "extends", "naming", "files", "placements", "commands"],
+  "required": ["schema", "package", "layer", "extends", "naming", "files", "placements", "commands", "excludedFolders"],
   "properties": {
-    "schema": { "const": "toolchain-preset/v3" },
+    "schema": { "const": "toolchain-preset/v4" },
     "package": { "$ref": "project-toolchain-v2.schema.json#/$defs/packageRef" },
     "layer": { "enum": ["language", "runtime", "framework", "build", "test", "environment"] },
     "extends": {
@@ -34,6 +34,13 @@
       "type": "array",
       "maxItems": 64,
       "items": { "$ref": "#/$defs/command" }
+    },
+    "excludedFolders": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/path" },
+      "description": "Project-relative folders discovery never opens, each matched by whole segments in any letter case (ADR 0050 Decision 4). A path, never a naming rule."
     }
   },
   "$defs": {

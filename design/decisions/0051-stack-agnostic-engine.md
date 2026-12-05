@@ -95,10 +95,10 @@ Readings *(derived)*:
     valid. A rule ID is unique across the selected toolchain, so two selected presets cannot
     declare one rule ID; rule IDs are not namespaced by preset.
 - **Built** the same day ([PLAN01](../../fixes/PLAN01.md) §9 Phase 2; ADR 0050 Decision 4): a
-  preset, now version 3, also declares its stack's file kinds, placements and commands (F0003
-  §3.2), and the engine checks and classifies paths and builds candidates without naming a
-  stack. **Not built:** the stages that read them, discovery and the model's choices (PLAN01 §9
-  Phases 3 and 6).
+  preset also declares its stack's file kinds, placements and commands (F0003 §3.2), and the
+  engine checks and classifies paths and builds candidates without naming a stack. Discovery,
+  which reads the kinds and commands, is built (PLAN01 §9 Phase 3, 5 December 2026). **Not
+  built:** the model's choices (Phase 6).
 - **Manifest facts:** nothing reads a manifest before Implement (ADR 0050 Decision 5, decided
   4 December 2026).
 - **Undecided:**

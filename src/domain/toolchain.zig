@@ -2,7 +2,7 @@ const filesystem_identity = @import("filesystem_identity.zig");
 const naming_rule = @import("naming_rule.zig");
 
 pub const project_schema = "project-toolchain/v2";
-pub const preset_schema = "toolchain-preset/v3";
+pub const preset_schema = "toolchain-preset/v4";
 pub const project_filename = "toolchain.yaml";
 pub const preset_suffix = ".toolchain-preset.yaml";
 pub const max_document_bytes: usize = 1024 * 1024;
@@ -40,10 +40,13 @@ pub const Preset = struct {
     files: []const FileKind,
     placements: []const Placement,
     commands: []const Command,
+    /// Project-relative folders discovery never opens (ADR 0050 Decision 4). The document requires the list; an
+    /// in-memory preset that declares none leaves it empty.
+    excluded_folders: []const []const u8 = &.{},
 
     /// The preset's declarations under its package reference.
     pub fn policy(self: Preset) PolicyContract {
-        return .{ .id = self.package, .naming = self.naming, .files = self.files, .placements = self.placements, .commands = self.commands };
+        return .{ .id = self.package, .naming = self.naming, .files = self.files, .placements = self.placements, .commands = self.commands, .excluded_folders = self.excluded_folders };
     }
 };
 pub const Registry = struct { presets: []const Preset };
@@ -144,6 +147,10 @@ pub const PolicyContract = struct {
     files: []const FileKind,
     placements: []const Placement,
     commands: []const Command,
+    /// Project-relative folders discovery never opens, each matched by whole segments in any letter case, as the
+    /// engine's own roots are (ADR 0050 Decision 4). A path, never a naming rule, so Spec's token scan never reads it. An
+    /// engine policy declares none: the engine's own roots are pruned from the root registry.
+    excluded_folders: []const []const u8 = &.{},
 };
 /// The engine-owned policies, each applied to every toolchain.
 pub const PolicyRegistry = struct { contracts: []const PolicyContract };

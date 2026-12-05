@@ -26,8 +26,21 @@ pub const FeatureDirectoryReadCapability = opaque {};
 pub const FeatureInputReadCapability = opaque {};
 pub const FeatureOutputWriteCapability = opaque {};
 pub const ReferenceContentReadCapability = opaque {};
+/// Read access beneath the project root for discovery alone: it walks the selected kinds' roots and opens none of the
+/// engine's own locations (ADR 0050 Decision 6). It grants no write and no path a caller chooses outside a kind's root.
+pub const ProjectFilesReadCapability = opaque {};
 
 pub const BootstrapRootRegistry = opaque {
+    pub fn projectFilesRead(self: *const BootstrapRootRegistry) *const ProjectFilesReadCapability {
+        return @ptrCast(self);
+    }
+
+    /// The project-relative locations of the engine's own roots and its provider catalogue. No project operation reaches
+    /// one (11-path-validation.md step 6), so discovery never opens one (ADR 0050 Decision 6).
+    pub fn engineLocations(self: *const BootstrapRootRegistry) []const []const u8 {
+        return &registryStorage(self).engine_locations;
+    }
+
     pub fn referenceContentRead(self: *const BootstrapRootRegistry) *const ReferenceContentReadCapability {
         return @ptrCast(self.referenceSources());
     }
@@ -290,6 +303,8 @@ const RegistryStorage = struct {
     config_location: roots.ExactEngineConfigLocation,
     configured_roots: [roots.PathKey.count]CapabilityStorage,
     llm_provider_config_path: LLMProviderConfigStorage,
+    /// Each configured root's project-relative path in key order, then the provider catalogue's.
+    engine_locations: [roots.PathKey.count + 1][]const u8,
 };
 
 const OwnerStorage = struct {
@@ -371,7 +386,10 @@ pub fn createValidated(
             ) catch return error.BootstrapRootRegistryInvalid,
             .engine_config_identity = candidate.config_location.no_follow_file_identity,
         },
+        .engine_locations = undefined,
     };
+    for (owned.registry.engine_locations[0..roots.PathKey.count], owned.registry.configured_roots) |*location, root| location.* = root.configured_relative_path;
+    owned.registry.engine_locations[roots.PathKey.count] = owned.registry.llm_provider_config_path.configured_relative_path;
     return @ptrCast(owned);
 }
 

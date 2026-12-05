@@ -383,11 +383,11 @@ test "loads exact preset inheritance and publishes the safety-valid toolchain" {
     try project_root.dir.createDirPath(io, ".sdd/principles");
     try project_root.dir.createDirPath(io, ".sdd/presets");
     try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v2\npresets: [app@1.0.0]\n" });
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/base.toolchain-preset.yaml", .data = "schema: toolchain-preset/v3\npackage: base@1.0.0\nlayer: language\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming:\n  - {id: base.source, kind: extension, value: .base, case: sensitive}\n" });
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/base.toolchain-preset.yaml", .data = "schema: toolchain-preset/v4\npackage: base@1.0.0\nlayer: language\nextends: []\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: []\nnaming:\n  - {id: base.source, kind: extension, value: .base, case: sensitive}\n" });
     // Its stack rules compose with the preset it extends: its kind names the base's rule.
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/app.toolchain-preset.yaml", .data = "schema: toolchain-preset/v3\npackage: app@1.0.0\nlayer: framework\nextends: [base@1.0.0]\nnaming: []\nfiles:\n  - {id: app.module, root: lib, include: [base.source], exclude: [], intents: [read, create], inferencePriority: 10}\nplacements:\n  - {id: app.new-module, kind: app.module, directory: lib, transform: kebab-case@1, prefix: \"\", suffix: .base}\ncommands:\n  - {id: app.build, role: build, argv: [appbuild], mutability: workspaceWrite}\n" });
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/app.toolchain-preset.yaml", .data = "schema: toolchain-preset/v4\npackage: app@1.0.0\nlayer: framework\nextends: [base@1.0.0]\nnaming: []\nexcludedFolders: [lib/generated]\nfiles:\n  - {id: app.module, root: lib, include: [base.source], exclude: [], intents: [read, create], inferencePriority: 10}\nplacements:\n  - {id: app.new-module, kind: app.module, directory: lib, transform: kebab-case@1, prefix: \"\", suffix: .base}\ncommands:\n  - {id: app.build, role: build, argv: [appbuild], mutability: workspaceWrite}\n" });
     // A valid installed preset the project does not select contributes no rule.
-    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/spare.toolchain-preset.yaml", .data = "schema: toolchain-preset/v3\npackage: spare@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming:\n  - {id: spare.source, kind: extension, value: .spare, case: sensitive}\n" });
+    try project_root.dir.writeFile(io, .{ .sub_path = ".sdd/presets/spare.toolchain-preset.yaml", .data = "schema: toolchain-preset/v4\npackage: spare@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: []\nnaming:\n  - {id: spare.source, kind: extension, value: .spare, case: sensitive}\n" });
     // The engine's own policy, then each resolved preset, dependency first, and nothing of the unselected one.
     try expectToolchainRun(io, project_root.dir, .ok, 3);
 }
@@ -449,7 +449,7 @@ test "one invalid unselected preset blocks complete toolchain publication" {
     try writeValidToolchain(io, project_root.dir);
     try project_root.dir.writeFile(io, .{
         .sub_path = ".sdd/presets/invalid.toolchain-preset.yaml",
-        .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming: []\nunknown: rejected\n",
+        .data = "schema: toolchain-preset/v4\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: []\nnaming: []\nunknown: rejected\n",
     });
     try expectToolchainRun(io, project_root.dir, .failed, 0);
 }
@@ -469,7 +469,7 @@ test "an unselected preset whose naming rule is invalid, or takes an engine rule
         try writeValidToolchain(io, project_root.dir);
         try project_root.dir.writeFile(io, .{
             .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
-            .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nnaming:\n" ++ rule,
+            .data = "schema: toolchain-preset/v4\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: []\nnaming:\n" ++ rule,
         });
         try expectToolchainRun(io, project_root.dir, .failed, 0);
     }
@@ -490,7 +490,7 @@ test "an unselected preset whose stack rules name what its closure lacks blocks 
         try writeValidToolchain(io, project_root.dir);
         try project_root.dir.writeFile(io, .{
             .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
-            .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nnaming: []\ncommands: []\n" ++ rules,
+            .data = "schema: toolchain-preset/v4\npackage: unused@1.0.0\nlayer: runtime\nextends: []\nnaming: []\ncommands: []\nexcludedFolders: []\n" ++ rules,
         });
         try expectToolchainRun(io, project_root.dir, .failed, 0);
     }
@@ -505,7 +505,7 @@ test "one unselected preset with an unresolved dependency blocks the complete re
     try writeValidToolchain(io, project_root.dir);
     try project_root.dir.writeFile(io, .{
         .sub_path = ".sdd/presets/unused.toolchain-preset.yaml",
-        .data = "schema: toolchain-preset/v3\npackage: unused@1.0.0\nlayer: runtime\nextends: [missing@1.0.0]\nfiles: []\nplacements: []\ncommands: []\nnaming: []\n",
+        .data = "schema: toolchain-preset/v4\npackage: unused@1.0.0\nlayer: runtime\nextends: [missing@1.0.0]\nfiles: []\nplacements: []\ncommands: []\nexcludedFolders: []\nnaming: []\n",
     });
     try expectToolchainRun(io, project_root.dir, .failed, 0);
 }
@@ -4882,6 +4882,30 @@ fn planRun(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, form: ?
 
 /// `planRun` in a project that holds the principle file `core.md` only when `principle_file` is set.
 fn planRunWith(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, form: ?[]const u8, principle_file: bool, answer: []const u8) !PlanRun {
+    return planRunIn(io, a, specification, form, principle_file, answer, null);
+}
+
+/// A project Plan discovers: a selected preset and the files beneath its kinds' roots.
+const PlanProject = struct { preset: []const u8, files: []const []const u8 };
+
+/// A preset of a stack the engine knows nothing of: modules under `src`, whose generated modules are never opened.
+const discovery_preset =
+    \\schema: toolchain-preset/v4
+    \\package: stack@1.0.0
+    \\layer: language
+    \\extends: []
+    \\naming:
+    \\  - {id: stack.source, kind: extension, value: .src, case: sensitive}
+    \\files:
+    \\  - {id: stack.module, root: src, include: [stack.source], exclude: [], intents: [read, create], inferencePriority: 10}
+    \\placements: []
+    \\commands: []
+    \\excludedFolders: [src/generated]
+    \\
+;
+
+/// `planRunWith` in a project that selects `tree`'s preset and holds its files, or selects none when `tree` is null.
+fn planRunIn(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, form: ?[]const u8, principle_file: bool, answer: []const u8, tree: ?PlanProject) !PlanRun {
     const allocator = std.testing.allocator;
     var phase: []const u8 = "setup";
     errdefer |err| std.debug.print("plan run failed in {s}: {s}\n", .{ phase, @errorName(err) });
@@ -4890,9 +4914,16 @@ fn planRunWith(io: std.Io, a: std.mem.Allocator, specification: ?[]const u8, for
     try writeFeatureInputFixture(io, project.dir);
     try project.dir.createDirPath(io, ".sdd/principles");
     if (principle_file) try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/core.md", .data = "Keep the design small.\n" });
-    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = "schema: project-toolchain/v2\npresets: []\n" });
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/principles/toolchain.yaml", .data = if (tree == null) "schema: project-toolchain/v2\npresets: []\n" else "schema: project-toolchain/v2\npresets: [stack@1.0.0]\n" });
     // Plan reads its toolchain first (ADR 0050 Decision 7), so the project holds a preset root.
     try project.dir.createDirPath(io, ".sdd/presets");
+    if (tree) |selected| {
+        try project.dir.writeFile(io, .{ .sub_path = ".sdd/presets/stack.toolchain-preset.yaml", .data = selected.preset });
+        for (selected.files) |path| {
+            if (std.fs.path.dirname(path)) |parent| try project.dir.createDirPath(io, parent);
+            try project.dir.writeFile(io, .{ .sub_path = path, .data = "x" });
+        }
+    }
     // The shipped Plan definition and its resources, installed as a project installs them.
     try project.dir.createDirPath(io, "engine/workflows/plan");
     try project.dir.writeFile(io, .{ .sub_path = "engine/workflows/plan.workflow.yaml", .data = @embedFile("../../design/workflows/plan.workflow.yaml") });
@@ -5082,6 +5113,68 @@ test "a Plan run answers for its records alone and publishes the same plan wheth
         try std.testing.expectEqual(@as(usize, 1), run.calls);
     }
     try std.testing.expectEqualStrings(with.published.?, without.published.?);
+}
+
+test "a Plan run walks the selected kinds' roots, and a project past the walk's limit blocks it, logged, before any model call" {
+    const io = std.testing.io;
+    const plan = @import("../../src/domain/plan.zig");
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const specification = try std.Io.Dir.cwd().readFileAlloc(io, plan_cases[0].directory ++ "/spec.md", a, .limited(1_048_576));
+    const answer = try planAnswer(a, plan.shape(try @import("../../src/domain/specification_markdown.zig").parse(a, specification)), "Design text 1.");
+    // A file under `folder` deeper than the walk's depth limit: a walk that opens `folder` blocks on it.
+    const tooDeep = struct {
+        fn under(allocator: std.mem.Allocator, folder: []const u8) ![]const u8 {
+            var path: std.ArrayList(u8) = .empty;
+            try path.appendSlice(allocator, folder);
+            for (0..@import("../../src/domain/project_files.zig").limits.depth + 1) |_| try path.appendSlice(allocator, "/d");
+            try path.appendSlice(allocator, "/x.src");
+            return path.items;
+        }
+    }.under;
+    // A project with source, a folder that is no kind's root and, in the preset's excluded folder, a tree the walk would
+    // block on if it opened it: the walk passes, and the plan is the one a project with no selected preset gets, since
+    // Phase 3 sends the model nothing of the project.
+    const walked = try planRunIn(io, a, specification, null, true, answer, .{ .preset = discovery_preset, .files = &.{ "src/loan.src", try tooDeep(a, "src/generated"), "docs/notes.txt" } });
+    const unselected = try planRunIn(io, a, specification, null, true, answer, null);
+    try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), walked.outcome);
+    try std.testing.expectEqual(@as(usize, 1), walked.calls);
+    try std.testing.expectEqualStrings(unselected.published.?, walked.published.?);
+    // A kind rooted above the engine's own roots walks past them: the startup registry's locations are pruned, so a tree
+    // the walk would block on inside one of them blocks nothing.
+    const around_engine = try std.mem.replaceOwned(u8, a, discovery_preset, "root: src", "root: .sdd");
+    const engine = try planRunIn(io, a, specification, null, true, answer, .{ .preset = around_engine, .files = &.{try tooDeep(a, ".sdd/templates")} });
+    try std.testing.expectEqual(@as(?workflow.OutcomeTag, .ok), engine.outcome);
+    // A folder the walk does open, deeper than its depth limit, blocks the run with that limit as its cause.
+    const blocked = try planRunIn(io, a, specification, null, true, answer, .{ .preset = discovery_preset, .files = &.{try tooDeep(a, "src")} });
+    try std.testing.expectEqual(@as(?workflow.OutcomeTag, .blocked), blocked.outcome);
+    try std.testing.expectEqual(@as(usize, 0), blocked.calls);
+    try std.testing.expect(blocked.published == null);
+    const logged = blocked.logged.?;
+    try std.testing.expectEqual(@as(usize, 1), loggedRefusals(logged, "PROJECTWALKDEPTHLIMIT"));
+    try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, logged, "|model.requested|"));
+}
+
+test "a definition that walks the project under a policy without the project-read capability is rejected at compilation" {
+    const io = std.testing.io;
+    var project = std.testing.tmpDir(.{});
+    defer project.cleanup();
+    try project.dir.writeFile(io, .{ .sub_path = ".sddtoolkit.json", .data = valid_config });
+    try project.dir.createDirPath(io, ".sdd/workflows");
+    try writeValidToolchain(io, project.dir);
+    // The toolchain definition, with discovery after its toolchain step: its policy permits the toolchain only.
+    const fixture = @embedFile("../../src/test_fixtures/toolchain.workflow.yaml");
+    const walking = try std.mem.replaceOwned(u8, std.testing.allocator, fixture, "toolchain: { use: prepare-toolchain, on: { ok: end.ok, failed: end.failed } }", "toolchain: { use: prepare-toolchain, on: { ok: repository, failed: end.failed } }\n  repository: { use: prepare-repository, on: { ok: end.ok, blocked: end.failed, failed: end.failed } }");
+    defer std.testing.allocator.free(walking);
+    try std.testing.expect(!std.mem.eql(u8, fixture, walking));
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/workflows/toolchain.workflow.yaml", .data = walking });
+    const result = runInvocationInProject(io, std.testing.allocator, project.dir, &.{"toolchain-check"});
+    try std.testing.expectEqual(@import("../../src/domain/bootstrap_error.zig").PublicError.WORKFLOW_GRAPH_COMPILE_INVALID, result.bootstrap_failed);
+    // The same definition without the walk compiles and runs, so the walk is what the policy refuses; the shipped Plan
+    // definition, whose policy permits it, walks in the scenario above.
+    try project.dir.writeFile(io, .{ .sub_path = ".sdd/workflows/toolchain.workflow.yaml", .data = fixture });
+    try std.testing.expectEqual(workflow.OutcomeTag.ok, runInvocationInProject(io, std.testing.allocator, project.dir, &.{"toolchain-check"}).executionStatus().?);
 }
 
 test "inputs a plan can't be made from block the Plan run before any model call and publish nothing" {

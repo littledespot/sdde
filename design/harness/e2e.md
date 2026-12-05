@@ -844,3 +844,11 @@ each unless `--no-evaluate` is given; any other launch needs its own.
   not grader qualification: a Plan evaluation case declares no `grading_qualification`, so only the
   skill names the panel, and no adjudication reads it.
 - **Not built.** Run measures for Plan.
+
+## Case toolchain presets
+
+Every E2E case, Spec or Plan, inherits its toolchain presets from `design/toolchainPresets/`: its
+file mappings install the presets it uses from there into the case's preset root, and its
+`toolchain.yaml` selects them. A case adds a preset of its own only as a special case, one that
+extends the presets it inherits. A preset installs only once it passes the current contract
+([10-toolchain-presets.md §10.9](../contracts/10-toolchain-presets.md#109-design-presets)).

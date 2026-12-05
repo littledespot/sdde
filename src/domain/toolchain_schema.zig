@@ -16,7 +16,7 @@ pub fn parseRegistry(allocator: std.mem.Allocator, documents: []const toolchain.
     const presets = allocator.alloc(toolchain.Preset, documents.len) catch return error.InvalidToolchain;
     for (documents, presets) |document, *preset| {
         const map = mapping(document.root) orelse return error.InvalidToolchain;
-        if (map.len != 8 or !scalarEquals(field(map, "schema"), toolchain.preset_schema)) return error.InvalidToolchain;
+        if (map.len != 9 or !scalarEquals(field(map, "schema"), toolchain.preset_schema)) return error.InvalidToolchain;
         const package = scalar(field(map, "package")) orelse return error.InvalidToolchain;
         if (!packageRefValid(package)) return error.InvalidToolchain;
         const split = std.mem.lastIndexOfScalar(u8, package, '@') orelse return error.InvalidToolchain;
@@ -29,6 +29,7 @@ pub fn parseRegistry(allocator: std.mem.Allocator, documents: []const toolchain.
             .files = try fileKinds(allocator, field(map, "files")),
             .placements = try placementList(allocator, field(map, "placements")),
             .commands = try commandList(allocator, field(map, "commands")),
+            .excluded_folders = try scalarList(allocator, field(map, "excludedFolders"), stack.max_entries),
         };
         try stack.validatePolicy(preset.policy());
     }
