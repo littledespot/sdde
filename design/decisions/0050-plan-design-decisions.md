@@ -18,7 +18,14 @@
   excluded folders; and, on a later "yes to all recommendations", that for Plan the engine
   names no source-control folder and that discovery extends the shared scan and validator
   (Decision 6); and "yes to both" for discovery's handling of a root spelled differently on
-  disk or by two presets, and of entries that are one physical file (Decision 6).
+  disk or by two presets, and of entries that are one physical file (Decision 6). The same
+  day the user accepted PLAN01's proposed next form of the plan with its recommendations for
+  PD9, PD16 and PD19 ("accept the proposal, update the ADRs and design"), which Decisions 10
+  to 13 record; and then PLAN01's recommendations for the items those decisions left open,
+  for the rest of PD9, for PD12's checks and to amend Decision 12's block ("accept the
+  recommendations, update the ADRs and design"), which Decisions 10 to 14 record; and then
+  the recommended ruling on what a decision record may settle ("accept the recommended
+  ruling, update the ADRs and design"), which Decision 12 records.
 - **Amended by:** [ADR 0051](0051-stack-agnostic-engine.md) (4 December 2026): Decision 4, and
   the manifest facts of Decisions 5 and 6.
 - **Amends** (current lines; each decision repeats the clauses it amends):
@@ -46,6 +53,22 @@
     roots; ADR 0049 Decision 3 when Phase 6 builds it.
   - Decision 9, for Plan: 18-plan.md:85-92, :95, :125 and :141-144; design.md:247 and :721;
     ADR 0049 Decision 4 when Phase 4 builds it, and Decision 3 when Phase 6 does.
+  - Decision 10: 18-plan.md:167, :177-179, :284, :312, :317, :319, :320-321 and :357;
+    design.md:90 and :248; ADR 0049 Decision 4 when Phase 4 builds it, and Decision 3 when
+    Phase 6 does.
+  - Decision 11: 18-plan.md:175-176, :285-289, :292-299 and :316; design.md:89;
+    [21-validation.md](../contracts/21-validation.md):59 and :64;
+    [13-05](../contracts/actions/13-05-artifacts-rendering-traceability.md):582;
+    [07-domain-representations.md](../contracts/07-domain-representations.md):168.
+  - Decision 12: 18-plan.md:151-160, :172, :173, :174, :183-185, :192-193, :313 and :314;
+    [09-configuration.md](../contracts/09-configuration.md):346 for Plan; ADR 0049 Decision
+    3's approach when Phase 6 builds it; and the readings of invariant 20 (design.md:156),
+    design.md:253 and :258 and 18-plan.md:187-191 that it states.
+  - Decision 13: Decision 6's "No file body"; the readings of 12-model-boundary.md:182 and of
+    [ADR 0011](0011-provider-owned-request-limits.md):18-21 and :138-140; it extends
+    26-security.md:8-15 to file text.
+  - Decision 14: 18-plan.md:25 and :321 for Plan; it fixes which of :305-328 the first build
+    has.
 
   The overall design remains **Proposed design**. [ADR 0034](0034-spec-quality-gate.md) is
   unchanged and its gate isn't declared passed. The user's actioning under its "Who decides"
@@ -65,7 +88,7 @@ phase amends the ADR 0049 decision it changes.
    ([21-validation.md](../contracts/21-validation.md):110-123) rest on the user's plan review
    and on adjudication, as Spec's rest on the reviewer of `spec.md` (ADR 0023:17-22). The
    semantic-review action of 18-plan.md:289 and the "semantic review" of :307 are that user
-   review. Artifact applicability (18-plan.md:288) is settled with PD16 in Phase 4.
+   review. Artifact applicability (18-plan.md:288) is settled with PD16 (Decision 11).
 2. **Approval (PD2).** A Plan run that publishes ends `ok` at `plan_review_pending`. *(Derived:)*
    the Plan state records it (Decision 3), and as the run's last output the state is committed
    before the plan is review-pending (24-workflow-state.md:39). `needs_user` stays the
@@ -245,6 +268,10 @@ phase amends the ADR 0049 decision it changes.
      listings" doesn't cover this registry, which is typed and limited to those roots. §26's untrusted-data rule, which
      covers model and reference content ([26-security.md](../contracts/26-security.md):8-15),
      is extended to the paths and names sent.
+
+     **Amended 5 December 2026** by Decision 13: the contents of the files a plan selects
+     reach the request that writes the contracts. Until that is built, no file body goes
+     into any request.
    - **Discovery rules.** A symlink is never followed; it and a file of no kind are recorded as
      rejections and left out (18-plan.md:103-104). Discovery's limits are engine constants, as
      principle capture's are ([13-01](../contracts/actions/13-01-bootstrap-configuration.md):454),
@@ -327,6 +354,222 @@ phase amends the ADR 0049 decision it changes.
      regenerates the state, since nothing migrates one (AGENTS.md "Root-cause and change
      rules"). **Open:** which fact values Plan's state holds until then, where Decision 3
      names the gate-sensitive ones (PLAN01 §9 Phase 5).
+10. **The plan is records and selections, not prose (PD18).** Decided 5 December 2026 (user:
+    "accept the proposal, update the ADRs and design", on PLAN01 §6's next form). The model
+    writes records, and selections of them by ID, and restates no requirement:
+
+    | Plan content | What it is | The model writes | A later stage reads it as |
+    | --- | --- | --- | --- |
+    | Files | The registry and placements of Decisions 4 and 6 | Selections | A task's read and write set, the surface no task may leave and what may run in parallel ([19-tasks.md](../contracts/19-tasks.md):142, :179-180) |
+    | Contracts | Decision 11 | The record | A contract obligation (19-tasks.md:27); what a check's task and its code task both build against |
+    | Data model | Decision 11 | Each entity's fields | A data or state obligation (19-tasks.md:26) |
+    | Decisions | Decision 12 | The record | A research prerequisite (19-tasks.md:28), and one of Implement's "relevant plan decisions" ([20-implement.md](../contracts/20-implement.md):65) |
+    | Coverage | A requirement or behaviour row selects the contracts, decisions and entities that meet it | Selections by ID, no prose | A coverage entry (19-tasks.md:33) |
+    | Checks | A scenario row names its test file, its command, the contract it calls, the state it starts from and the result it expects; an expected result that is exact text names the record that states it, as a contract's result does | Selections by ID, and those two values | A quickstart scenario (19-tasks.md:29), and a check's task paired with the code task that makes it pass (:160) |
+    | Requirement text | A plan view cites a specification record by its ID and prints none | Nothing | The specification, not the plan |
+
+    - **Why.** A later stage can't fill a gap the plan leaves. Tasks selects the files the
+      plan identified, and a task that needs another is invalid and sends the work back to
+      Plan (19-tasks.md:55, :147, :179). Implement can't create a path, a command or a design
+      choice (20-implement.md:38-39, :87-88), and generates code one file operation at a
+      time (:101). Tasks reads the plan's records, never `plan.md` (Decision 3). §19 and §20
+      are proposed and unbuilt.
+    - **The views** print the technical context (Decision 9), the files, the contracts, the
+      decisions, the coverage and the checks, and the data model when the specification has
+      an entity, in the files named below.
+    - *(Derived:)* which records have a row doesn't change. A requirement or behaviour record
+      has a coverage row and a scenario record a check, by the record's role, as ADR 0049
+      Decision 3 has a design and a verification. ADR 0049 sets that rule for the slice
+      (18-plan.md:320-321); this keeps it for the Plan built after it.
+    - **What it replaces,** when Phases 4 and 6 build it: the approach, the design and
+      verification texts and the printed specification records of ADR 0049 Decisions 3 and 4,
+      which hold for the built slice until then; the separate coverage and quickstart units
+      of 18-plan.md:177-178; and the unstated number of scenarios in :317, which becomes one
+      check for each scenario record.
+    - **The cost.** A reviewer reads `plan.md` beside `spec.md`. One answer holds more, or a
+      run makes more requests, each carrying every principle chunk (ADR 0049 Decision 7).
+    - **Decided 5 December 2026** (user: "accept the recommendations, update the ADRs and
+      design"), closing four items this decision had left open:
+      - **A coverage row selects at least one contract, decision or entity,** whatever its
+        record's kind, so a record that prohibits a behaviour can be met by a decision alone.
+      - **The minimal-change hypothesis and the task-generation approach of §18.3 are not
+        built** (18-plan.md:167, :179, :312 and :357; design.md:248's "minimal change
+        choice"). The file selection shows what a change touches, and Tasks works from the
+        records.
+      - **The views are §18.5's files, each fact in one:** `plan.md` holds the technical
+        context, the files, the contracts and the coverage; `research.md` the decisions;
+        `quickstart.md` the checks; `data-model.md` the entities. That set of views amends
+        neither §18.5 nor design.md:89.
+      - **A manual check is admitted only where no selected preset declares a `test-file`
+        command;** every other check is automated, as the Checks row has it. The engine
+        computes the rule from the presets. It narrows 18-plan.md:319, which requires a
+        fallback where automation is unsupported, the "automated/manual" of :284 and :317 and
+        the manual verification of design.md:90, and it drops :319's prerequisite-decision
+        branch. *(Derived:)* a scenario that needs the application run, a role Decision 4
+        defers, is checked by a test that calls the entry. The cost: a scenario a test file
+        can't prove, such as the visual token of :322, has no admitted check, and waits for
+        the first case that has one.
+    - **Open:**
+      - what a run does with a scenario a test file can't prove, under a preset that
+        declares a `test-file` command;
+      - how a check on a file that a later task creates fails first (19-tasks.md:160, :165),
+        which Tasks design owns;
+      - what a later request shows of the records an earlier one wrote, which its rows
+        select by ID, where [12-model-boundary.md](../contracts/12-model-boundary.md):182
+        sends no earlier model prose.
+11. **Contracts and the data model (PD16).** Decided 5 December 2026 (user: "accept the
+    proposal, update the ADRs and design"). The
+    model proposes no disposition for either (18-plan.md:285-289); the engine computes what
+    a plan holds.
+    - **Contracts are in every plan.** One record for each operation the feature adds,
+      changes or uses from existing code (Decision 13), marked by which, the output a user
+      sees included: the file that owns it, by ID; what it is given; its named results; what
+      it reads or writes beyond those; and the specification records each result meets, at
+      least one (Decision 12). A result that is exact text names the record that states it.
+      The record is the closed
+      contract body of
+      [07-domain-representations.md](../contracts/07-domain-representations.md):162-164, and
+      holds no signature in a stack's language (ADR 0051).
+    - **The data model is required exactly when the specification has an entity,** which the
+      engine computes from `spec.md`'s entity section. The model writes each entity's fields.
+      The cost: a feature whose state isn't a business entity gets none.
+    - **A field, an input and a result are a name and its meaning, with no type** (decided 5
+      December 2026; user: "accept the recommendations, update the ADRs and design"). A type
+      is a stack's language (ADR 0051) or a new engine vocabulary that no stage reads.
+    - **An interface description in its own format,** such as an OpenAPI document, is no
+      engine view. It is a file of a kind a selected preset declares: the plan lists it by
+      file ID with the contracts it states, a task writes it, and the preset's commands check
+      it or generate from it (Decision 4's `lint` and `regenerate` roles). Whether a plan has
+      one is computed from the selected presets' kinds. So the registered format, schema
+      validator and view registry of 18-plan.md:292-299 and :316 are not built.
+      *(Derived:)* this reads an interface format as a target's tool, for which ADR 0051:63-64
+      gives the engine no reader or check. It is built with the first case that has such an
+      interface; none has one.
+    - **The cost.** A contract's text is the model's, and nothing checks that a result's
+      wording matches the records it cites.
+    - **Amends** 18-plan.md:175-176, :285-289, :292-299 and :316, design.md:89,
+      21-validation.md:59 and :64, the contract view registry
+      ([13-05](../contracts/actions/13-05-artifacts-rendering-traceability.md):582) and the
+      contract disposition of 07-domain-representations.md:168. Decision 1's applicability
+      question is settled here.
+12. **Decision records (PD9).** Decided 5 December 2026 (user: "accept the proposal, update
+    the ADRs and design"). §18's research
+    unit (18-plan.md:172) takes the place of the slice's approach. Each choice the
+    specification and the principles leave to the plan is one record: the decision, its
+    reason with the fact or principle it rests on, the alternative rejected, and the
+    contracts, files and scenarios it applies to.
+    - **A choice the specification and the principles leave open is the plan's to make, as a
+      decision record.** The plan commits to it, with its reason and the alternative it
+      rejects. The user sees it in `research.md` and can overrule it at plan review (Decision
+      2). *(Derived:)* until approval is built, the user overrules it by stating the choice
+      in `spec.md` or a principle and running Plan again.
+
+      **Amended 5 December 2026** (user: "accept the recommendations, update the ADRs and
+      design"): this replaces the form decided earlier that day, under which a choice a user
+      would see that neither the specification nor a principle supports ended the run
+      `blocked`. Each route weighed to a publishing run after such a block broke a recorded
+      rule or changed the case's story, and the rubric scorer had faulted plans for not
+      committing to a format, not for choosing one (PLAN01 PD9). *(Derived:)* it amends
+      18-plan.md:183-185 and :192-193 for a choice the authorities leave open: the plan
+      chooses it in a record a reviewer sees, never silently. The cost: the model makes the
+      choice.
+    - **What a decision record may settle** (decided 5 December 2026; user: "accept the
+      recommended ruling, update the ADRs and design"). The amendment above met invariants
+      20 and 22 (design.md:156, :158) without naming them, and said neither what separates a
+      choice left open from a gap nor who applies the test. The ruling:
+      - **Only how a record the specification states is realised:** a format, a
+        representation, a structure. That is the research unit's work on a slot Plan owns
+        (18-plan.md:172, :313), and the choice the Plan rubric permits
+        (`test/e2e/plan/rubric.json:26`).
+      - **Never what the feature does.** Anything that needs a behaviour, a condition, a
+        message, a limit, a datum or an error case that no specification record or principle
+        states is a gap Spec owns. The run ends `blocked` for Spec rework (PLAN01 PD13), as
+        invariant 22 has it.
+      - **The engine holds the line by structure,** with no reading of prose: every contract
+        result and every check's expected result names at least one specification record it
+        meets (Decisions 10 and 11), so a result that meets none has no place in a plan.
+        Whether a choice is one of how stays the model's classification, which the user
+        reviews and adjudication scores.
+      - **Invariant reading.** For a design decision Plan owns, the plan's decision record is
+        the resolution invariant 20 asks for, where the specification and the principles
+        permit the choice. Invariant 22 is untouched. *(Derived:)* design.md:253 and :258 and
+        18-plan.md:187-191 keep their rule for a slot whose support is a supplied authority;
+        a choice of how has no candidate authority to reconcile.
+      - **Open:** what a result names that only a principle requires, where this rule asks
+        for a specification record (PLAN01 PD8).
+    - **What blocks.** A need the supplied authorities can't meet ends the run `blocked`
+      with its reason, as PLAN01 PD5 decides: a gap Spec owns (above), a dependency the
+      project doesn't have, and evidence no supplied source holds (18-plan.md:156-157).
+    - **No registry adapter and no dependency proposal is built** (decided 5 December 2026;
+      user: "accept the recommendations, update the ADRs and design"). No built or decided
+      step adds a dependency a plan proposes. It amends 18-plan.md:151-160, :173 and :314,
+      as PLAN01 PD9 had recommended for its first slice.
+    - **A decision's typed links are fact IDs** (the same decision). A principle is named in
+      the reason's text, since the request carries the principle files as text with no path
+      and no number (ADR 0049 Decision 7). For Plan, it amends the citations of
+      18-plan.md:174 and :313 and
+      [09-configuration.md](../contracts/09-configuration.md):346, as ADR 0049's slice does.
+13. **The contents of the files a plan selects (PD19).** Decided 5 December 2026 (user:
+    "accept the proposal, update the ADRs and design"). It amends Decision 6's "No file body".
+    - **First, a case with code.** Loan-renewal's project holds code that predates its story
+      and, as AGENTS.md "Testing expectations" holds case principle files to, states none of
+      its requirements: a loan module with an identifier, a due date and whether the loan is
+      active, a lookup by identifier, and its unit test. The conflict case maps the same
+      project, and hello-world's project gets no code, so every change is run on a project
+      with code and on one without (decided 5 December 2026; user: "accept the
+      recommendations, update the ADRs and design"). The cases map their projects with the
+      preset (PLAN01 §9 Phases 6 and 8). *(Derived:)* that changes loan-renewal's and the
+      conflict case's Plan input, so their sets start a new baseline.
+    - **The both-cases rule** (the same decision, as recommended). AGENTS.md decides a
+      contract change on both development cases. Both are run on each build: loan-renewal
+      shows this change's effect, and hello-world that nothing else changed.
+    - **Then the contents.** After the request in which the model selects the files a change
+      touches, the engine sends those files' exact text to the request that writes the
+      contracts. The model records each operation of a selected file that the feature uses
+      or changes as a contract record marked by which (Decision 11), and designs against
+      it. *(Derived:)* the selected files'
+      text is no "raw whole-repository listing" (12-model-boundary.md:182): the model selects
+      them by ID from the typed registry.
+    - **Limits.** The read limits are principle capture's: 1 MiB for a file and 8 MiB for the
+      selected files together (`src/domain/principle_registry.zig:8-9`; the same decision, as
+      recommended). A selection over either ends the run `blocked` with its reason, and
+      nothing is cut. The total is read as a read limit, which
+      [ADR 0011](0011-provider-owned-request-limits.md):138-140 leaves its own
+      responsibility, and not as the ceiling on a model call that :18-21 bars: it bounds
+      what the engine reads at the model's selection of up to 1,024 files. A provider size
+      failure follows the workflow's outcome transitions, as it does for the registry
+      (Decision 6).
+    - **File text is untrusted data.** §26's rule (26-security.md:8-15) extends to it, as
+      Decision 6 extends it to the paths and names sent (PLAN01 PD20).
+    - **What it doesn't give.** The model picks the files from paths alone, a second request
+      for more isn't built ([12-model-boundary.md](../contracts/12-model-boundary.md):297),
+      and no file that depends on a selected one is shown. A preset-declared read-only
+      command that emits exports and the import graph stays PLAN01 PD19's later supplier; it
+      would amend Decisions 4 and 5.
+14. **Plan's checks (PD12).** Decided 5 December 2026 (user: "accept the recommendations,
+    update the ADRs and design"). §18.6 is the complete list of Plan's checks, and PLAN01 §9
+    Phase 4 builds those whose inputs exist under Decisions 10 to 12.
+    - **The obligations** are the records Decision 10 gives a row. The wider ledger of
+      18-plan.md:321 is not Plan's to check; it stays Tasks' (19-tasks.md:20-33).
+      *(Derived:)* so Plan's gate doesn't build that ledger either (18-plan.md:25).
+    - **Built:** the feature, date and specification link (18-plan.md:305); required fields
+      and what a plan holds (:306); fact, file and command IDs that resolve (:307, :308,
+      :310, :318); paths through the candidate chain, with no foreign absolute path (:309's
+      path half, :311); a decision record's fields and fact links (:313; its
+      external-evidence flag comes with the block, PLAN01 §9 Phase 7); entity integrity
+      (:315); complete checks (:317,
+      :319, under Decision 10's manual-check rule); a coverage row for each requirement or
+      behaviour record and a check for each scenario record (:320); exact text named by the
+      record that states it (:322); every artifact under the feature directory and no project
+      file changed (:324, :325); each view equal to its rendering (:327).
+    - **Left out, each with its owner:** minimal-change claims (:312; Decision 10), the
+      content checks :309 registers for Implement (Decision 4; with Plan's state, PLAN01 §9
+      Phase 5), dependency proposals (:314; Decision 12), registered contract formats (:316;
+      Decision 11), visual tokens (:322; no case has one), reconciliation outcomes and open
+      `PNN` forms (:323 and :328, whose `SNN` half is the built gate; PLAN01 §9 Phase 7) and
+      progress status (:326; Phase 5).
+    - PLAN01 PD12's other recommendations, on seeds, slots and a model's need, are not
+      decided here.
 
 ## Consequences
 
@@ -334,3 +577,7 @@ phase amends the ADR 0049 decision it changes.
   no step.
 - **Quality.** Nothing here is shown to change plan quality. A judged live set on the full path
   is the evidence.
+- **Decisions 10 to 14 are not built.** PLAN01 §6, PD19 and §9 hold the set they are compared
+  against and, for the record form, the decision records and the file contents, what is
+  expected and the results that would reject them. Decision 14, the views, the manual-check
+  rule and the record shapes are reasoned from the contracts and have no measure of their own.

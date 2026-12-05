@@ -86,7 +86,7 @@ The engine, not model instructions, fixes these operational choices:
 | Artifact paths | The engine assigns `spec.md`, `plan.md`, `tasks.md` and every other canonical artifact location. |
 | Editability | `spec.md` is the only user-editable stage output. `clarify/SNN.md`, `PNN.md` and `TNN.md` accept edits only in their status/answer regions. Plan/design views and `tasks.md` are read-only projections. |
 | User validation | Plan views require explicit approval before Tasks; the tasks view requires approval before Implement. Rejection supplies feedback through the engine. |
-| Planning artifacts | `plan.md`, `research.md` and `quickstart.md` are required. `data-model.md` and `contracts/` need an explicit `required` or `not_applicable` decision; absence is never interpreted. |
+| Planning artifacts | `plan.md`, `research.md` and `quickstart.md` are required. Every plan holds contract records, and the data model is required exactly when the specification has an entity; the engine computes both, and absence is never interpreted ([ADR 0050](decisions/0050-plan-design-decisions.md) Decision 11). |
 | Verification order | A verification task precedes dependent implementation only when the resolved preset, repository and plan support it; otherwise the plan names an executable manual verification. |
 | Completion states | `completed`, `failed`, `blocked` and `cancelled` are distinct; failure never routes to success. |
 | Paths | Canonical absolute paths stay inside the engine; model contracts and persistent artifacts use repository-relative POSIX paths. Foreign absolute paths reject. |
@@ -1106,7 +1106,7 @@ status.
 | [0047](decisions/0047-engine-composed-primary-story.md) | Engine-composed primary user story | Accepted |
 | [0048](decisions/0048-engine-derived-specification-title.md) | Engine-derived specification title | Accepted |
 | [0049](decisions/0049-plan-first-slice.md) | The first Plan slice | Accepted |
-| [0050](decisions/0050-plan-design-decisions.md) | Plan design decisions: no model review, approval with Tasks, one Plan state, preset-declared file kinds and commands, no process, the typed file registry | Accepted |
+| [0050](decisions/0050-plan-design-decisions.md) | Plan design decisions: no model review, approval with Tasks, one Plan state, preset-declared file kinds and commands, no process, the typed file registry, a plan of records and selections, contracts, decision records, selected files' contents, Plan's checks | Accepted |
 | [0051](decisions/0051-stack-agnostic-engine.md) | The engine is tech-stack agnostic; the toolchain is the facade | Accepted |
 
 Additional accepted feature boundaries:

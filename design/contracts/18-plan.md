@@ -374,3 +374,37 @@ reaches the request as context, and §18.3's principle-consideration unit is not
 compares `spec.md` with no stored specification. The stage gate of §18.1, the authority, edit and
 ledger clauses of §18.1 and §18.2, and the review and state clauses after them describe the full
 Plan and are not built.
+
+### Plan records
+
+[ADR 0050](../decisions/0050-plan-design-decisions.md) Decisions 10 to 14 amend §18.1 to §18.3
+and §18.5 to §18.7 for the Plan built after the first slice, which stays what is built until then.
+The ADR holds each rule, its costs and what stays open; this section only names them.
+
+- **Records, not prose.** The model writes records, and selections of them by ID, and restates
+  no requirement: the files, a contract for each operation the feature adds, changes or uses
+  from existing code, each entity's fields, a decision record for each choice the
+  specification and the principles leave to the plan, a coverage row for each requirement or
+  behaviour record and a check for each scenario record. A plan view cites a specification
+  record by its ID and prints none. No approach, minimal-change hypothesis or task-generation
+  approach is written.
+- **Artifacts.** Every plan holds contract records, and the data model is required exactly
+  when the specification has an entity. The engine computes both, and the model proposes no
+  disposition. `plan.md` holds the technical context, the files, the contracts and the
+  coverage; `research.md` the decisions; `quickstart.md` the checks; `data-model.md` the
+  entities. An interface description in its own format is a file of a kind a selected
+  preset declares, never an engine view, so §18.5's and §18.6's registered contract formats
+  are not built.
+- **Choices.** A choice the specification and the principles leave open is the plan's to
+  make, as a decision record with its reason and the alternative it rejects. It settles only
+  how a record the specification states is realised. Anything that needs a behaviour, a
+  condition, a message, a limit, a datum or an error case that no specification record or
+  principle states is a gap Spec owns, and ends the run `blocked` for Spec rework; so does a
+  dependency the project doesn't have, or evidence no supplied source holds. Every contract
+  result and every check's expected result names a specification record it meets. No
+  dependency proposal or registry adapter is built.
+- **Checks.** A check is automated; a manual check is admitted only where no selected preset
+  declares a `test-file` command. §18.6 is the complete list of Plan's checks, and the ADR
+  says which the first build has.
+- **Existing code.** The contents of the files a plan selects reach the request that writes
+  the contracts, under principle capture's read limits.
